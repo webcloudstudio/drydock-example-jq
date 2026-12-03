@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Assignment.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Assignment.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Assignment.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Path Mutation</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Update and delete jq values through path expressions.</td></tr><tr><td>Depends On</td><td>FEATURE-Paths.md</td></tr><tr><td>Provides</td><td>jq path mutation</td></tr><tr><td>Consumes</td><td>jq path lookup</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide immutable path-based mutation through <code>setpath</code>, <code>delpaths</code>, <code>del</code>, and assignment expressions. Filters receive the original input value; mutation emits replacement values without changing other references to that input.</p>
+<h2>Behavior</h2>
+<p><code>setpath</code> creates missing objects and arrays as required by a path. <code>delpaths</code> removes the supplied paths, and <code>del</code> derives those paths from its filter argument. Respect jq&#x27;s array index, negative-index, slice, type, and depth rules, including errors and deletion of multiple array locations.</p>
+<p>For plain <code>=</code>, evaluate the right side against the original input and emit a separate updated input for each right-side result. For <code>|=</code>, evaluate the update against each selected old value, use only its first result, and delete that path if it produces no result. Arithmetic and alternative updates follow their jq definitions, including the evaluation context of their operands. Path expressions retain generator order and invalid path expressions raise runtime errors.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC assignment-conformance ===<br>Intent: Path mutation and assignment cases execute with the jq output and error behavior specified by the corpus.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list</p>
+<p>import os import re import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>SELECT = r&quot;^(?:\.message = \&quot;goodbye\&quot;|\.foo = \.bar|\.foo \|= \.\+1|setpath\(\[-1\]; 1\)|map\(getpath\(\[2\]\)\), map\(setpath\(\[2\]; 42\)\), map\(delpaths\(\[\[2\]\]\)\))$&quot; cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) selected = [case for case in cases if re.search(SELECT, case.program)] results = [ harness.Result(case, harness.SKIP) if case.line in excluded else harness.run_case(case, [os.path.abspath(&quot;jq&quot;)], harness.DEFAULT_TIMEOUT) for case in selected ] tally = {status: sum(result.status == status for result in results) for status in (harness.PASS, harness.FAIL, harness.ERROR, harness.SKIP)} for result in results: if result.status in (harness.FAIL, harness.ERROR): print(harness._render_failure(result)) assert sum(tally.values()) &gt; 0, SELECT assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally === END AC assignment-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not mutate any file under <code>sources/</code>.</li><li>Preserve output order, multiplicity, and partial output before runtime errors.</li><li>Cross-feature corpus cases requiring later builtins remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

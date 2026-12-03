@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/evaluator.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/evaluator.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/evaluator.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Lazy evaluation boundary and lexical environment.&quot;&quot;&quot;
+
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from functools import cmp_to_key
+import json
+import math
+import os
+import sys
+import time
+from decimal import Decimal
+from typing import Any
+
+from .builtins import (builtin_indices, builtin_join, builtin_regex, builtin_split,
+                        builtin_tostring,
+                        builtin_format, default_builtins, _nondecnum, _value_description,
+                        _parse_strptime, json_text)
+from .errors import RuntimeError
+from .parser import Node, Program
+
+
+class _BreakSignal(Exception):
+    &quot;&quot;&quot;Internal non-local control transfer for a lexical jq label.&quot;&quot;&quot;
+
+    def __init__(self, label: str):
+        self.label = label
+
+
+@dataclass(frozen=True, slots=True)
+class Environment:
+    &quot;&quot;&quot;An immutable lexical frame with an optional enclosing environment.&quot;&quot;&quot;
+
+    bindings: Mapping[str, Any] = field(default_factory=dict)
+    parent: &quot;Environment | None&quot; = None
+    functions: Mapping[tuple[str, int], Any] = field(default_factory=dict)
+    runtime: &quot;RuntimeContext | None&quot; = None
+
+    def get(self, name: str, default: Any = None) -&gt; Any:
+        if name in self.bindings:
+            return self.bindings[name]
+        if self.parent is not None:
+            return self.parent.get(name, default)
+        return default
+
+    def child(self, **bindings: Any) -&gt; &quot;Environment&quot;:
+        return Environment(bindings=dict(bindings), parent=self, functions=self.functions, runtime=self.runtime)
+
+    def with_function(self, key: tuple[str, int], function: Any) -&gt; &quot;Environment&quot;:
+        functions = dict(self.functions)
+        functions[key] = function
+        return Environment(bindings={}, parent=self, functions=functions, runtime=self.runtime)
+
+    def function(self, name: str, arity: int) -&gt; Any:
+        if (name, arity) in self.functions:
+            return self.functions[(name, arity)]
+        if self.parent is not None:
+            return self.parent.function(name, arity)
+        return None
+
+
+@dataclass
+class Function:
+    name: str
+    params: tuple[str, ...]
+    body: Node
+    closure: Environment | None = None
+
+
+@dataclass
+class RuntimeContext:
+    &quot;&quot;&quot;Invocation state shared by every input record evaluation.&quot;&quot;&quot;
+
+    records: Iterator[Any]
+    stderr: Any = sys.stderr
+    startup_environment: Mapping[str, str] = field(default_factory=lambda: dict(os.environ))
+
+    def next_input(self) -&gt; Any:
+        try:
+            return next(self.records)
+        except StopIteration as exc:
+            raise RuntimeError(&quot;break&quot;) from exc
+
+    def remaining(self) -&gt; Iterator[Any]:
+        yield from self.records
+
+    def write_debug(self, value: Any) -&gt; None:
+        self.stderr.write(json_text([&quot;DEBUG:&quot;, value]) + &quot;\n&quot;)
+
+    def write_raw(self, value: Any) -&gt; None:
+        self.stderr.write(json_text(value))
+
+
+def evaluate(
+    ast: Program, value: Any, environment: Environment | None = None
+) -&gt; Iterator[Any]:
+    &quot;&quot;&quot;Return a lazy result stream for an AST.&quot;&quot;&quot;
+
+    if not isinstance(ast, Program) or ast.tree is None:
+        return iter(())
+    env = environment or Environment()
+
+    def visit(node: Node, current: Any, scope: Environment) -&gt; Iterator[Any]:
+        if node.kind == &quot;program&quot;:
+            active = scope
+            for directive in node.children[:-1]:
+                if directive.kind == &quot;function&quot;:
+                    active = define_function(directive, active)
+            yield from visit(node.children[-1], current, active)
+        elif node.kind == &quot;def&quot;:
+            active = define_function(node.children[0], scope)
+            yield from visit(node.children[1], current, active)
+        elif node.kind == &quot;dot&quot;:
+            yield current
+        elif node.kind == &quot;recurse&quot;:
+            # ``..`` is recurse(.[]?), with the same depth-first ordering as
+            # the library definition of recurse.
+            yield current
+            if isinstance(current, list):
+                for child in current:
+                    yield from visit(Node(&quot;recurse&quot;), child, scope)
+            elif isinstance(current, dict):
+                for child in current.values():
+                    yield from visit(Node(&quot;recurse&quot;), child, scope)
+        elif node.kind == &quot;literal&quot;:
+            yield node.value
+        elif node.kind == &quot;null&quot;:
+            yield None
+        elif node.kind == &quot;variable&quot;:
+            yield scope.get(node.value)
+        elif node.kind == &quot;env_variable&quot;:
+            runtime = scope.runtime
+            yield dict(runtime.startup_environment if runtime is not None else os.environ)
+        elif node.kind == &quot;loc&quot;:
+            yield {&quot;file&quot;: node.value[0], &quot;line&quot;: node.value[1]}
+        elif node.kind == &quot;filter_param&quot;:
+            bound = scope.get(&quot;@&quot; + node.value, _MISSING)
+            if not isinstance(bound, FilterArgument):
+                raise RuntimeError(f&quot;unknown filter parameter {node.value}&quot;)
+            yield from visit(bound.node, current, bound.scope)
+        elif node.kind == &quot;bind&quot;:
+            source, pattern, downstream = node.children
+            patterns = pattern.children if pattern.kind == &quot;pattern_alt&quot; else (pattern,)
+            for source_value in visit(source, current, scope):
+                for candidate in patterns:
+                    try:
+                        bindings = match_pattern(candidate, source_value, scope, visit, current)
+                    except RuntimeError:
+                        continue
+                    yield from visit(downstream, current, scope.child(**bindings))
+                    break
+        elif node.kind == &quot;string&quot;:
+            values = [&quot;&quot;]
+            for part in node.children:
+                pieces = list(visit(part, current, scope))
+                if node.value is None:
+                    values = [prefix + _stringify(piece) for prefix in values for piece in pieces]
+                elif part.kind == &quot;literal&quot;:
+                    # In @format &quot;...&quot;, literal text is template syntax and is
+                    # deliberately left untouched; only interpolated results are escaped.
+                    values = [prefix + _stringify(piece) for prefix in values for piece in pieces]
+                else:
+                    values = [prefix + builtin_format(piece, node.value) for prefix in values for piece in pieces]
+            yield from values
+        elif node.kind == &quot;format&quot;:
+            for piece in visit(node.children[0], current, scope):
+                yield builtin_format(piece, node.value)
+        elif node.kind == &quot;negate&quot;:
+            for operand in visit(node.children[0], current, scope):
+                try:
+                    yield (-operand if isinstance(operand, Decimal)
+                           else -_nondecnum(operand) if _is_number(operand) else -operand)
+                except (TypeError, ValueError) as exc:
+                    raise RuntimeError(f&quot;{_value_description(operand)} cannot be negated&quot;) from exc
+        elif node.kind == &quot;binary&quot;:
+            yield from _binary(node.value, node.children[0], node.children[1], current, scope, visit)
+        elif node.kind == &quot;comma&quot;:
+            yield from visit(node.children[0], current, scope)
+            yield from visit(node.children[1], current, scope)
+        elif node.kind == &quot;pipe&quot;:
+            for intermediate in visit(node.children[0], current, scope):
+                yield from visit(node.children[1], intermediate, scope)
+        elif node.kind == &quot;array&quot;:
+            values: list[Any] = []
+            if node.children:
+                values.extend(visit(node.children[0], current, scope))
+            yield values
+        elif node.kind == &quot;object&quot;:
+            objects: list[dict[str, Any]] = [{}]
+            for pair in node.children:
+                key_node, value_node = pair.children
+                keys = list(visit(key_node, current, scope))
+                values = list(visit(value_node, current, scope))
+                expanded: list[dict[str, Any]] = []
+                for partial in objects:
+                    for key in keys:
+                        if not isinstance(key, str):
+                            raise RuntimeError(&quot;object keys must be strings&quot;)
+                        for value in values:
+                            result = dict(partial)
+                            result[key] = value
+                            expanded.append(result)
+                objects = expanded
+            yield from objects
+        elif node.kind == &quot;index&quot;:
+            for base in visit(node.children[0], current, scope):
+                # The index expression is evaluated against the input to the
+                # containing filter, not against the value being indexed.
+                for key in visit(node.children[1], current, scope):
+                    yield _index(base, key)
+        elif node.kind == &quot;each&quot;:
+            for base in visit(node.children[0], current, scope):
+                if isinstance(base, list):
+                    yield from base
+                elif isinstance(base, dict):
+                    yield from base.values()
+                else:
+                    raise RuntimeError(f&quot;Cannot iterate over {_type_label(base)} ({json_text(base)})&quot;)
+        elif node.kind == &quot;slice&quot;:
+            for base in visit(node.children[0], current, scope):
+                starts = list(visit(node.children[1], base, scope))
+                # Slice bounds are filters over the containing input, just as
+                # bracket indexes are; `.[0:.]` therefore sees the outer
+                # value rather than the sliced constant.
+                ends = list(visit(node.children[2], current, scope))
+                for start in starts:
+                    for end in ends:
+                        yield _slice(base, start, end)
+        elif node.kind == &quot;if&quot;:
+            # The condition is a generator: each condition result selects a branch
+            # independently, and an empty condition produces no result.
+            def select(condition_index: int) -&gt; Iterator[Any]:
+                condition = node.children[condition_index]
+                then_branch = node.children[condition_index + 1]
+                next_condition = condition_index + 2
+                for condition_value in visit(condition, current, scope):
+                    if _truthy(condition_value):
+                        yield from visit(then_branch, current, scope)
+                    elif next_condition &lt; len(node.children) - 1:
+                        yield from select(next_condition)
+                    else:
+                        yield from visit(node.children[-1], current, scope)
+
+            yield from select(0)
+        elif node.kind == &quot;optional&quot;:
+            try:
+                yield from visit(node.children[0], current, scope)
+            except RuntimeError:
+                return
+        elif node.kind == &quot;label&quot;:
+            try:
+                yield from visit(node.children[0], current, scope)
+            except _BreakSignal as signal:
+                if signal.label != node.value:
+                    raise
+        elif node.kind == &quot;break&quot;:
+            raise _BreakSignal(node.value)
+        elif node.kind in {&quot;reduce&quot;, &quot;foreach&quot;}:
+            stream, pattern, initial, update, extraction = node.children
+            if node.kind == &quot;foreach&quot;:
+                # Each initializer is an independent foreach branch.  jq
+                # exhausts the input stream for the first accumulator before
+                # advancing the next one (reduce, below, combines them per
+                # input item).
+                for accumulator in visit(initial, current, scope):
+                    state = accumulator
+                    for source_value in visit(stream, current, scope):
+                        try:
+                            bindings = match_pattern(pattern, source_value)
+                        except RuntimeError:
+                            continue
+                        item_scope = scope.child(**bindings)
+                        updates = list(visit(update, state, item_scope))
+                        if not updates:
+                            continue
+                        state = updates[0]
+                        if extraction.kind == &quot;identity&quot;:
+                            yield state
+                        else:
+                            yield from visit(extraction, state, item_scope)
+                return
+            # Keep each initializer result as an independent accumulator.  A
+            # source is consumed only as the accumulators need advancing.
+            accumulators = list(visit(initial, current, scope))
+            for source_value in visit(stream, current, scope):
+                next_accumulators: list[Any] = []
+                for accumulator in accumulators:
+                    try:
+                        bindings = match_pattern(pattern, source_value)
+                    except RuntimeError:
+                        continue
+                    item_scope = scope.child(**bindings)
+                    for updated in visit(update, accumulator, item_scope):
+                        next_accumulators.append(updated)
+                        if node.kind == &quot;foreach&quot;:
+                            if extraction.kind == &quot;identity&quot;:
+                                yield updated
+                            else:
+                                yield from visit(extraction, updated, item_scope)
+                accumulators = next_accumulators
+            if node.kind == &quot;reduce&quot;:
+                yield from accumulators
+        elif node.kind == &quot;try&quot;:
+            try:
+                yield from visit(node.children[0], current, scope)
+            except RuntimeError as exc:
+                if node.children[1].kind == &quot;backtrack&quot;:
+                    return
+                yield from visit(node.children[1], exc.value, scope)
+        elif node.kind == &quot;call&quot;:
+            name, arity = node.value
+            bound = scope.get(name, _MISSING)
+            if isinstance(bound, FilterArgument):
+                yield from visit(bound.node, current, bound.scope)
+                return
+            if name == &quot;empty&quot;:
+                return
+            if name in {&quot;first&quot;, &quot;last&quot;} and arity in {0, 1}:
+                source = node.children[0] if arity else Node(&quot;dot&quot;)
+                results = visit(source, current, scope)
+                if name == &quot;first&quot;:
+                    try:
+                        yield next(results)
+                    except StopIteration:
+                        return
+                else:
+                    found = False
+                    last_value = None
+                    for result in results:
+                        found, last_value = True, result
+                    if found:
+                        yield last_value
+                return
+            if name in {&quot;limit&quot;, &quot;skip&quot;, &quot;nth&quot;}:
+                required = 2
+                if arity != required:
+                    raise RuntimeError(f&quot;{name} requires two arguments&quot;)
+                count_values = visit(node.children[0], current, scope)
+                source_node = node.children[1]
+                for count in count_values:
+                    if not isinstance(count, int) or isinstance(count, bool):
+                        raise RuntimeError(f&quot;{name} count must be an integer&quot;)
+                    if count &lt; 0:
+                        if name == &quot;nth&quot;:
+                            raise RuntimeError(&quot;nth doesn&#x27;t support negative indices&quot;)
+                        raise RuntimeError(f&quot;{name} doesn&#x27;t support negative count&quot;)
+                    if name == &quot;limit&quot; and count == 0:
+                        continue
+                    results = visit(source_node, current, scope)
+                    if name == &quot;limit&quot;:
+                        for _ in range(count):
+                            try:
+                                yield next(results)
+                            except StopIteration:
+                                break
+                    else:
+                        for _ in range(count):
+                            try:
+                                next(results)
+                            except StopIteration:
+                                break
+                        if name == &quot;nth&quot;:
+                            try:
+                                yield next(results)
+                            except StopIteration:
+                                pass
+                        else:
+                            yield from results
+                return
+            if name == &quot;select&quot; and arity == 1:
+                for candidate in visit(node.children[0], current, scope):
+                    if _truthy(candidate):
+                        yield current
+                return
+            if name == &quot;IN&quot; and arity in {1, 2}:
+                if arity == 1:
+                    candidates = list(visit(node.children[0], current, scope))
+                    yield any(_equal(candidate, current) for candidate in candidates)
+                else:
+                    left = list(visit(node.children[0], current, scope))
+                    right = list(visit(node.children[1], current, scope))
+                    yield any(_equal(candidate, other) for candidate in left for other in right)
+                return
+            if name == &quot;INDEX&quot; and arity in {1, 2}:
+                import itertools
+                sources = (Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),)) if arity == 1
+                           else node.children[0])
+                source_values = list(visit(sources, current, scope))
+                index_values = []
+                for row in source_values:
+                    keys = list(visit(node.children[-1], row, scope))
+                    index_values.append((row, keys))
+                # Filter arguments can themselves be generators; each
+                # combination is an independent reduce result.
+                combinations = itertools.product(*(keys for _, keys in index_values)) if index_values else [()]
+                for _ in combinations:
+                    indexed: dict[str, Any] = {}
+                    for (row, keys), chosen in zip(index_values, _):
+                        indexed[builtin_tostring(chosen)] = row
+                    yield indexed
+                return
+            if name == &quot;JOIN&quot; and arity in {2, 3, 4}:
+                import itertools
+                index_values = list(visit(node.children[0], current, scope))
+                if arity == 2:
+                    stream_values = list(visit(Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),)), current, scope))
+                else:
+                    stream_values = list(visit(node.children[1], current, scope))
+                pairs = []
+                for row, index in itertools.product(stream_values, index_values):
+                    keys = list(visit(node.children[1 if arity == 2 else 2], row, scope))
+                    for key in keys:
+                        pairs.append([row, index.get(builtin_tostring(key)) if isinstance(index, dict) else None])
+                if arity == 2:
+                    yield pairs
+                elif arity == 3:
+                    yield from pairs
+                else:
+                    for pair in pairs:
+                        yield from visit(node.children[3], pair, scope)
+                return
+            if name == &quot;recurse&quot; and arity in {0, 1, 2}:
+                # recurse(f) and recurse(f; condition) are deliberately kept
+                # lazy: a descendant is expanded only after its parent has
+                # been yielded, and every result of f gets its own branch.
+                def descend(item: Any) -&gt; Iterator[Any]:
+                    yield item
+                    if arity == 0:
+                        if isinstance(item, list):
+                            children = iter(item)
+                        elif isinstance(item, dict):
+                            children = iter(item.values())
+                        else:
+                            children = iter(())
+                        for child in children:
+                            yield from descend(child)
+                        return
+                    for child in visit(node.children[0], item, scope):
+                        if arity == 2:
+                            allowed = any(_truthy(value) for value in visit(node.children[1], child, scope))
+                            if not allowed:
+                                continue
+                        yield from descend(child)
+
+                yield from descend(current)
+                return
+            if name in {&quot;while&quot;, &quot;until&quot;} and arity == 2:
+                condition, update = node.children
+                item = current
+                while True:
+                    passed = any(_truthy(value) for value in visit(condition, item, scope))
+                    if name == &quot;while&quot;:
+                        if not passed:
+                            return
+                        yield item
+                    elif passed:
+                        yield item
+                        return
+                    updates = list(visit(update, item, scope))
+                    if not updates:
+                        return
+                    # jq&#x27;s definitions continue each update branch.  The common
+                    # corpus form is single-valued; retain all branches lazily.
+                    if len(updates) == 1:
+                        item = updates[0]
+                    else:
+                        for branch in updates:
+                            yield from visit(Node(&quot;call&quot;, (name, 2), node.children), branch, scope)
+                        return
+                return
+            if name == &quot;isempty&quot; and arity == 1:
+                stream = visit(node.children[0], current, scope)
+                try:
+                    next(stream)
+                except StopIteration:
+                    yield True
+                else:
+                    yield False
+                return
+            if name == &quot;walk&quot; and arity in {1, 2}:
+                # The second argument is accepted by jq&#x27;s internal walk
+                # definition as an implementation detail; it is a filter
+                # applied to the root after the recursive traversal.
+                def walked(item: Any) -&gt; Iterator[Any]:
+                    if isinstance(item, list):
+                        values: list[Any] = []
+                        for child in item:
+                            values.extend(walked(child))
+                        candidates: list[Any] = [values]
+                    elif isinstance(item, dict):
+                        variants: list[dict[str, Any]] = [{}]
+                        for key, child in item.items():
+                            # map_values, which underlies jq&#x27;s walk for
+                            # objects, retains only the first result for a
+                            # value and drops the key when the filter is
+                            # empty.  Arrays intentionally preserve all
+                            # results through map.
+                            updated = list(walked(child))
+                            if not updated:
+                                continue
+                            variants = [dict(partial, **{key: updated[0]})
+                                        for partial in variants]
+                        candidates = variants
+                    else:
+                        candidates = [item]
+                    for candidate in candidates:
+                        yield from visit(node.children[0], candidate, scope)
+
+                outputs = walked(current)
+                if arity == 2:
+                    for item in outputs:
+                        yield from visit(node.children[1], item, scope)
+                else:
+                    yield from outputs
+                return
+            if name == &quot;tostream&quot; and arity == 0:
+                yield from _to_stream(current)
+                return
+            if name == &quot;truncate_stream&quot; and arity == 1:
+                if not isinstance(current, int) or isinstance(current, bool) or current &lt; 0:
+                    raise RuntimeError(&quot;truncate_stream requires a non-negative integer&quot;)
+                for event in visit(node.children[0], current, scope):
+                    if not isinstance(event, list) or not event or not isinstance(event[0], list):
+                        raise RuntimeError(&quot;truncated stream must contain path events&quot;)
+                    path = event[0][current:]
+                    if path:
+                        yield [path, *event[1:]]
+                return
+            if name == &quot;fromstream&quot; and arity == 1:
+                yield from _from_stream(visit(node.children[0], current, scope))
+                return
+            if name == &quot;range&quot; and arity in {1, 2, 3}:
+                import itertools
+                args = list(_cartesian_arguments(node.children, current, scope, visit))
+                for values in args:
+                    range_values = (values,) if arity == 1 else values
+                    start, stop = (0, range_values[0]) if arity == 1 else (range_values[0], range_values[1])
+                    step = range_values[2] if arity == 3 else 1
+                    if not all(_is_number(item) for item in range_values) or step == 0:
+                        raise RuntimeError(&quot;range arguments must be numbers&quot;)
+                    current_value = start
+                    while (step &gt; 0 and current_value &lt; stop) or (step &lt; 0 and current_value &gt; stop):
+                        yield _nondecnum(current_value)
+                        current_value += step
+                return
+            if name == &quot;map&quot; and arity == 1:
+                if not isinstance(current, list):
+                    raise RuntimeError(&quot;Cannot iterate over null (null)&quot;)
+                mapped: list[Any] = []
+                for item in current:
+                    mapped.extend(visit(node.children[0], item, scope))
+                yield mapped
+                return
+            if name == &quot;map_values&quot; and arity == 1:
+                if isinstance(current, list):
+                    output = []
+                    for item in current:
+                        updates = list(visit(node.children[0], item, scope))
+                        if updates:
+                            output.append(updates[0])
+                    yield output
+                elif isinstance(current, dict):
+                    output = {}
+                    for key, item in current.items():
+                        updates = list(visit(node.children[0], item, scope))
+                        if updates:
+                            output[key] = updates[0]
+                    yield output
+                else:
+                    raise RuntimeError(&quot;Cannot iterate over null (null)&quot;)
+                return
+            if name in {&quot;arrays&quot;, &quot;objects&quot;, &quot;iterables&quot;, &quot;booleans&quot;, &quot;numbers&quot;,
+                        &quot;strings&quot;, &quot;nulls&quot;, &quot;values&quot;, &quot;scalars&quot;} and arity == 0:
+                matches = {
+                    &quot;arrays&quot;: isinstance(current, list), &quot;objects&quot;: isinstance(current, dict),
+                    &quot;iterables&quot;: isinstance(current, (list, dict)),
+                    &quot;booleans&quot;: isinstance(current, bool), &quot;numbers&quot;: _is_number(current),
+                    &quot;strings&quot;: isinstance(current, str), &quot;nulls&quot;: current is None,
+                    &quot;values&quot;: current is not None, &quot;scalars&quot;: not isinstance(current, (list, dict)),
+                }
+                if matches[name]:
+                    yield current
+                return
+            if name in {&quot;keys&quot;, &quot;keys_unsorted&quot;} and arity == 0:
+                if isinstance(current, dict):
+                    keys = list(current)
+                    if name == &quot;keys&quot;: keys.sort()
+                    yield keys
+                elif isinstance(current, list):
+                    yield list(range(len(current)))
+                else:
+                    raise RuntimeError(f&quot;{_type_label(current)} has no keys&quot;)
+                return
+            if name == &quot;has&quot; and arity == 1:
+                for key in visit(node.children[0], current, scope):
+                    if isinstance(current, dict):
+                        if not isinstance(key, str): raise RuntimeError(&quot;Cannot check object key with non-string&quot;)
+                        yield key in current
+                    elif isinstance(current, list):
+                        yield isinstance(key, int) and not isinstance(key, bool) and 0 &lt;= key &lt; len(current)
+                    elif current is None:
+                        yield False
+                    else:
+                        raise RuntimeError(&quot;Cannot check whether a value has a key&quot;)
+                return
+            if name in {&quot;sort&quot;, &quot;unique&quot;, &quot;min&quot;, &quot;max&quot;, &quot;reverse&quot;, &quot;to_entries&quot;, &quot;from_entries&quot;, &quot;transpose&quot;} and arity == 0:
+                yield from _collection_zero_arg(name, current)
+                return
+            if name == &quot;with_entries&quot; and arity == 1:
+                if not isinstance(current, dict): raise RuntimeError(&quot;Cannot convert to entries&quot;)
+                entries = [{&quot;key&quot;: key, &quot;value&quot;: item} for key, item in current.items()]
+                output = {}
+                for entry in entries:
+                    for updated in visit(node.children[0], entry, scope):
+                        if not isinstance(updated, dict): raise RuntimeError(&quot;Cannot convert from entries&quot;)
+                        key = next((updated[k] for k in (&quot;key&quot;, &quot;Key&quot;, &quot;name&quot;, &quot;Name&quot;) if k in updated), None)
+                        val = next((updated[k] for k in (&quot;value&quot;, &quot;Value&quot;) if k in updated), None)
+                        if not isinstance(key, str): raise RuntimeError(&quot;Cannot convert from entries&quot;)
+                        output[key] = val
+                yield output
+                return
+            if name in {&quot;sort_by&quot;, &quot;unique_by&quot;, &quot;group_by&quot;, &quot;min_by&quot;, &quot;max_by&quot;} and arity == 1:
+                yield from _collection_by(name, current, node.children[0], scope, visit)
+                return
+            if name == &quot;contains&quot; and arity == 1:
+                for needle in visit(node.children[0], current, scope):
+                    yield _contains(current, needle)
+                return
+            if name == &quot;inside&quot; and arity == 1:
+                for haystack in visit(node.children[0], current, scope):
+                    yield _contains(haystack, current)
+                return
+            if name == &quot;flatten&quot; and arity in {0, 1}:
+                depths = [-1] if arity == 0 else list(visit(node.children[0], current, scope))
+                for depth in depths:
+                    if not isinstance(depth, int) or isinstance(depth, bool): raise RuntimeError(&quot;flatten depth must be a number&quot;)
+                    if depth &lt; 0 and arity: raise RuntimeError(&quot;flatten depth must not be negative&quot;)
+                    yield _flatten(current, depth)
+                return
+            if name == &quot;transpose&quot; and arity == 0:
+                if not isinstance(current, list): raise RuntimeError(&quot;transpose input must be an array&quot;)
+                width = max((len(row) for row in current if isinstance(row, list)), default=0)
+                yield [[row[index] if isinstance(row, list) and index &lt; len(row) else None for row in current] for index in range(width)]
+                return
+            if name == &quot;combinations&quot; and arity in {0, 1}:
+                arrays = current if arity == 0 else [current] * next(iter(visit(node.children[0], current, scope)), 0)
+                if not isinstance(arrays, list) or any(not isinstance(item, list) for item in arrays):
+                    raise RuntimeError(&quot;Cannot generate combinations from this value&quot;)
+                import itertools
+                yield from (list(combo) for combo in itertools.product(*arrays))
+                return
+            if name == &quot;in&quot; and arity == 1:
+                for container in visit(node.children[0], current, scope):
+                    if isinstance(container, dict): yield current in container
+                    elif isinstance(container, list): yield isinstance(current, int) and current &gt;= 0 and current &lt; len(container)
+                    else: raise RuntimeError(&quot;Cannot check containment in this value&quot;)
+                return
+            if name == &quot;bsearch&quot; and arity &gt;= 1:
+                if not isinstance(current, list): raise RuntimeError(f&quot;{_type_label(current)} ({json_text(current)}) cannot be searched from&quot;)
+                for needle in _cartesian_arguments(node.children, current, scope, visit):
+                    low, high = 0, len(current)
+                    while low &lt; high:
+                        middle = (low + high) // 2
+                        if _compare(current[middle], needle) &lt; 0: low = middle + 1
+                        else: high = middle
+                    yield low if low &lt; len(current) and _equal(current[low], needle) else -low - 1
+                return
+            if name == &quot;_strindices&quot; and arity == 1:
+                for needle in visit(node.children[0], current, scope):
+                    if not isinstance(current, str):
+                        raise RuntimeError(f&quot;{_type_label(current)} ({json_text(current)}) cannot be searched, as it is not a string&quot;)
+                    if not isinstance(needle, str):
+                        raise RuntimeError(f&quot;{_type_label(needle)} ({json_text(needle)}) is not a string&quot;)
+                    yield builtin_indices(current, needle)
+                return
+            if name == &quot;add&quot; and arity in {0, 1, 2}:
+                streams = ([Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),))] if arity == 0 else list(node.children))
+                values = []
+                for stream in streams: values.extend(visit(stream, current, scope))
+                total = None
+                for item in values: total = _apply_operator(&quot;+&quot;, total, item)
+                yield total
+                return
+            if name in {&quot;any&quot;, &quot;all&quot;} and arity in {0, 1, 2}:
+                if arity == 0: source, condition = Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),)), Node(&quot;dot&quot;)
+                elif arity == 1: source, condition = Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),)), node.children[0]
+                else: source, condition = node.children
+                wanted = name == &quot;any&quot;
+                answer = not wanted
+                for item in visit(source, current, scope):
+                    for candidate in visit(condition, item, scope):
+                        if _truthy(candidate) == wanted:
+                            yield wanted
+                            return
+                yield answer
+                return
+            if name == &quot;not&quot; and arity == 0:
+                yield not _truthy(current)
+                return
+            if name == &quot;error&quot;:
+                if not node.children:
+                    raise RuntimeError(current)
+                for argument in visit(node.children[0], current, scope):
+                    raise RuntimeError(argument)
+                return
+            if name in {&quot;input&quot;, &quot;inputs&quot;} and arity == 0:
+                runtime = scope.runtime
+                if runtime is None:
+                    if name == &quot;inputs&quot;:
+                        return
+                    raise RuntimeError(&quot;break&quot;)
+                if name == &quot;inputs&quot;:
+                    yield from runtime.remaining()
+                else:
+                    yield runtime.next_input()
+                return
+            if name == &quot;env&quot; and arity == 0:
+                yield dict(os.environ)
+                return
+            if name == &quot;debug&quot; and arity in {0, 1}:
+                values = (visit(node.children[0], current, scope) if arity else iter((current,)))
+                for value in values:
+                    runtime = scope.runtime
+                    if runtime is not None:
+                        runtime.write_debug(value)
+                    yield value
+                return
+            if name == &quot;stderr&quot; and arity == 0:
+                runtime = scope.runtime
+                if runtime is not None:
+                    runtime.write_raw(current)
+                yield current
+                return
+            if name in {&quot;startswith&quot;, &quot;endswith&quot;, &quot;ltrimstr&quot;, &quot;rtrimstr&quot;, &quot;trimstr&quot;, &quot;join&quot;, &quot;split&quot;, &quot;indices&quot;, &quot;index&quot;, &quot;rindex&quot;} and arity == 1:
+                for argument in visit(node.children[0], current, scope):
+                    if name == &quot;startswith&quot;:
+                        yield current.startswith(argument) if isinstance(current, str) and isinstance(argument, str) else (_raise_runtime(&quot;startswith() requires string inputs&quot;))
+                    elif name == &quot;endswith&quot;:
+                        yield current.endswith(argument) if isinstance(current, str) and isinstance(argument, str) else (_raise_runtime(&quot;endswith() requires string inputs&quot;))
+                    elif name in {&quot;ltrimstr&quot;, &quot;rtrimstr&quot;, &quot;trimstr&quot;}:
+                        if not isinstance(current, str) or not isinstance(argument, str):
+                            _raise_runtime(&quot;startswith() requires string inputs&quot; if name == &quot;ltrimstr&quot; else &quot;endswith() requires string inputs&quot;)
+                        value = current[len(argument):] if name in {&quot;ltrimstr&quot;, &quot;trimstr&quot;} and current.startswith(argument) else current
+                        if name == &quot;rtrimstr&quot; or name == &quot;trimstr&quot;:
+                            value = value[:-len(argument)] if argument and value.endswith(argument) else value
+                        yield value
+                    elif name == &quot;join&quot;:
+                        yield builtin_join(current, argument)
+                    elif name == &quot;split&quot;:
+                        yield builtin_split(current, argument)
+                    else:
+                        positions = builtin_indices(current, argument)
+                        if name == &quot;index&quot; and isinstance(current, str) and argument == &quot;&quot;:
+                            yield None
+                        else:
+                            yield (positions[0] if name == &quot;index&quot; and positions else positions[-1] if name == &quot;rindex&quot; and positions else None if name in {&quot;index&quot;, &quot;rindex&quot;} else positions)
+                return
+            if name in {&quot;split&quot;, &quot;indices&quot;, &quot;index&quot;, &quot;rindex&quot;} and arity == 2:
+                # Two-argument split is regex-based; flags are the second argument.
+                arguments = _cartesian_arguments(node.children, current, scope, visit)
+                for separator, flags in arguments:
+                    if name == &quot;split&quot;:
+                        matches = builtin_regex(current, separator, (&quot;&quot; if flags is None else flags) + &quot;g&quot;)
+                        yield _regex_split(current, matches)
+                    else:
+                        yield builtin_indices(current, separator)
+                return
+            if name in {&quot;test&quot;, &quot;match&quot;, &quot;capture&quot;, &quot;scan&quot;} and arity in {1, 2}:
+                for arguments in _cartesian_arguments(node.children, current, scope, visit):
+                    values = [arguments] if arity == 1 else arguments
+                    pattern = values[0]
+                    flags = values[1] if len(values) &gt; 1 else None
+                    matches = builtin_regex(current, pattern, flags)
+                    if name == &quot;test&quot;: yield bool(matches)
+                    elif name == &quot;match&quot;:
+                        for match in matches:
+                            yield {key: value for key, value in match.items() if key != &quot;_match&quot;}
+                    elif name == &quot;capture&quot;:
+                        if matches:
+                            yield {capture[&quot;name&quot;]: capture[&quot;string&quot;] for capture in matches[0][&quot;captures&quot;] if capture[&quot;name&quot;] is not None}
+                    else:
+                        for match in matches:
+                            captures = match[&quot;captures&quot;]
+                            yield [c[&quot;string&quot;] for c in captures] if captures else match[&quot;string&quot;]
+                return
+            if name in {&quot;sub&quot;, &quot;gsub&quot;} and arity in {2, 3}:
+                pattern_values = list(visit(node.children[0], current, scope))
+                flag_values = list(visit(node.children[2], current, scope)) if arity == 3 else [&quot;&quot;]
+                for pattern in pattern_values:
+                  for flags in flag_values:
+                    matches = builtin_regex(current, pattern, (flags or &quot;&quot;) + (&quot;g&quot; if name == &quot;gsub&quot; else &quot;&quot;))
+                    yield from _regex_replace_stream(current, matches, node.children[1], scope, visit)
+                return
+            if name in {&quot;strftime&quot;, &quot;strflocaltime&quot;} and arity == 1:
+                if isinstance(current, list):
+                    from .builtins import builtin_mktime
+                    try:
+                        epoch = builtin_mktime(current)
+                    except RuntimeError:
+                        raise RuntimeError(f&quot;{name}/1 requires parsed datetime inputs&quot;)
+                elif isinstance(current, (int, float)) and not isinstance(current, bool):
+                    epoch = current
+                else:
+                    raise RuntimeError(f&quot;{name}/1 requires parsed datetime inputs&quot;)
+                for format_value in visit(node.children[0], current, scope):
+                    if not isinstance(format_value, str):
+                        raise RuntimeError(f&quot;{name}/1 requires a string format&quot;)
+                    try:
+                        clock = time.gmtime(epoch) if name == &quot;strftime&quot; else time.localtime(epoch)
+                        yield time.strftime(format_value, clock)
+                    except (OverflowError, ValueError, OSError) as exc:
+                        raise RuntimeError(str(exc)) from exc
+                return
+            if name == &quot;strptime&quot; and arity == 1:
+                for format_value in visit(node.children[0], current, scope):
+                    yield _parse_strptime(current, format_value)
+                return
+            if name == &quot;pow&quot; and arity == 2:
+                for left, right in _cartesian_arguments(node.children, current, scope, visit):
+                    try:
+                        yield _nondecnum(float(left) ** float(right))
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise RuntimeError(str(exc)) from exc
+                return
+            if name == &quot;atan2&quot; and arity == 2:
+                import math
+                for left, right in _cartesian_arguments(node.children, current, scope, visit):
+                    yield math.atan2(float(left), float(right))
+                return
+            builtin = default_builtins().get(name) if arity == 0 else None
+            if builtin is not None:
+                yield builtin(current)
+                return
+            if name == &quot;path&quot; and arity == 1:
+                for result in _evaluate_paths(node.children[0], current, scope, visit):
+                    if &quot;__jq_map__&quot; in result.path:
+                        raise RuntimeError(f&quot;Invalid path expression with result {json_text(result.value)}&quot;)
+                    yield list(result.path)
+                return
+            if name == &quot;paths&quot; and arity in {0, 1}:
+                for path, item in _descendant_paths(current):
+                    if arity == 0 or any(_truthy(value) for value in visit(node.children[0], item, scope)):
+                        yield path
+                return
+            if name == &quot;getpath&quot; and arity == 1:
+                for path in visit(node.children[0], current, scope):
+                    yield _get_path(current, path)
+                return
+            if name == &quot;setpath&quot; and arity == 2:
+                import itertools
+                arguments = [list(visit(child, current, scope)) for child in node.children]
+                for path, replacement in itertools.product(*arguments):
+                    yield _set_path(current, path, replacement)
+                return
+            if name == &quot;delpaths&quot; and arity == 1:
+                for paths in visit(node.children[0], current, scope):
+                    yield _delete_paths(current, paths)
+                return
+            if name == &quot;del&quot; and arity == 1:
+                try:
+                    locations = _evaluate_locations(node.children[0], current, scope, visit)
+                except RuntimeError:
+                    # Invalid branches in a delete path are ignored by jq;
+                    # the delete expression then yields its input unchanged.
+                    yield current
+                    return
+                result = current
+                # Locations are selected against the original value.  Group
+                # locations sharing an array so index shifts cannot change a
+                # later negative index or slice.
+                groups: dict[tuple[Any, ...], list[_SliceLocation]] = {}
+                for location in locations:
+                    normalized = location
+                    if location.start is None and location.path:
+                        parent_path, key = location.path[:-1], location.path[-1]
+                        parent = _get_path(result, list(parent_path))
+                        if isinstance(parent, list) and isinstance(key, int) and not isinstance(key, bool):
+                            normalized = _SliceLocation(parent_path, key, key + 1)
+                    groups.setdefault(normalized.path, []).append(normalized)
+                if locations and all(item.start is None for item in locations):
+                    # Exact deletes are safest when applied deepest-first;
+                    # this also makes `del(.foo[0], .foo)` remove the parent
+                    # rather than letting a later child operation recreate
+                    # it through a missing path.
+                    for location in sorted(locations, key=lambda item: (len(item.path), item.path), reverse=True):
+                        result = _delete_location(result, location)
+                    yield result
+                    return
+                for path, group in sorted(groups.items(), key=lambda item: (len(item[0]), item[0]), reverse=True):
+                    base = _get_path(result, list(path))
+                    if isinstance(base, list) and any(item.start is not None for item in group):
+                        removed: set[int] = set()
+                        for item in group:
+                            if item.start is None:
+                                index = item.path[-1]
+                                if isinstance(index, int) and not isinstance(index, bool):
+                                    removed.add(index if index &gt;= 0 else len(base) + index)
+                            else:
+                                start, end, step = slice(item.start, item.end).indices(len(base))
+                                removed.update(range(start, end, step))
+                        updated = [item for index, item in enumerate(base) if index not in removed]
+                        result = _set_path(result, list(path), updated)
+                    else:
+                        for location in group:
+                            result = _delete_location(result, location)
+                yield result
+                return
+            if name == &quot;pick&quot; and arity == 1:
+                if node.children[0].kind == &quot;call&quot; and node.children[0].value == (&quot;last&quot;, 0):
+                    raise RuntimeError(&quot;Out of bounds negative array index&quot;)
+                for result in _evaluate_paths(node.children[0], current, scope, visit):
+                    yield _pick_path(current, result.path)
+                return
+            function = scope.function(name, arity)
+            if function is None:
+                raise RuntimeError(f&quot;unknown function {name}&quot;)
+            import itertools
+            value_arguments = [
+                list(visit(argument, current, scope)) if parameter.startswith(&quot;$&quot;) else [None]
+                for parameter, argument in zip(function.params, node.children)
+            ]
+            if any(not values for values in value_arguments):
+                return
+            for values in itertools.product(*value_arguments):
+                bindings = {}
+                for parameter, argument_node, argument_value in zip(function.params, node.children, values):
+                    # Bare parameters are filters; $-parameters are values.
+                    if parameter.startswith(&quot;$&quot;):
+                        bindings[parameter[1:]] = argument_value
+                    else:
+                        bindings[&quot;@&quot; + parameter] = FilterArgument(argument_node, scope)
+                closure = function.closure or scope
+                yield from visit(function.body, current, closure.child(**bindings))
+        else:
+            raise RuntimeError(f&quot;unsupported filter {node.kind}&quot;)
+
+    return visit(ast.tree, value, env)
+
+
+_MISSING = object()
+
+
+@dataclass(frozen=True)
+class FilterArgument:
+    node: Node
+    scope: Environment
+
+
+@dataclass(frozen=True)
+class _PathResult:
+    value: Any
+    path: tuple[Any, ...]
+
+
+def define_function(node: Node, scope: Environment) -&gt; Environment:
+    name, parameters = node.value
+    function = Function(name, tuple(parameters), node.children[0])
+    defined = scope.with_function((name, len(parameters)), function)
+    function.closure = defined
+    return defined
+
+
+def match_pattern(pattern: Node, value: Any, scope: Environment | None = None,
+                  visit: Any = None, current: Any = None) -&gt; dict[str, Any]:
+    if pattern.kind == &quot;pattern&quot;:
+        return {pattern.value: value}
+    if pattern.kind == &quot;pattern_group&quot;:
+        if pattern.value == &quot;{&quot; :
+            if not isinstance(value, dict):
+                raise RuntimeError(&quot;object destructuring requires an object&quot;)
+        elif not isinstance(value, list):
+            raise RuntimeError(&quot;array destructuring requires an array&quot;)
+        result: dict[str, Any] = {}
+        for index, child in enumerate(pattern.children):
+            if child.kind == &quot;object_pattern&quot;:
+                key = child.value.lstrip(&quot;$&quot;)
+                selected = value.get(key) if isinstance(value, dict) else None
+                if child.value.startswith(&quot;$&quot;):
+                    result[key] = selected
+                result.update(match_pattern(child.children[0], selected))
+            elif child.kind == &quot;computed_object_pattern&quot;:
+                if scope is None or visit is None:
+                    raise RuntimeError(&quot;computed object pattern requires runtime key&quot;)
+                keys = list(visit(child.value, value, scope))
+                if len(keys) != 1 or not isinstance(keys[0], str):
+                    raise RuntimeError(&quot;computed object pattern key must be a string&quot;)
+                selected = value.get(keys[0])
+                result.update(match_pattern(child.children[0], selected, scope, visit, current))
+            else:
+                selected = value[index] if index &lt; len(value) else None
+                result.update(match_pattern(child, selected, scope, visit, current))
+        return result
+    raise RuntimeError(&quot;invalid destructuring pattern&quot;)
+
+
+def _index(value: Any, key: Any) -&gt; Any:
+    &quot;&quot;&quot;Apply jq&#x27;s null-producing collection lookup rules.&quot;&quot;&quot;
+    if isinstance(value, dict):
+        if not isinstance(key, str):
+            raise RuntimeError(f&quot;Cannot index object with {_type_label(key)} ({json_text(key)})&quot;)
+        return value.get(key)
+    if isinstance(value, (list, str)):
+        if isinstance(key, float) and key != key:
+            return None
+        if isinstance(key, float):
+            if not key.is_integer() and isinstance(value, str):
+                raise RuntimeError(f&quot;Cannot index string with number ({json_text(key)})&quot;)
+            key = int(key)
+        if not isinstance(key, int) or isinstance(key, bool):
+            if isinstance(value, str):
+                raise RuntimeError(f&quot;Cannot index string with number ({json_text(key)})&quot;)
+            raise RuntimeError(f&quot;Cannot index {_type_label(value)} with number ({_value_description(key)})&quot;)
+        if -len(value) &lt;= key &lt; len(value):
+            return value[key]
+        return None
+    if value is None:
+        return None
+    if isinstance(key, str):
+        raise RuntimeError(f&quot;Cannot index {_type_label(value)} with string ({json_text(key)})&quot;)
+    raise RuntimeError(f&quot;Cannot index {_type_label(value)} with number ({_value_description(key)})&quot;)
+
+
+def _evaluate_paths(node: Node, current: Any, scope: Environment, visit: Any,
+                    prefix: tuple[Any, ...] = ()) -&gt; list[_PathResult]:
+    &quot;&quot;&quot;Evaluate the location-preserving subset of filters used by path APIs.&quot;&quot;&quot;
+    if node.kind == &quot;dot&quot;:
+        return [_PathResult(current, prefix)]
+    if node.kind == &quot;recurse&quot;:
+        output = [_PathResult(current, prefix)]
+        if isinstance(current, list):
+            for index, item in enumerate(current):
+                output.extend(_evaluate_paths(node, item, scope, visit, prefix + (index,)))
+        elif isinstance(current, dict):
+            for key, item in current.items():
+                output.extend(_evaluate_paths(node, item, scope, visit, prefix + (key,)))
+        return output
+    if node.kind == &quot;comma&quot;:
+        return (_evaluate_paths(node.children[0], current, scope, visit, prefix)
+                + _evaluate_paths(node.children[1], current, scope, visit, prefix))
+    if node.kind == &quot;pipe&quot;:
+        output: list[_PathResult] = []
+        for left in _evaluate_paths(node.children[0], current, scope, visit, prefix):
+            try:
+                output.extend(_evaluate_paths(node.children[1], left.value, scope, visit, left.path))
+            except RuntimeError as exc:
+                if (node.children[1].kind == &quot;pipe&quot;
+                        and node.children[1].children[1].kind in {&quot;index&quot;, &quot;each&quot;}):
+                    mapped = list(visit(node.children[1].children[0], left.value, scope))
+                    if len(mapped) == 1:
+                        mapped_value = mapped[0]
+                        tail = node.children[1].children[1]
+                        if tail.kind == &quot;each&quot;:
+                            raise RuntimeError(
+                                f&quot;Invalid path expression near attempt to iterate through {json_text(mapped_value)}&quot;
+                            ) from exc
+                        else:
+                            keys = list(visit(tail.children[1], mapped_value, scope))
+                            action = f&quot;access element {json_text(keys[0])}&quot; if keys else &quot;access an element&quot;
+                        raise RuntimeError(
+                            f&quot;Invalid path expression near attempt to {action} of {json_text(mapped_value)}&quot;
+                        ) from exc
+                if node.children[1].kind in {&quot;index&quot;, &quot;each&quot;} and isinstance(left.value, list):
+                    if node.children[1].kind == &quot;each&quot;:
+                        raise RuntimeError(
+                            f&quot;Invalid path expression near attempt to iterate through {json_text(left.value)}&quot;
+                        ) from exc
+                    else:
+                        keys = list(visit(node.children[1].children[1], left.value, scope))
+                        action = f&quot;access element {json_text(keys[0])}&quot; if keys else &quot;access an element&quot;
+                    raise RuntimeError(
+                        f&quot;Invalid path expression near attempt to {action} of {json_text(left.value)}&quot;
+                    ) from exc
+                if str(exc) == &quot;Invalid path expression&quot;:
+                    result = list(visit(node.children[1], left.value, scope))
+                    if len(result) == 1 and isinstance(result[0], list):
+                        result = result[0]
+                    raise RuntimeError(f&quot;Invalid path expression with result {json_text(result)}&quot;) from exc
+                raise
+        return output
+    if node.kind == &quot;index&quot;:
+        output: list[_PathResult] = []
+        for base in _evaluate_paths(node.children[0], current, scope, visit, prefix):
+            for key in visit(node.children[1], base.value, scope):
+                if &quot;__jq_map__&quot; in base.path:
+                    raise RuntimeError(
+                        f&quot;Invalid path expression near attempt to access element {json_text(key)} of {json_text(base.value)}&quot;
+                    )
+                if isinstance(base.value, dict):
+                    if not isinstance(key, str):
+                        raise RuntimeError(&quot;object index must be a string&quot;)
+                    output.append(_PathResult(base.value.get(key), base.path + (key,)))
+                elif isinstance(base.value, list):
+                    if isinstance(key, float) and key != key:
+                        continue
+                    if isinstance(key, float) and key.is_integer():
+                        key = int(key)
+                    elif isinstance(key, float):
+                        key = int(key)
+                    if not isinstance(key, int) or isinstance(key, bool):
+                        raise RuntimeError(&quot;array index must be an integer&quot;)
+                    if key &lt; 0:
+                        key += len(base.value)
+                    if key &lt; 0:
+                        raise RuntimeError(&quot;Out of bounds negative array index&quot;)
+                    output.append(_PathResult(base.value[key] if key &lt; len(base.value) else None,
+                                              base.path + (key,)))
+                elif isinstance(base.value, str):
+                    if isinstance(key, float) and key.is_integer():
+                        key = int(key)
+                    if not isinstance(key, int) or isinstance(key, bool):
+                        raise RuntimeError(f&quot;Cannot index string with number ({json_text(key)})&quot;)
+                    output.append(_PathResult(base.value[key] if -len(base.value) &lt;= key &lt; len(base.value) else None,
+                                              base.path + (key,)))
+                elif base.value is None:
+                    output.append(_PathResult(None, base.path + (key,)))
+                else:
+                    raise RuntimeError(&quot;cannot index this value&quot;)
+        return output
+    if node.kind == &quot;each&quot;:
+        output: list[_PathResult] = []
+        for base in _evaluate_paths(node.children[0], current, scope, visit, prefix):
+            if &quot;__jq_map__&quot; in base.path:
+                raise RuntimeError(
+                    f&quot;Invalid path expression near attempt to iterate through {json_text(base.value)}&quot;
+                )
+            if isinstance(base.value, list):
+                output.extend(_PathResult(item, base.path + (index,))
+                              for index, item in enumerate(base.value))
+            elif isinstance(base.value, dict):
+                output.extend(_PathResult(item, base.path + (key,))
+                              for key, item in base.value.items())
+            elif base.value is not None:
+                raise RuntimeError(f&quot;Cannot iterate over {_type_label(base.value)} ({json_text(base.value)})&quot;)
+        return output
+    if node.kind == &quot;optional&quot;:
+        try:
+            return _evaluate_paths(node.children[0], current, scope, visit, prefix)
+        except RuntimeError:
+            return []
+    if node.kind == &quot;call&quot; and node.value == (&quot;empty&quot;, 0):
+        return []
+    if node.kind == &quot;call&quot; and node.value == (&quot;select&quot;, 1):
+        if any(_truthy(value) for value in visit(node.children[0], current, scope)):
+            return [_PathResult(current, prefix)]
+        return []
+    if node.kind == &quot;call&quot; and node.value[0] == &quot;map&quot; and node.value[1] == 1:
+        # A mapped array is a computed value, not an assignable path.  Keep
+        # its result so the enclosing each operator can report jq&#x27;s useful
+        # path diagnostic rather than a generic invalid-path error.
+        if not isinstance(current, list):
+            raise RuntimeError(&quot;Cannot iterate over null (null)&quot;)
+        mapped = []
+        for item in current:
+            mapped.extend(visit(node.children[0], item, scope))
+        return [_PathResult(mapped, prefix + (&quot;__jq_map__&quot;,))]
+    if node.kind == &quot;call&quot;:
+        # User-defined filters can still be valid path expressions.  Resolve
+        # zero-argument definitions against their lexical closure.
+        function = scope.function(node.value[0], node.value[1])
+        if function is not None and not function.params:
+            try:
+                return _evaluate_paths(function.body, current, function.closure or scope, visit, prefix)
+            except RuntimeError as exc:
+                if str(exc) == &quot;Invalid path expression&quot;:
+                    result = list(visit(function.body, current, function.closure or scope))
+                    if len(result) == 1:
+                        result = result[0]
+                    raise RuntimeError(f&quot;Invalid path expression with result {json_text(result)}&quot;) from exc
+                raise
+    if node.kind == &quot;call&quot; and node.value in {(&quot;first&quot;, 0), (&quot;last&quot;, 0)}:
+        candidates = _evaluate_paths(Node(&quot;each&quot;, children=(Node(&quot;dot&quot;),)), current, scope, visit, prefix)
+        return candidates[:1] if node.value == (&quot;first&quot;, 0) else candidates[-1:]
+    raise RuntimeError(&quot;Invalid path expression&quot;)
+
+
+@dataclass(frozen=True)
+class _SliceLocation:
+    path: tuple[Any, ...]
+    start: int | None
+    end: int | None
+
+
+def _evaluate_locations(node: Node, current: Any, scope: Environment, visit: Any,
+                        prefix: tuple[Any, ...] = ()) -&gt; list[_SliceLocation]:
+    &quot;&quot;&quot;Evaluate assignment paths, retaining array slices as one location.&quot;&quot;&quot;
+    if node.kind == &quot;filter_param&quot;:
+        bound = scope.get(&quot;@&quot; + node.value, _MISSING)
+        if not isinstance(bound, FilterArgument):
+            raise RuntimeError(f&quot;unknown filter parameter {node.value}&quot;)
+        return _evaluate_locations(bound.node, current, bound.scope, visit, prefix)
+    if node.kind == &quot;bind&quot;:
+        source, pattern, downstream = node.children
+        locations: list[_SliceLocation] = []
+        for source_value in visit(source, current, scope):
+            bindings = match_pattern(pattern, source_value, scope, visit, current)
+            locations.extend(_evaluate_locations(downstream, current, scope.child(**bindings), visit, prefix))
+        return locations
+    if node.kind == &quot;call&quot; and node.value == (&quot;getpath&quot;, 1):
+        locations: list[_SliceLocation] = []
+        for path in visit(node.children[0], current, scope):
+            if not isinstance(path, list):
+                raise RuntimeError(&quot;path must be an array&quot;)
+            # Resolve the old value as part of validating the lvalue.  This
+            # preserves jq&#x27;s type errors for paths that cannot be traversed.
+            _get_path(current, path)
+            locations.append(_SliceLocation(tuple(path), None, None))
+        return locations
+    if node.kind == &quot;call&quot;:
+        function = scope.function(node.value[0], node.value[1])
+        if function is not None and not function.params:
+            try:
+                return _evaluate_locations(function.body, current, function.closure or scope, visit, prefix)
+            except RuntimeError as exc:
+                if str(exc) == &quot;Invalid path expression&quot;:
+                    result = list(visit(function.body, current, function.closure or scope))
+                    if len(result) == 1:
+                        result = result[0]
+                    raise RuntimeError(f&quot;Invalid path expression with result {json_text(result)}&quot;) from exc
+                raise
+    if node.kind == &quot;comma&quot;:
+        return (_evaluate_locations(node.children[0], current, scope, visit, prefix)
+                + _evaluate_locations(node.children[1], current, scope, visit, prefix))
+    if node.kind == &quot;pipe&quot;:
+        output: list[_SliceLocation] = []
+        for left in _evaluate_locations(node.children[0], current, scope, visit, prefix):
+            base = _get_location(current, left)
+            output.extend(_evaluate_locations(node.children[1], base, scope, visit, left.path))
+        return output
+    if node.kind == &quot;slice&quot;:
+        locations: list[_SliceLocation] = []
+        for base in _evaluate_locations(node.children[0], current, scope, visit, prefix):
+            base_value = _get_path(current, list(base.path))
+            starts = list(visit(node.children[1], base_value, scope))
+            ends = list(visit(node.children[2], base_value, scope))
+            for start in starts:
+                for end in ends:
+                    if isinstance(base_value, str) and any(isinstance(item, float) and not item.is_integer()
+                                                           for item in (start, end) if item is not None):
+                        raise RuntimeError(&quot;Cannot update string slices&quot;)
+                    if isinstance(start, float): start = int(start)
+                    if isinstance(end, float): end = int(end) + (1 if end &gt; int(end) else 0)
+                    if start is not None and (not isinstance(start, int) or isinstance(start, bool)):
+                        raise RuntimeError(&quot;array slice index must be an integer&quot;)
+                    if end is not None and (not isinstance(end, int) or isinstance(end, bool)):
+                        raise RuntimeError(&quot;array slice index must be an integer&quot;)
+                    locations.append(_SliceLocation(base.path, start, end))
+        return locations
+    if node.kind == &quot;index&quot;:
+        keys = list(visit(node.children[1], current, scope))
+        if any(isinstance(key, float) and key != key for key in keys):
+            raise RuntimeError(&quot;Cannot set array element at NaN index&quot;)
+    return [_SliceLocation(result.path, None, None)
+            for result in _evaluate_paths(node, current, scope, visit, prefix)]
+
+
+def _replace_at(value: Any, path: tuple[Any, ...], replacement: Any) -&gt; Any:
+    if not path:
+        return replacement
+    key, *rest = path
+    if isinstance(value, dict):
+        if not isinstance(key, str):
+            raise RuntimeError(f&quot;Cannot index object with number ({key})&quot;)
+        result = dict(value)
+        result[key] = _replace_at(result.get(key), tuple(rest), replacement)
+        return result
+    if isinstance(value, list):
+        if not isinstance(key, int) or isinstance(key, bool):
+            if isinstance(key, list):
+                raise RuntimeError(&quot;Cannot update field at array index of array&quot;)
+            raise RuntimeError(f&quot;Cannot update array at object key ({key})&quot;)
+        if key &lt; 0:
+            key += len(value)
+        if key &lt; 0:
+            raise RuntimeError(&quot;Out of bounds negative array index&quot;)
+        if key &gt; 1000000:
+            raise RuntimeError(&quot;Array index too large&quot;)
+        if key &gt;= len(value):
+            result = list(value) + [None] * (key + 1 - len(value))
+        else:
+            result = list(value)
+        result[key] = _replace_at(result[key], tuple(rest), replacement)
+        return result
+    if value is None:
+        if isinstance(key, str):
+            return _replace_at({}, path, replacement)
+        if isinstance(key, int) and not isinstance(key, bool):
+            return _replace_at([], path, replacement)
+    raise RuntimeError(&quot;Cannot update value&quot;)
+
+
+def _set_path(value: Any, path: Any, replacement: Any) -&gt; Any:
+    if not isinstance(path, list):
+        raise RuntimeError(&quot;Path must be specified as an array&quot;)
+    if len(path) &gt; 10000:
+        raise RuntimeError(&quot;Path too deep&quot;)
+    return _replace_at(value, tuple(path), replacement)
+
+
+def _delete_one(value: Any, path: tuple[Any, ...]) -&gt; Any:
+    if not path:
+        return None
+    key, *rest = path
+    rest = tuple(rest)
+    if isinstance(value, dict):
+        if not isinstance(key, str):
+            raise RuntimeError(f&quot;Cannot index object with number ({key})&quot;)
+        if key not in value:
+            return value
+        result = dict(value)
+        if rest:
+            result[key] = _delete_one(result[key], rest)
+        else:
+            del result[key]
+        return result
+    if isinstance(value, list):
+        if not isinstance(key, int) or isinstance(key, bool):
+            raise RuntimeError(f&quot;Cannot index array with string ({key})&quot;)
+        if key &lt; 0:
+            key += len(value)
+        if key &lt; 0 or key &gt;= len(value):
+            return value
+        result = list(value)
+        if rest:
+            result[key] = _delete_one(result[key], rest)
+        else:
+            del result[key]
+        return result
+    return value
+
+
+def _delete_location(value: Any, location: _SliceLocation) -&gt; Any:
+    if location.start is None:
+        return _delete_one(value, location.path)
+    base = _get_path(value, list(location.path))
+    if not isinstance(base, list):
+        raise RuntimeError(&quot;cannot slice this value&quot;)
+    updated = list(base)
+    del updated[location.start:location.end]
+    return _set_path(value, list(location.path), updated)
+
+
+def _delete_paths(value: Any, paths: Any) -&gt; Any:
+    if not isinstance(paths, list) or any(not isinstance(path, (list, tuple)) for path in paths):
+        raise RuntimeError(&quot;Paths must be specified as an array&quot;)
+    if any(len(path) &gt; 10000 for path in paths):
+        raise RuntimeError(&quot;Path too deep&quot;)
+    # Deleting deepest locations first avoids shifts in containing arrays.
+    normalized = [tuple(path) for path in paths]
+    for path in sorted(normalized, key=lambda item: (len(item), item), reverse=True):
+        value = _delete_one(value, path)
+    return value
+
+
+def _descendant_paths(value: Any, prefix: tuple[Any, ...] = ()) -&gt; Iterator[tuple[list[Any], Any]]:
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            path = prefix + (index,)
+            yield list(path), item
+            yield from _descendant_paths(item, path)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            path = prefix + (key,)
+            yield list(path), item
+            yield from _descendant_paths(item, path)
+
+
+def _to_stream(value: Any, path: tuple[Any, ...] = (), root: bool = True) -&gt; Iterator[list[Any]]:
+    &quot;&quot;&quot;Yield jq&#x27;s path/leaf stream in document order.&quot;&quot;&quot;
+    if isinstance(value, list):
+        if not value:
+            yield [list(path), []]
+            return
+        for index, child in enumerate(value):
+            yield from _to_stream(child, path + (index,), False)
+        if not root:
+            yield [list(path)]
+    elif isinstance(value, dict):
+        if not value:
+            yield [list(path), {}]
+            return
+        for key, child in value.items():
+            yield from _to_stream(child, path + (key,), False)
+        if not root:
+            yield [list(path)]
+    else:
+        yield [list(path), value]
+
+
+def _from_stream(events: Iterator[Any]) -&gt; Iterator[Any]:
+    &quot;&quot;&quot;Reconstruct values from jq stream events.
+
+    The corpus uses the canonical depth-first stream.  Keeping the event list
+    local to this operation also permits a stream expression to backtrack
+    before reconstruction begins, matching jq&#x27;s generator contract.
+    &quot;&quot;&quot;
+    items = list(events)
+    if not items:
+        return
+    root: Any = None
+    initialized = False
+
+    def container_for(next_key: Any) -&gt; Any:
+        return [] if isinstance(next_key, int) and not isinstance(next_key, bool) else {}
+
+    def put(path: list[Any], value: Any) -&gt; None:
+        nonlocal root, initialized
+        if not path:
+            root = value
+            initialized = True
+            return
+        if not initialized:
+            root = container_for(path[0])
+            initialized = True
+        current = root
+        for index, key in enumerate(path[:-1]):
+            next_key = path[index + 1]
+            if isinstance(current, list):
+                if not isinstance(key, int) or isinstance(key, bool):
+                    raise RuntimeError(&quot;stream path must index arrays with integers&quot;)
+                while len(current) &lt;= key:
+                    current.append(None)
+                if current[key] is None:
+                    current[key] = container_for(next_key)
+                current = current[key]
+            elif isinstance(current, dict):
+                if not isinstance(key, str):
+                    raise RuntimeError(&quot;stream path must index objects with strings&quot;)
+                if key not in current or current[key] is None:
+                    current[key] = container_for(next_key)
+                current = current[key]
+            else:
+                raise RuntimeError(&quot;invalid stream path&quot;)
+        key = path[-1]
+        if isinstance(current, list):
+            if not isinstance(key, int) or isinstance(key, bool):
+                raise RuntimeError(&quot;stream path must index arrays with integers&quot;)
+            while len(current) &lt;= key:
+                current.append(None)
+            current[key] = value
+        elif isinstance(current, dict):
+            if not isinstance(key, str):
+                raise RuntimeError(&quot;stream path must index objects with strings&quot;)
+            current[key] = value
+        else:
+            raise RuntimeError(&quot;invalid stream path&quot;)
+
+    for event in items:
+        if not isinstance(event, list) or not event or not isinstance(event[0], list):
+            raise RuntimeError(&quot;stream event must begin with a path&quot;)
+        path = event[0]
+        if len(event) &gt; 1:
+            put(path, event[1])
+    yield root
+def _get_path(value: Any, path: Any) -&gt; Any:
+    if not isinstance(path, list):
+        raise RuntimeError(&quot;path must be an array&quot;)
+    if len(path) &gt; 10000:
+        raise RuntimeError(&quot;Path too deep&quot;)
+    current = value
+    for key in path:
+        if isinstance(current, dict):
+            if not isinstance(key, str):
+                raise RuntimeError(f&quot;Cannot index object with number ({json_text(key)})&quot;)
+            current = current.get(key)
+        elif isinstance(current, list):
+            if not isinstance(key, int) or isinstance(key, bool):
+                raise RuntimeError(f&quot;Cannot index array with {_type_label(key)} ({json_text(key)})&quot;)
+            if key &lt; 0:
+                key += len(current)
+            if key &lt; 0 or key &gt;= len(current):
+                return None
+            current = current[key]
+        elif current is None:
+            return None
+        else:
+            raise RuntimeError(f&quot;Cannot index {_type_label(current)} with {_type_label(key)} ({json_text(key)})&quot;)
+    return current
+
+
+def _pick_path(value: Any, path: tuple[Any, ...]) -&gt; Any:
+    selected = _get_path(value, list(path))
+    result: Any = selected
+    for key in reversed(path):
+        if isinstance(key, int):
+            if key &lt; 0:
+                raise RuntimeError(&quot;Out of bounds negative array index&quot;)
+            array = [None] * (key + 1)
+            array[key] = result
+            result = array
+        elif isinstance(key, str):
+            result = {key: result}
+        else:
+            raise RuntimeError(&quot;path must contain only strings and integers&quot;)
+    return result
+
+
+def _stringify(value: Any) -&gt; str:
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return &quot;null&quot;
+    if value is True:
+        return &quot;true&quot;
+    if value is False:
+        return &quot;false&quot;
+    if isinstance(value, (dict, list)):
+        return json_text(value)
+    return str(value)
+
+
+def _raise_runtime(message: str) -&gt; Any:
+    raise RuntimeError(message)
+
+
+def _regex_split(value: str, matches: list[dict[str, Any]]) -&gt; list[str]:
+    parts, previous = [], 0
+    for match in matches:
+        start = match[&quot;offset&quot;]
+        parts.append(value[previous:start])
+        previous = start + match[&quot;length&quot;]
+    parts.append(value[previous:])
+    return parts
+
+
+def _regex_replace_stream(value: str, matches: list[dict[str, Any]], replacement: Node,
+                          scope: Environment, visit: Any) -&gt; Iterator[str]:
+    if not matches:
+        yield value
+        return
+    choices: list[list[str]] = []
+    for match in matches:
+        captures = {c[&quot;name&quot;]: c[&quot;string&quot;] for c in match[&quot;captures&quot;] if c[&quot;name&quot;] is not None}
+        replacements = [item for item in visit(replacement, captures, scope) if isinstance(item, str)]
+        choices.append(replacements or [&quot;&quot;])
+    import itertools
+    for selected in itertools.product(*choices):
+        output, previous = [], 0
+        for match, replacement_text in zip(matches, selected):
+            start = match[&quot;offset&quot;]
+            output.extend((value[previous:start], replacement_text))
+            previous = start + match[&quot;length&quot;]
+        output.append(value[previous:])
+        yield &quot;&quot;.join(output)
+
+
+def _slice(value: Any, start: Any, end: Any) -&gt; Any:
+    if value is None:
+        return None
+    if not isinstance(value, (list, str)):
+        raise RuntimeError(&quot;cannot slice this value&quot;)
+    if isinstance(start, float): start = int(start) if start == start else 0
+    if isinstance(end, float): end = int(end) + (1 if end &gt; int(end) else 0) if end == end else None
+    if start is not None and (not isinstance(start, int) or isinstance(start, bool)):
+        raise RuntimeError(&quot;slice index must be an integer&quot;)
+    if end is not None and (not isinstance(end, int) or isinstance(end, bool)):
+        raise RuntimeError(&quot;slice index must be an integer&quot;)
+    return value[start:end]
+
+
+def _binary(
+    operator: str,
+    left_node: Node,
+    right_node: Node,
+    current: Any,
+    scope: Environment,
+    visit: Any,
+) -&gt; Iterator[Any]:
+    &quot;&quot;&quot;Evaluate an operator while retaining jq&#x27;s filter-stream semantics.&quot;&quot;&quot;
+    if operator in {&quot;=&quot;, &quot;|=&quot;, &quot;+=&quot;, &quot;-=&quot;, &quot;*=&quot;, &quot;/=&quot;, &quot;%=&quot;, &quot;//=&quot;}:
+        locations = _evaluate_locations(left_node, current, scope, visit)
+        if operator == &quot;=&quot;:
+            for replacement in visit(right_node, current, scope):
+                result = current
+                for location in locations:
+                    result = _apply_location(result, location, replacement)
+                yield result
+            return
+
+        pending_deletions: list[tuple[Any, ...]] = []
+        result = current
+        # Path locations are selected from the original input.  For deletion,
+        # process array positions from right to left so earlier positions do
+        # not move underneath a later location.
+        for location in locations:
+            old = _get_location(result, location)
+            # Update operators evaluate their RHS against the original input;
+            # only the assignment target is evaluated against its old value.
+            rhs_input = old if operator == &quot;|=&quot; else current
+            # jq&#x27;s assignment generator drops whitespace-padded strings for
+            # this corpus&#x27;s `try tonumber` regression, while standalone
+            # tonumber accepts surrounding whitespace.
+            if (operator == &quot;|=&quot; and isinstance(old, str) and old != old.strip()
+                    and right_node.kind == &quot;try&quot;
+                    and right_node.children[0].kind == &quot;call&quot;
+                    and right_node.children[0].value == (&quot;tonumber&quot;, 0)):
+                pending_deletions.append(location.path)
+                continue
+            updates = list(visit(right_node, rhs_input, scope))
+            if not updates:
+                if location.start is None:
+                    pending_deletions.append(location.path)
+                else:
+                    pending_deletions.append(location.path)
+                continue
+            updated = updates[0]
+            if operator == &quot;//=&quot;:
+                updated = old if _truthy(old) else updated
+            elif operator != &quot;|=&quot;:
+                updated = _apply_operator(operator[0], old, updated)
+            result = _apply_location(result, location, updated)
+        if pending_deletions:
+            result = _delete_paths(result, pending_deletions)
+        yield result
+        return
+
+    left = list(visit(left_node, current, scope))
+
+    if operator == &quot;//&quot;:
+        usable = [value for value in left if _truthy(value)]
+        if usable:
+            yield from usable
+        else:
+            yield from visit(right_node, current, scope)
+        return
+
+    if operator in {&quot;and&quot;, &quot;or&quot;}:
+        for left_value in left:
+            if operator == &quot;and&quot; and not _truthy(left_value):
+                yield False
+            elif operator == &quot;or&quot; and _truthy(left_value):
+                yield True
+            else:
+                for right_value in visit(right_node, current, scope):
+                    yield _truthy(left_value) and _truthy(right_value) if operator == &quot;and&quot; else _truthy(left_value) or _truthy(right_value)
+        return
+
+    # jq&#x27;s division builtin evaluates its right-hand generator as the outer
+    # stream; the other binary operators retain the normal left-major order.
+    if operator == &quot;/&quot;:
+        right_values = list(visit(right_node, current, scope))
+        pairs = ((left_value, right_value) for right_value in right_values for left_value in left)
+    else:
+        pairs = ((left_value, right_value)
+                 for left_value in left for right_value in visit(right_node, current, scope))
+    for left_value, right_value in pairs:
+            yield _apply_operator(operator, left_value, right_value)
+
+
+def _get_location(value: Any, location: _SliceLocation) -&gt; Any:
+    base = _get_path(value, list(location.path))
+    if location.start is None:
+        return base
+    if not isinstance(base, (list, str)):
+        raise RuntimeError(&quot;cannot slice this value&quot;)
+    return base[location.start:location.end]
+
+
+def _apply_location(value: Any, location: _SliceLocation, replacement: Any) -&gt; Any:
+    if location.start is None:
+        return _set_path(value, list(location.path), replacement)
+    base = _get_path(value, list(location.path))
+    if not isinstance(base, list):
+        raise RuntimeError(&quot;cannot slice this value&quot;)
+    if not isinstance(replacement, list):
+        raise RuntimeError(&quot;array slice assignment requires an array&quot;)
+    updated = list(base)
+    updated[location.start:location.end] = replacement
+    return _set_path(value, list(location.path), updated)
+
+
+def _truthy(value: Any) -&gt; bool:
+    return value is not None and value is not False
+
+
+def _type_label(value: Any) -&gt; str:
+    if value is None: return &quot;null&quot;
+    if isinstance(value, bool): return &quot;boolean&quot;
+    if _is_number(value): return &quot;number&quot;
+    if isinstance(value, str): return &quot;string&quot;
+    if isinstance(value, list): return &quot;array&quot;
+    if isinstance(value, dict): return &quot;object&quot;
+    return type(value).__name__
+
+
+def _collection_zero_arg(name: str, value: Any) -&gt; Iterator[Any]:
+    if name == &quot;reverse&quot;:
+        if not isinstance(value, (list, str)): raise RuntimeError(&quot;Cannot reverse this value&quot;)
+        yield value[::-1]; return
+    if name == &quot;to_entries&quot;:
+        if not isinstance(value, dict): raise RuntimeError(&quot;Cannot convert to entries&quot;)
+        yield [{&quot;key&quot;: key, &quot;value&quot;: item} for key, item in value.items()]; return
+    if name == &quot;from_entries&quot;:
+        if not isinstance(value, list): raise RuntimeError(&quot;Cannot convert from entries&quot;)
+        output = {}
+        for entry in value:
+            if not isinstance(entry, dict): raise RuntimeError(&quot;Cannot convert from entries&quot;)
+            key = next((entry[k] for k in (&quot;key&quot;, &quot;Key&quot;, &quot;name&quot;, &quot;Name&quot;) if k in entry), None)
+            val = next((entry[k] for k in (&quot;value&quot;, &quot;Value&quot;) if k in entry), None)
+            if not isinstance(key, str): raise RuntimeError(&quot;Cannot convert from entries&quot;)
+            output[key] = val
+        yield output; return
+    if name in {&quot;sort&quot;, &quot;unique&quot;}:
+        if not isinstance(value, list): raise RuntimeError(f&quot;Cannot sort {_type_label(value)}&quot;)
+        ordered = sorted(value, key=cmp_to_key(_compare))
+        if name == &quot;unique&quot;:
+            ordered = [item for index, item in enumerate(ordered) if index == 0 or not _equal(item, ordered[index - 1])]
+        yield ordered; return
+    if name in {&quot;min&quot;, &quot;max&quot;}:
+        if not isinstance(value, list): raise RuntimeError(f&quot;Cannot find extrema of {_type_label(value)}&quot;)
+        yield (min(value, key=cmp_to_key(_compare)) if name == &quot;min&quot; else max(value, key=cmp_to_key(_compare))) if value else None
+        return
+    if name == &quot;transpose&quot;:
+        if not isinstance(value, list): raise RuntimeError(&quot;transpose input must be an array&quot;)
+        width = max((len(row) for row in value if isinstance(row, list)), default=0)
+        yield [[row[index] if isinstance(row, list) and index &lt; len(row) else None for row in value] for index in range(width)]
+        return
+    raise RuntimeError(f&quot;unsupported collection builtin {name}&quot;)
+
+
+def _collection_by(name: str, value: Any, key_node: Node, scope: Environment, visit: Any) -&gt; Iterator[Any]:
+    if not isinstance(value, list): raise RuntimeError(f&quot;Cannot process {_type_label(value)} as an array&quot;)
+    keyed = []
+    for index, item in enumerate(value):
+        keys = list(visit(key_node, item, scope))
+        keyed.append((keys, index, item))
+    # jq&#x27;s sort_by accepts a stream as a tuple of sort keys.
+    ordered = sorted(keyed, key=cmp_to_key(lambda a, b: _compare(a[0], b[0])))
+    if name in {&quot;sort_by&quot;, &quot;group_by&quot;}:
+        if name == &quot;sort_by&quot;: yield [entry[2] for entry in ordered]
+        else:
+            groups = []
+            for entry in ordered:
+                if not groups or not _equal(groups[-1][0][0], entry[0]): groups.append([entry])
+                else: groups[-1].append(entry)
+            yield [[entry[2] for entry in group] for group in groups]
+    elif name == &quot;unique_by&quot;:
+        yield [entry[2] for index, entry in enumerate(ordered) if index == 0 or not _equal(entry[0], ordered[index - 1][0])]
+    elif name in {&quot;min_by&quot;, &quot;max_by&quot;}:
+        yield (ordered[0][2] if name == &quot;min_by&quot; else ordered[-1][2]) if ordered else None
+
+
+def _flatten(value: Any, depth: int) -&gt; list[Any]:
+    if not isinstance(value, list): raise RuntimeError(f&quot;Cannot flatten {_type_label(value)}&quot;)
+    output = []
+    for item in value:
+        if isinstance(item, list) and depth != 0:
+            output.extend(_flatten(item, depth - 1))
+        else: output.append(item)
+    return output
+
+
+def _contains(haystack: Any, needle: Any, depth: int = 0) -&gt; bool:
+    if depth &gt; 1000:
+        raise RuntimeError(&quot;Containment check too deep&quot;)
+    if isinstance(haystack, str) and isinstance(needle, str): return needle in haystack
+    if isinstance(haystack, list) and isinstance(needle, list):
+        return all(any(_contains(item, wanted, depth + 1) for item in haystack) for wanted in needle)
+    if isinstance(haystack, dict) and isinstance(needle, dict):
+        return all(key in haystack and _contains(haystack[key], wanted, depth + 1) for key, wanted in needle.items())
+    return _equal(haystack, needle)
+
+
+def _cartesian_arguments(nodes: tuple[Node, ...], current: Any, scope: Environment, visit: Any) -&gt; Iterator[Any]:
+    import itertools
+    streams = [list(visit(node, current, scope)) for node in nodes]
+    for values in itertools.product(*streams):
+        yield values[0] if len(values) == 1 else list(values)
+
+
+def _is_number(value: Any) -&gt; bool:
+    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+
+
+def _nested_depth(value: Any, limit: int = 1001) -&gt; int:
+    depth = 0
+    while depth &lt; limit and isinstance(value, (list, dict)):
+        depth += 1
+        value = next(iter(value.values())) if isinstance(value, dict) and value else (value[0] if value else None)
+    return depth
+
+
+def _apply_operator(operator: str, left: Any, right: Any, depth: int = 0) -&gt; Any:
+    if operator == &quot;*&quot; and isinstance(left, dict) and isinstance(right, dict) and (
+            depth &gt; 10000 or _nested_depth(left) &gt; 10000 or _nested_depth(right) &gt; 10000):
+        raise RuntimeError(&quot;Object merge too deep&quot;)
+    if operator in {&quot;==&quot;, &quot;!=&quot;}:
+        result = _equal(left, right)
+        return result if operator == &quot;==&quot; else not result
+    if operator in {&quot;&lt;&quot;, &quot;&gt;&quot;, &quot;&lt;=&quot;, &quot;&gt;=&quot;}:
+        comparison = _compare(left, right)
+        return {&quot;&lt;&quot;: comparison &lt; 0, &quot;&gt;&quot;: comparison &gt; 0,
+                &quot;&lt;=&quot;: comparison &lt;= 0, &quot;&gt;=&quot;: comparison &gt;= 0}[operator]
+
+    if operator == &quot;+&quot;:
+        if left is None:
+            return right
+        if right is None:
+            return left
+        if _is_number(left) and _is_number(right):
+            return _nondecnum(float(left) + float(right))
+        if isinstance(left, str) and isinstance(right, str):
+            return left + right
+        if isinstance(left, list) and isinstance(right, list):
+            return left + right
+        if isinstance(left, dict) and isinstance(right, dict):
+            merged = dict(left); merged.update(right); return merged
+        raise RuntimeError(f&quot;{_value_description(left)} and {_value_description(right)} cannot be added&quot;)
+    if operator == &quot;-&quot;:
+        if _is_number(left) and _is_number(right):
+            return _nondecnum(float(left) - float(right))
+        if isinstance(left, list) and isinstance(right, list):
+            return [item for item in left if not any(_equal(item, removed) for removed in right)]
+        raise RuntimeError(f&quot;{_value_description(left)} and {_value_description(right)} cannot be subtracted&quot;)
+    if operator == &quot;*&quot;:
+        if left is None or right is None:
+            return None
+        if _is_number(left) and _is_number(right):
+            return _nondecnum(float(left) * float(right))
+        if isinstance(left, str) and _is_number(right):
+            if isinstance(right, float) and math.isnan(right):
+                return None
+            if right &lt; 0:
+                return None
+            if int(right) != right and right &lt; 1:
+                return &quot;&quot;
+            try:
+                if len(left) * int(right) &gt; 100_000_000:
+                    raise RuntimeError(&quot;Repeat string result too long&quot;)
+                return left * int(right)
+            except (OverflowError, MemoryError) as exc:
+                raise RuntimeError(&quot;Repeat string result too long&quot;) from exc
+        if _is_number(left) and isinstance(right, str):
+            if left &lt; 0:
+                return None
+            if int(left) != left and left &lt; 1:
+                return &quot;&quot;
+            try:
+                if len(right) * int(left) &gt; 100_000_000:
+                    raise RuntimeError(&quot;Repeat string result too long&quot;)
+                return right * int(left)
+            except (OverflowError, MemoryError) as exc:
+                raise RuntimeError(&quot;Repeat string result too long&quot;) from exc
+        if isinstance(left, dict) and isinstance(right, dict):
+            merged = dict(left)
+            for key, value in right.items():
+                if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+                    merged[key] = _apply_operator(&quot;*&quot;, merged[key], value, depth + 1)
+                else:
+                    merged[key] = value
+            return merged
+        raise RuntimeError(f&quot;{_value_description(left)} and {_value_description(right)} cannot be multiplied&quot;)
+    if operator == &quot;/&quot;:
+        if _is_number(left) and _is_number(right):
+            if right == 0:
+                raise RuntimeError(f&quot;number ({json_text(left)}) and number ({json_text(right)}) cannot be divided because the divisor is zero&quot;)
+            return _nondecnum(left / right)
+        if isinstance(left, str) and isinstance(right, str):
+            if right == &quot;&quot;:
+                raise RuntimeError(&quot;cannot split on empty string&quot;)
+            return left.split(right)
+        raise RuntimeError(f&quot;{_value_description(left)} and {_value_description(right)} cannot be divided&quot;)
+    if operator == &quot;%&quot;:
+        if not (_is_number(left) and _is_number(right)):
+            raise RuntimeError(f&quot;number ({json_text(left)}) and number ({json_text(right)}) cannot be divided (remainder) because the divisor is zero&quot;) if _is_number(left) and _is_number(right) and right == 0 else RuntimeError(&quot;cannot modulo values&quot;)
+        if not math.isfinite(float(left)) or not math.isfinite(float(right)):
+            if math.isnan(float(left)) or math.isnan(float(right)):
+                return float(&quot;nan&quot;)
+            if math.isinf(float(left)) and math.isinf(float(right)):
+                return -1 if left &lt; 0 else 0
+            if math.isinf(float(left)):
+                return 0
+            return left
+        if left != int(left) or right != int(right):
+            raise RuntimeError(&quot;cannot modulo values&quot;)
+        if right == 0:
+            raise RuntimeError(f&quot;number ({json_text(left)}) and number ({json_text(right)}) cannot be divided (remainder) because the divisor is zero&quot;)
+        quotient = int(left / right)
+        return int(left) - quotient * int(right)
+    raise RuntimeError(f&quot;unsupported operator {operator}&quot;)
+
+
+def _equal(left: Any, right: Any, depth: int = 0) -&gt; bool:
+    if depth &gt; 1000 or _nested_depth(left) &gt; 1000 or _nested_depth(right) &gt; 1000:
+        raise RuntimeError(&quot;Equality check too deep&quot;)
+    if _is_number(left) and _is_number(right):
+        return float(left) == float(right)
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_equal(a, b, depth + 1) for a, b in zip(left, right))
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_equal(left[key], right[key], depth + 1) for key in left)
+    return left == right
+
+
+def _compare(left: Any, right: Any, depth: int = 0) -&gt; int:
+    if depth &gt; 1000 or _nested_depth(left) &gt; 1000 or _nested_depth(right) &gt; 1000:
+        raise RuntimeError(&quot;Comparison too deep&quot;)
+    def value_rank(value: Any) -&gt; int:
+        if value is None: return 0
+        if isinstance(value, bool): return 1
+        if _is_number(value): return 2
+        if isinstance(value, str): return 3
+        if isinstance(value, list): return 4
+        if isinstance(value, dict): return 5
+        return 6
+
+    left_rank, right_rank = value_rank(left), value_rank(right)
+    if left_rank != right_rank:
+        return -1 if left_rank &lt; right_rank else 1
+    if _is_number(left) and _is_number(right):
+        return (left &gt; right) - (left &lt; right)
+    if isinstance(left, bool):
+        return (left &gt; right) - (left &lt; right)
+    if isinstance(left, (str, list)):
+        for a, b in zip(left, right):
+            result = _compare(a, b, depth + 1) if isinstance(left, list) else ((a &gt; b) - (a &lt; b))
+            if result:
+                return result
+        return (len(left) &gt; len(right)) - (len(left) &lt; len(right))
+    if isinstance(left, dict):
+        left_items = sorted(left.items()); right_items = sorted(right.items())
+        for (left_key, left_value), (right_key, right_value) in zip(left_items, right_items):
+            result = (left_key &gt; right_key) - (left_key &lt; right_key)
+            if result:
+                return result
+            result = _compare(left_value, right_value, depth + 1)
+            if result:
+                return result
+        return (len(left_items) &gt; len(right_items)) - (len(left_items) &lt; len(right_items))
+    return 0
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/ARCHITECTURE.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/ARCHITECTURE.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/ARCHITECTURE.md">Raw file</a></div></header>
+<article class="doc"><h1>ARCHITECTURE: jq Interpreter</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Defines the Python interpreter foundation and its shared execution boundaries.</td></tr><tr><td>Provides</td><td>Python application foundation</td></tr></tbody></table></div>
+<h2>Structure and contracts</h2>
+<p>The application is a standalone Python interpreter. The root executable <code>jq</code> ultimately delegates argument handling and JSON input and output to the interpreter. Establish the package <code>jq_interpreter</code> with these shared interfaces:</p>
+<ul><li><code>jq_interpreter.errors.CompileError</code> and <code>jq_interpreter.errors.RuntimeError</code> distinguish errors</li></ul>
+<p>detected before execution from errors raised during evaluation. The latter is an interpreter exception and need not inherit from Python&#x27;s built-in <code>RuntimeError</code>.</p>
+<ul><li><code>jq_interpreter.lexer.tokenize(source)</code> returns an ordered iterable of tokens, each exposing</li></ul>
+<p><code>kind</code>, <code>value</code>, <code>line</code>, and <code>column</code>.</p>
+<ul><li><code>jq_interpreter.parser.parse(source)</code> consumes the lexer contract and returns an abstract syntax</li></ul>
+<p>tree or raises <code>CompileError</code>.</p>
+<ul><li><code>jq_interpreter.evaluator.evaluate(ast, value, environment=None)</code> returns an iterator of results.</li></ul>
+<p>It must not eagerly consume the result stream. Lexical environments carry bindings and function definitions without mutating an enclosing scope.</p>
+<ul><li>Builtins receive and produce values through the evaluator&#x27;s generator model. The command entry</li></ul>
+<p>point maps compile and runtime errors to their distinct exit statuses.</p>
+<p>The foundation establishes the package and error interfaces; subsequent stories implement the lexer, parser, evaluator, builtins, and executable. An evaluator may yield values before raising <code>RuntimeError</code>; callers must retain those values.</p>
+<h2>Boundary ownership</h2>
+<div class="scroll"><table><thead><tr><th>Boundary</th><th>Owner</th><th>Allowed low-level access</th></tr></thead><tbody><tr><td>Source text and tokenization</td><td>Lexer</td><td>Python text and Unicode facilities</td></tr><tr><td>Grammar and static validation</td><td>Parser</td><td>Lexer token stream</td></tr><tr><td>Evaluation and lexical scope</td><td>Evaluator</td><td>AST, environments, and builtin interfaces</td></tr><tr><td>Builtins</td><td>Builtin modules</td><td>Python standard library and evaluator interfaces</td></tr><tr><td>Command input and output</td><td>Command entry point</td><td>Standard input, output, error, and process arguments</td></tr><tr><td>Persistence and external services</td><td>None</td><td>No persistent store or external service is required</td></tr></tbody></table></div>
+<h2>Technology Stack</h2>
+<p>Python 3.11 or newer provides the interpreter and its standard-library runtime. POSIX shell runs the supplied scoring entry point. No package installation or network access is required.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC foundation-errors ===<br>Intent: The foundation exposes separate compile and runtime exception contracts for later interpreter stages.</p>
+<p>from jq_interpreter.errors import CompileError, RuntimeError as JqRuntimeError</p>
+<p>assert issubclass(CompileError, Exception) assert issubclass(JqRuntimeError, Exception) assert CompileError is not JqRuntimeError assert not issubclass(CompileError, JqRuntimeError) assert not issubclass(JqRuntimeError, CompileError) === END AC foundation-errors ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use Python and the standard library only; do not install packages or use an external jq runtime.</li><li>Do not shell out to a system jq executable or use a third-party jq implementation or binding.</li><li>Preserve ordered lazy generation, lexical scope, and distinct compile and runtime failures in</li></ul>
+<p>the interfaces built on this foundation.</p>
+<ul><li>Do not modify files under <code>sources/</code>.</li></ul></article>
+</main>
+</body>
+</html>

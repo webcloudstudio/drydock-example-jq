@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/lexer.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/lexer.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/lexer.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Lexer for the jq source language.&quot;&quot;&quot;
+
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+import json
+import math
+import re
+from decimal import Decimal
+from typing import Any
+
+from .errors import CompileError
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    &quot;&quot;&quot;A jq token with its decoded value and one-based source location.&quot;&quot;&quot;
+
+    kind: str
+    value: Any
+    line: int
+    column: int
+
+
+_NUMBER = re.compile(r&quot;(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?&quot;)
+_IDENT = re.compile(r&quot;(?:[A-Za-z_][A-Za-z_0-9]*::)*[A-Za-z_][A-Za-z_0-9]*&quot;)
+_FIELD = re.compile(r&quot;\.[A-Za-z_][A-Za-z_0-9]*&quot;)
+_BINDING = re.compile(r&quot;\$(?:[A-Za-z_][A-Za-z_0-9]*::)*[A-Za-z_][A-Za-z_0-9]*&quot;)
+_FORMAT = re.compile(r&quot;@[A-Za-z0-9_]+&quot;)
+_WORDS = {
+    &quot;as&quot;: &quot;AS&quot;, &quot;import&quot;: &quot;IMPORT&quot;, &quot;include&quot;: &quot;INCLUDE&quot;, &quot;module&quot;: &quot;MODULE&quot;,
+    &quot;def&quot;: &quot;DEF&quot;, &quot;if&quot;: &quot;IF&quot;, &quot;then&quot;: &quot;THEN&quot;, &quot;else&quot;: &quot;ELSE&quot;, &quot;elif&quot;: &quot;ELSE_IF&quot;,
+    &quot;and&quot;: &quot;AND&quot;, &quot;or&quot;: &quot;OR&quot;, &quot;end&quot;: &quot;END&quot;, &quot;reduce&quot;: &quot;REDUCE&quot;, &quot;foreach&quot;: &quot;FOREACH&quot;,
+    &quot;try&quot;: &quot;TRY&quot;, &quot;catch&quot;: &quot;CATCH&quot;, &quot;label&quot;: &quot;LABEL&quot;, &quot;break&quot;: &quot;BREAK&quot;,
+}
+_MULTI = {
+    &quot;!=&quot;: &quot;NEQ&quot;, &quot;==&quot;: &quot;EQ&quot;, &quot;|=&quot;: &quot;SETPIPE&quot;, &quot;+=&quot;: &quot;SETPLUS&quot;, &quot;-=&quot;: &quot;SETMINUS&quot;,
+    &quot;*=&quot;: &quot;SETMULT&quot;, &quot;/=&quot;: &quot;SETDIV&quot;, &quot;%=&quot;: &quot;SETMOD&quot;, &quot;//=&quot;: &quot;SETDEFINEDOR&quot;,
+    &quot;&lt;=&quot;: &quot;LESSEQ&quot;, &quot;&gt;=&quot;: &quot;GREATEREQ&quot;, &quot;..&quot;: &quot;REC&quot;, &quot;?//&quot;: &quot;ALTERNATION&quot;, &quot;//&quot;: &quot;DEFINEDOR&quot;,
+}
+_PUNCTUATION = set(&quot;.?=;,:|+-*/%$&lt;&gt;()[]{}&quot;)
+
+
+class _Scanner:
+    def __init__(self, source: str):
+        self.source, self.index, self.line, self.column = source, 0, 1, 1
+
+    def position(self) -&gt; tuple[int, int]:
+        return self.line, self.column
+
+    def advance(self, count: int = 1) -&gt; str:
+        text = self.source[self.index:self.index + count]
+        for char in text:
+            self.index += 1
+            if char == &quot;\n&quot;:
+                self.line, self.column = self.line + 1, 1
+            else:
+                self.column += 1
+        return text
+
+    def error(self, message: str = &quot;invalid character&quot;) -&gt; CompileError:
+        return CompileError(f&quot;{message} at {self.line}:{self.column}&quot;)
+
+    def skip_space_and_comments(self) -&gt; None:
+        while self.index &lt; len(self.source):
+            if self.source[self.index] in &quot; \r\n\t&quot;:
+                self.advance()
+                continue
+            if self.source[self.index] != &quot;#&quot;:
+                return
+            self.advance()
+            while self.index &lt; len(self.source):
+                char = self.source[self.index]
+                if char == &quot;\n&quot;:
+                    self.advance()
+                    break
+                if char == &quot;\\&quot;:
+                    if self.source.startswith(&quot;\\\r\n&quot;, self.index):
+                        self.advance(3)
+                    elif self.source.startswith(&quot;\\\n&quot;, self.index) or self.source.startswith(&quot;\\\\&quot;, self.index):
+                        self.advance(2)
+                    else:
+                        self.advance()
+                else:
+                    self.advance()
+
+    def scan(self, stop: str | None = None) -&gt; Iterator[Token]:
+        while True:
+            self.skip_space_and_comments()
+            if self.index &gt;= len(self.source):
+                if stop is not None:
+                    raise self.error(f&quot;unterminated delimiter {stop!r}&quot;)
+                return
+            if stop is not None and self.source[self.index] == stop:
+                return
+            line, column = self.position()
+            text = self.source[self.index:]
+            if text.startswith(&#x27;&quot;&#x27;):
+                yield from self.scan_string()
+                continue
+            matched = next((op for op in sorted(_MULTI, key=len, reverse=True) if text.startswith(op)), None)
+            if matched:
+                self.advance(len(matched))
+                yield Token(_MULTI[matched], matched, line, column)
+                continue
+            if text.startswith(&quot;$__loc__&quot;) and not re.match(r&quot;[A-Za-z0-9_]&quot;, text[8:9]):
+                self.advance(8)
+                yield Token(&quot;LOC&quot;, &quot;$__loc__&quot;, line, column)
+                continue
+            match = _FORMAT.match(text)
+            if match:
+                spelling = match.group(); self.advance(len(spelling))
+                yield Token(&quot;FORMAT&quot;, spelling[1:], line, column); continue
+            match = _NUMBER.match(text)
+            if match:
+                spelling = match.group(); self.advance(len(spelling))
+                try: value = json.loads(spelling)
+                except json.JSONDecodeError:
+                    try: value = float(spelling)
+                    except ValueError as exc: raise self.error(&quot;invalid number&quot;) from exc
+                if isinstance(value, float) and math.isinf(value):
+                    exponent = int(re.search(r&quot;[eE]([+-]?\d+)$&quot;, spelling).group(1))
+                    value = (Decimal(spelling) if abs(exponent) &gt; 1_000_000
+                             else math.copysign(float.fromhex(&quot;0x1.fffffffffffffp+1023&quot;), value))
+                yield Token(&quot;LITERAL&quot;, value, line, column); continue
+            match = _BINDING.match(text)
+            if match:
+                spelling = match.group(); self.advance(len(spelling))
+                yield Token(&quot;BINDING&quot;, spelling[1:], line, column); continue
+            match = _FIELD.match(text)
+            if match:
+                spelling = match.group(); self.advance(len(spelling))
+                yield Token(&quot;FIELD&quot;, spelling[1:], line, column); continue
+            match = _IDENT.match(text)
+            if match:
+                spelling = match.group(); self.advance(len(spelling))
+                yield Token(_WORDS.get(spelling, &quot;IDENT&quot;), spelling, line, column); continue
+            char = self.source[self.index]
+            if char in &quot;([{&quot;:
+                self.advance(); yield Token(char, char, line, column)
+                yield from self.scan_delimited({&quot;(&quot;: &quot;)&quot;, &quot;[&quot;: &quot;]&quot;, &quot;{&quot;: &quot;}&quot;}[char]); continue
+            if char in &quot;)]}&quot;:
+                if stop == char: return
+                raise self.error(&quot;mismatched delimiter&quot;)
+            if char in _PUNCTUATION:
+                self.advance(); yield Token(char, char, line, column); continue
+            raise self.error()
+
+    def scan_delimited(self, closing: str) -&gt; Iterator[Token]:
+        yield from self.scan(stop=closing)
+        if self.index &gt;= len(self.source): raise self.error(f&quot;unterminated delimiter {closing!r}&quot;)
+        line, column = self.position(); self.advance()
+        yield Token(closing, closing, line, column)
+
+    def scan_string(self) -&gt; Iterator[Token]:
+        line, column = self.position(); self.advance()
+        yield Token(&quot;QQSTRING_START&quot;, &#x27;&quot;&#x27;, line, column)
+        text_start = self.position(); parts: list[str] = []
+
+        def emit_text() -&gt; Iterator[Token]:
+            if parts:
+                value = &quot;&quot;.join(parts); parts.clear()
+                yield Token(&quot;QQSTRING_TEXT&quot;, value, text_start[0], text_start[1])
+
+        while self.index &lt; len(self.source):
+            char = self.source[self.index]
+            if char == &#x27;&quot;&#x27;:
+                yield from emit_text(); end_line, end_column = self.position(); self.advance()
+                yield Token(&quot;QQSTRING_END&quot;, &#x27;&quot;&#x27;, end_line, end_column); return
+            if char == &quot;\\&quot;:
+                if self.source.startswith(&quot;\\(&quot;, self.index):
+                    yield from emit_text(); start_line, start_column = self.position(); self.advance(2)
+                    yield Token(&quot;QQSTRING_INTERP_START&quot;, &quot;\\(&quot;, start_line, start_column)
+                    yield from self.scan_interpolation(); text_start = self.position(); continue
+                escape_line, escape_column = self.position()
+                if self.index + 1 &gt;= len(self.source): raise self.error(&quot;unterminated string escape&quot;)
+                if self.source.startswith(&quot;\\u&quot;, self.index):
+                    spelling = self.source[self.index:self.index + 6]
+                    if not re.fullmatch(r&quot;\\u[0-9a-fA-F]{4}&quot;, spelling):
+                        raise self.error(&quot;invalid string escape&quot;)
+                else:
+                    spelling = self.source[self.index:self.index + 2]
+                    if spelling[1] not in &#x27;&quot;\\/bfnrt&#x27;:
+                        raise CompileError(f&quot;invalid string escape at {escape_line}:{escape_column}&quot;)
+                try: parts.append(json.loads(&#x27;&quot;&#x27; + spelling + &#x27;&quot;&#x27;))
+                except json.JSONDecodeError as exc:
+                    raise CompileError(f&quot;invalid string escape at {escape_line}:{escape_column}&quot;) from exc
+                self.advance(len(spelling)); continue
+            if char in &quot;\r\n&quot;: raise self.error(&quot;unterminated string&quot;)
+            parts.append(char); self.advance()
+        raise self.error(&quot;unterminated string&quot;)
+
+    def scan_interpolation(self) -&gt; Iterator[Token]:
+        yield from self.scan(stop=&quot;)&quot;)
+        if self.index &gt;= len(self.source): raise self.error(&quot;unterminated interpolation&quot;)
+        line, column = self.position(); self.advance()
+        yield Token(&quot;QQSTRING_INTERP_END&quot;, &quot;)&quot;, line, column)
+
+
+def tokenize(source: str) -&gt; Iterable[Token]:
+    &quot;&quot;&quot;Yield jq tokens, rejecting invalid characters and unbalanced syntax.&quot;&quot;&quot;
+    if not isinstance(source, str): raise TypeError(&quot;source must be text&quot;)
+    return _Scanner(source).scan()
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Command.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Command.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Command.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Command Interface</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Run jq filters on standard input through the root executable.</td></tr><tr><td>Depends On</td><td>FEATURE-SqlBuiltins.md</td></tr><tr><td>Provides</td><td>./jq -c</td></tr><tr><td>Consumes</td><td>jq SQL-style builtins and inventory</td></tr></tbody></table></div>
+<h2>Purpose and behavior</h2>
+<p>Invoke the executable at the application root as <code>./jq -c &#x27;&lt;program&gt;&#x27;</code>. Compile the supplied jq program, read JSON values from standard input, and evaluate the program on each input using the shared generator and input stream. Emit each produced value as compact JSON on its own standard-output line, preserving order and multiplicity.</p>
+<p>Exit 0 when compilation and execution complete, 3 for a compile or static error, and 5 for a runtime error. Retain values emitted before a runtime error. Send diagnostics to standard error. Only <code>-c</code> is required.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC command-stream ===<br>Intent: The command returns each input unchanged in order as a compact JSON value.<br>Requires: executable=python3; scope=test</p>
+<p>import json import subprocess import sys</p>
+<p>values = [{&quot;a&quot;: [1, 2]}, [3, 4]] payload = &quot;\n&quot;.join(json.dumps(value) for value in values) + &quot;\n&quot; result = subprocess.run([&quot;./jq&quot;, &quot;-c&quot;, &quot;.&quot;], input=payload, capture_output=True, text=True) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0 assert [json.loads(line) for line in result.stdout.splitlines()] == values assert all(line == json.dumps(json.loads(line), separators=(&quot;,&quot;, &quot;:&quot;)) for line in result.stdout.splitlines()) === END AC command-stream ===</p>
+<p>=== AC command-errors ===<br>Intent: Compilation and runtime failures have distinct exit statuses, and prior output survives a runtime failure.<br>Requires: executable=python3; scope=test</p>
+<p>import json import subprocess import sys</p>
+<p>invalid = subprocess.run([&quot;./jq&quot;, &quot;-c&quot;, &quot;{&quot;], input=&quot;null&quot;, capture_output=True, text=True) print(invalid.stdout) print(invalid.stderr, file=sys.stderr) assert invalid.returncode == 3</p>
+<p>value = 7 runtime = subprocess.run( [&quot;./jq&quot;, &quot;-c&quot;, &quot;., error&quot;], input=json.dumps(value), capture_output=True, text=True ) print(runtime.stdout) print(runtime.stderr, file=sys.stderr) assert runtime.returncode == 5 assert [json.loads(line) for line in runtime.stdout.splitlines()] == [value] === END AC command-errors ===</p>
+<p>=== AC command-corpus ===<br>Intent: Identity programs execute successfully through the command and supplied corpus runner.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list</p>
+<p>import os import re import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>SELECT = r&quot;^\.$&quot; cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) selected = [case for case in cases if re.search(SELECT, case.program)] results = [ harness.Result(case, harness.SKIP) if case.line in excluded else harness.run_case(case, [os.path.abspath(&quot;jq&quot;)], harness.DEFAULT_TIMEOUT) for case in selected ] tally = {status: sum(result.status == status for result in results) for status in (harness.PASS, harness.FAIL, harness.ERROR, harness.SKIP)} for result in results: if result.status in (harness.FAIL, harness.ERROR): print(harness._render_failure(result)) print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally === END AC command-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Implement in Python with only standard-library runtime dependencies.</li><li>Do not shell out to system jq or use a third-party jq implementation.</li><li>Do not modify staged source assets.</li></ul></article>
+</main>
+</body>
+</html>

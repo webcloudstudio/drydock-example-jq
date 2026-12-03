@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_bindings.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_bindings.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_bindings.py">Raw file</a></div></header>
+<article class="doc"><pre>from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def results(program, value=None):
+    return list(evaluate(parse(program), value))
+
+
+def test_lexical_bindings_keep_original_input_and_generator_order():
+    assert results(&quot;1 as $x | 2 as $y | [$x, $y, $x]&quot;) == [[1, 2, 1]]
+
+
+def test_array_and_object_patterns_fill_missing_values():
+    assert results(&quot;. as [$a, {c:$b, b:$c}] | [$a,$b,$c]&quot;, [1, {&quot;c&quot;: 3}]) == [[1, 3, None]]
+
+
+def test_destructuring_alternatives_retry_after_pattern_failure():
+    program = &quot;. as {a:$a} ?// [$a] ?// $a | $a&quot;
+    assert results(program, {&quot;a&quot;: 4}) == [4]
+    assert results(program, [7]) == [7]
+    assert results(program, &quot;value&quot;) == [&quot;value&quot;]
+
+
+def test_filter_and_value_parameters_use_their_distinct_scopes():
+    assert results(&quot;def twice($x): $x + $x; twice(3)&quot;) == [6]
+    assert results(&quot;def apply(f): f | f; apply(. + 1)&quot;, 2) == [4]
+
+
+def test_functions_capture_lexical_scope_and_recurse():
+    assert results(&quot;def fac: if . == 1 then 1 else . * (. - 1 | fac) end; fac&quot;, 5) == [120]
+</pre></article>
+</main>
+</body>
+</html>

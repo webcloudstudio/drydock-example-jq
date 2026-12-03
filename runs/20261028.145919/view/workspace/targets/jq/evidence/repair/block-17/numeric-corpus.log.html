@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/repair/block-17/numeric-corpus.log</title>
+<link rel="stylesheet" href="../../../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/repair/block-17/numeric-corpus.log</h1><div class="filenav"><a href="../../../../../../../index.html">&larr; Report</a><a href="../../../../../../../workspace/targets/jq/evidence/repair/block-17/numeric-corpus.log">Raw file</a></div></header>
+<article class="doc"><pre>{
+  &quot;candidate&quot;: [
+    &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot;
+  ],
+  &quot;corpus&quot;: &quot;jq.test&quot;,
+  &quot;summary&quot;: {
+    &quot;pass&quot;: 19,
+    &quot;fail&quot;: 3,
+    &quot;error&quot;: 0,
+    &quot;skip&quot;: 0
+  },
+  &quot;cases&quot;: [
+    {
+      &quot;line&quot;: 2232,
+      &quot;program&quot;: &quot;[1E+1000,-1E+1000 | tojson] == if have_decnum then [\&quot;1E+1000\&quot;,\&quot;-1E+1000\&quot;] else [\&quot;1.7976931348623157e+308\&quot;,\&quot;-1.7976931348623157e+308\&quot;] end&quot;,
+      &quot;status&quot;: &quot;fail&quot;,
+      &quot;detail&quot;: &quot;output mismatch&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;true&quot;
+      ],
+      &quot;actual&quot;: [
+        &quot;false&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 2271,
+      &quot;program&quot;: &quot;[1E+1000,-1E+1000 | abs | tojson] | unique == if have_decnum then [\&quot;1E+1000\&quot;] else [\&quot;1.7976931348623157e+308\&quot;] end&quot;,
+      &quot;status&quot;: &quot;fail&quot;,
+      &quot;detail&quot;: &quot;output mismatch&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;true&quot;
+      ],
+      &quot;actual&quot;: [
+        &quot;false&quot;
+      ]
+    },
+    {
+      &quot;line&quot;: 2275,
+      &quot;program&quot;: &quot;[1E+1000,-1E+1000 | length | tojson] | unique == if have_decnum then [\&quot;1E+1000\&quot;] else [\&quot;1.7976931348623157e+308\&quot;] end&quot;,
+      &quot;status&quot;: &quot;fail&quot;,
+      &quot;detail&quot;: &quot;output mismatch&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;true&quot;
+      ],
+      &quot;actual&quot;: [
+        &quot;false&quot;
+      ]
+    }
+  ]
+}
+
+--- stderr ---
+
+--- drydock: progress ---
+cases: pass=19 fail=3 error=0 skip=0 total=22 from=tally
+--- drydock: end progress ---
+--- drydock: values at failure ---
+  tally = {&#x27;pass&#x27;: 19, &#x27;fail&#x27;: 3, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0}
+--- drydock: end values ---
+Traceback (most recent call last):
+  File &quot;numeric-corpus.py&quot;, line 17, in &lt;module&gt;
+    assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {&#x27;pass&#x27;: 19, &#x27;fail&#x27;: 3, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0}
+</pre></article>
+</main>
+</body>
+</html>

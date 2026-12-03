@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/interpreter.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/interpreter.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/interpreter.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Application-facing interpreter orchestration.&quot;&quot;&quot;
+
+import json
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+
+from .evaluator import evaluate
+from .parser import parse
+from .runtime import InputNumber, JsonValue
+
+
+class _InputInteger(int):
+    &quot;&quot;&quot;An input integer whose literal spelling remains available to jq.&quot;&quot;&quot;
+
+
+@dataclass(frozen=True)
+class InputRecord:
+    value: JsonValue
+    filename: str = &#x27;&lt;stdin&gt;&#x27;
+    line_number: int = 1
+
+
+class Interpreter:
+    &quot;&quot;&quot;Compile once, then evaluate each JSON input in order.&quot;&quot;&quot;
+
+    def __init__(self, program: str) -&gt; None:
+        self._compiled = parse(program)
+
+    def run(self, inputs: Iterable[JsonValue]) -&gt; Iterator[JsonValue]:
+        &quot;&quot;&quot;Yield every output, preserving input and generator ordering.&quot;&quot;&quot;
+        from .evaluator import EvaluationContext
+        stream = iter(InputRecord(value, line_number=index)
+                      for index, value in enumerate(inputs, start=1))
+        context = EvaluationContext(stream)
+        for record in stream:
+            context.current = record
+            yield from evaluate(self._compiled, record.value, context)
+
+    def run_records(self, records: Iterable[InputRecord]) -&gt; Iterator[JsonValue]:
+        &quot;&quot;&quot;Evaluate records while retaining their source metadata.&quot;&quot;&quot;
+        from .evaluator import EvaluationContext
+        stream = iter(records)
+        context = EvaluationContext(stream)
+        for record in stream:
+            context.current = record
+            yield from evaluate(self._compiled, record.value, context)
+
+
+def parse_input(line: str) -&gt; JsonValue:
+    &quot;&quot;&quot;Decode one JSON input value.&quot;&quot;&quot;
+    return json.loads(line.lstrip(&quot;\ufeff&quot;), parse_constant=_parse_json_constant)
+
+
+def parse_inputs(text: str) -&gt; Iterator[JsonValue]:
+    &quot;&quot;&quot;Decode every whitespace-separated JSON value in an input stream.
+
+    ``jq`` accepts JSON values separated by arbitrary whitespace, so a value may
+    span multiple physical lines.  ``raw_decode`` preserves the boundary
+    between successive values without requiring a non-standard JSON parser.
+    &quot;&quot;&quot;
+    yield from (record.value for record in parse_input_records(text))
+
+
+def parse_input_records(text: str) -&gt; Iterator[InputRecord]:
+    &quot;&quot;&quot;Decode values and retain the line on which each value starts.&quot;&quot;&quot;
+    import re
+    text = re.sub(r&#x27;(?&lt;![A-Za-z_])-(?:nan|infinite|NaN|Infinity)(?![A-Za-z_])&#x27;, lambda m: &#x27;-NaN&#x27; if &#x27;nan&#x27; in m.group(0).lower() else &#x27;-Infinity&#x27;, text)
+    text = re.sub(r&#x27;(?&lt;![A-Za-z_])(?:nan|infinite|NaN|Infinity)(?![A-Za-z_])&#x27;, lambda m: &#x27;NaN&#x27; if m.group(0).lower() == &#x27;nan&#x27; else &#x27;Infinity&#x27;, text)
+    text = re.sub(r&#x27;(?&lt;![A-Za-z_])-NaN(?![A-Za-z_])&#x27;, &#x27;NaN&#x27;, text)
+    def parse_integer(text: str) -&gt; int | float:
+        integer = int(text)
+        return InputNumber(text) if abs(integer) &gt; 2**53 else _InputInteger(integer)
+
+    decoder = json.JSONDecoder(parse_constant=_parse_json_constant,
+                               parse_int=parse_integer, parse_float=InputNumber)
+    position = 0
+    while True:
+        while position &lt; len(text) and text[position].isspace():
+            position += 1
+        if position &gt;= len(text):
+            return
+        if position == 0 and text.startswith(&quot;\ufeff&quot;):
+            position += 1
+            continue
+        start = position
+        value, position = decoder.raw_decode(text, position)
+        yield InputRecord(value, line_number=text.count(&#x27;\n&#x27;, 0, start) + 1)
+
+
+def _parse_json_constant(value: str) -&gt; float:
+    &quot;&quot;&quot;Decode jq&#x27;s accepted non-standard numeric constants.&quot;&quot;&quot;
+    return {&quot;NaN&quot;: float(&quot;nan&quot;), &quot;nan&quot;: float(&quot;nan&quot;),
+            &quot;Infinity&quot;: float(&quot;inf&quot;), &quot;infinite&quot;: float(&quot;inf&quot;),
+            &quot;-Infinity&quot;: float(&quot;-inf&quot;), &quot;-infinite&quot;: float(&quot;-inf&quot;),
+            &quot;-NaN&quot;: float(&quot;nan&quot;), &quot;-nan&quot;: float(&quot;nan&quot;)} [value]
+</pre></article>
+</main>
+</body>
+</html>

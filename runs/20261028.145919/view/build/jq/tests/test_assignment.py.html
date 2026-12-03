@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_assignment.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_assignment.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_assignment.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def results(program, value):
+    return list(evaluate(parse(program), value))
+
+
+def test_setpath_creates_missing_objects_and_arrays_without_mutating_input():
+    original = {&quot;kept&quot;: True}
+    assert results(&#x27;setpath([&quot;foo&quot;, 1]; 7)&#x27;, original) == [
+        {&quot;kept&quot;: True, &quot;foo&quot;: [None, 7]}
+    ]
+    assert original == {&quot;kept&quot;: True}
+
+
+def test_delpaths_deletes_multiple_array_locations_from_right_to_left():
+    assert results(&quot;delpaths([[1], [3]])&quot;, [0, 1, 2, 3, 4]) == [[0, 2, 4]]
+
+
+def test_del_derives_paths_and_missing_paths_are_idempotent():
+    value = {&quot;a&quot;: 1, &quot;b&quot;: 2}
+    assert results(&quot;del(.a)&quot;, value) == [{&quot;b&quot;: 2}]
+    assert results(&quot;del(.missing)&quot;, value) == [value]
+
+
+def test_plain_assignment_uses_original_input_for_each_rhs_result():
+    assert results(&quot;.a = (.b, .b + 1)&quot;, {&quot;a&quot;: 0, &quot;b&quot;: 2}) == [
+        {&quot;a&quot;: 2, &quot;b&quot;: 2}, {&quot;a&quot;: 3, &quot;b&quot;: 2}
+    ]
+
+
+def test_update_assignment_uses_first_result_and_deletes_on_empty():
+    assert results(&quot;.a |= (.+1, .+2)&quot;, {&quot;a&quot;: 2}) == [{&quot;a&quot;: 3}]
+    assert results(&quot;.a |= empty&quot;, {&quot;a&quot;: 2}) == [{}]
+
+
+def test_slice_assignment_replaces_the_selected_range():
+    assert results(&#x27;.[1:3] = [&quot;x&quot;]&#x27;, [0, 1, 2, 3]) == [[0, &quot;x&quot;, 3]]
+
+
+def test_invalid_path_from_single_result_function_reports_value_not_stream():
+    assert results(&quot;try (def x: reverse; x=10) catch .&quot;, [0, 1, 2]) == [
+        &quot;Invalid path expression with result [2,1,0]&quot;
+    ]
+
+
+@pytest.mark.parametrize(&quot;program&quot;, [&quot;setpath(0; 1)&quot;, &quot;delpaths(0)&quot;])
+def test_path_mutation_rejects_non_array_paths(program):
+    with pytest.raises(RuntimeError):
+        results(program, {})
+</pre></article>
+</main>
+</body>
+</html>

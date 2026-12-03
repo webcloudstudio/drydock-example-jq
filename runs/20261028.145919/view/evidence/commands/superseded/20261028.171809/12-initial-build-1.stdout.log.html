@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/commands/superseded/20261028.171809/12-initial-build-1.stdout.log</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/commands/superseded/20261028.171809/12-initial-build-1.stdout.log</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../evidence/commands/superseded/20261028.171809/12-initial-build-1.stdout.log">Raw file</a></div></header>
+<article class="doc"><pre>Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Build: jq
+scope: entire project
+frontier: foundation
+git: baseline jq f4d4e16f7c81
+git: baseline jq fbdb47692d9f
+
+BLOCK block-1  name=&quot;Block 1 · Foundational&quot;  calls_max=7
+  story=foundation  &quot;Establish the Python application structure and interpreter boundaries.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.160829.836Z-6709d7da
+    status  1/1 checks passed
+      story=foundation  1/1 checks passed
+        check=foundation-errors  PASS
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=be3841a1db8a target=55bbcc231568
+
+  DONE  story=foundation  state=closed/implemented  execution=20261028.160829.836Z-6709d7da  elapsed=1m05s
+git: block-1 | python.md, ARCHITECTURE.md | step_completed | app=unchanged target=ec4d674e697d
+
+BLOCK block-2  name=&quot;Block 2 · Service&quot;  calls_max=7
+  story=corpus-staging  &quot;Stage and validate the supplied conformance assets.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.160936.725Z-0465b30d
+    status  1/1 checks passed
+      story=corpus-staging  1/1 checks passed
+        check=staging-consistency  PASS
+git: block-2 | FEATURE-CorpusStaging.md | call=1 | app=unchanged target=9f25597884b7
+
+  DONE  story=corpus-staging  state=closed/implemented  execution=20261028.160936.725Z-0465b30d  elapsed=21.0s
+git: block-2 | FEATURE-CorpusStaging.md | step_completed | app=unchanged target=3c0e4d4a3f7b
+
+BLOCK block-3  name=&quot;Block 3 · Service&quot;  calls_max=7
+  story=lexer  &quot;Tokenize jq programs including strings and interpolation.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.160957.852Z-70377705
+    status  2/2 checks passed
+      story=lexer  2/2 checks passed
+        check=lexer-locations  PASS
+        check=lexer-invalid  PASS
+git: block-3 | FEATURE-Lexer.md | call=1 | app=a5f7b0605e15 target=df808846f035
+
+  DONE  story=lexer  state=closed/implemented  execution=20261028.160957.852Z-70377705  elapsed=1m16s
+git: block-3 | FEATURE-Lexer.md | step_completed | app=unchanged target=bd2a05539528
+
+BLOCK block-4  name=&quot;Block 4 · Service&quot;  calls_max=7
+  story=parser  &quot;Parse and statically validate jq programs.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161116.293Z-2654a177
+    status  2/2 checks passed
+      story=parser  2/2 checks passed
+        check=parser-valid  PASS
+        check=parser-invalid  PASS
+git: block-4 | FEATURE-Parser.md | call=1 | app=3b67cb706342 target=58890b561000
+
+  DONE  story=parser  state=closed/implemented  execution=20261028.161116.293Z-2654a177  elapsed=2m10s
+git: block-4 | FEATURE-Parser.md | step_completed | app=unchanged target=32b9e4ebed27
+
+BLOCK block-5  name=&quot;Block 5 · Service&quot;  calls_max=7
+  story=core  &quot;Evaluate basic filters as ordered generators.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161331.133Z-bddb1a00
+    status  3/3 checks passed
+      story=core  3/3 checks passed
+        check=core-stream  PASS
+        check=core-lazy  PASS
+        check=core-corpus  PASS  cases=10/10 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-5 | FEATURE-GeneratorCore.md | call=1 | app=d9a2279d7407 target=91b8c33897b5
+
+  DONE  story=core  state=closed/implemented  execution=20261028.161331.133Z-bddb1a00  elapsed=1m01s
+git: block-5 | FEATURE-GeneratorCore.md | step_completed | app=unchanged target=ab53da0d6710
+
+BLOCK block-6  name=&quot;Block 6 · Service&quot;  calls_max=7
+  story=constructors  &quot;Construct and access jq arrays and objects.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161435.380Z-bed99471
+    status  1/1 checks passed
+      story=constructors  1/1 checks passed
+        check=collections-corpus  PASS  cases=5/5 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-6 | FEATURE-Collections.md | call=1 | app=ce57be992027 target=74a104200344
+
+  DONE  story=constructors  state=closed/implemented  execution=20261028.161435.380Z-bed99471  elapsed=1m36s
+git: block-6 | FEATURE-Collections.md | step_completed | app=unchanged target=151d27b2d094
+
+BLOCK block-7  name=&quot;Block 7 · Service&quot;  calls_max=7
+  story=operators  &quot;Evaluate jq arithmetic and comparison operators.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161613.272Z-d0e92bf9
+    status  1/1 checks passed
+      story=operators  1/1 checks passed
+        check=operators-corpus  PASS  cases=7/7 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-7 | FEATURE-Operators.md | call=1 | app=198cd2aa11ca target=68cea39cf9d9
+
+  DONE  story=operators  state=closed/implemented  execution=20261028.161613.272Z-d0e92bf9  elapsed=1m07s
+git: block-7 | FEATURE-Operators.md | step_completed | app=unchanged target=e28c387320e4
+
+BLOCK block-8  name=&quot;Block 8 · Service&quot;  calls_max=7
+  story=control  &quot;Evaluate conditional and error-control expressions.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161722.283Z-c11b1f4c
+    status  1/1 checks passed
+      story=control  1/1 checks passed
+        check=control-corpus  PASS  cases=9/9 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-8 | FEATURE-Control.md | call=1 | app=e0ed9ff35e71 target=8827da1ac601
+
+  DONE  story=control  state=closed/implemented  execution=20261028.161722.283Z-c11b1f4c  elapsed=2m28s
+git: block-8 | FEATURE-Control.md | step_completed | app=unchanged target=78534226679a
+
+BLOCK block-9  name=&quot;Block 9 · Service&quot;  calls_max=7
+  story=bindings  &quot;Support lexical bindings, destructuring, and user functions.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.161953.349Z-48e154fc
+    status  1/1 checks passed
+      story=bindings  1/1 checks passed
+        check=bindings-corpus  PASS  cases=4/4 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-9 | FEATURE-Bindings.md | call=1 | app=fd3b396784f8 target=59f2a79ac5c2
+
+  DONE  story=bindings  state=closed/implemented  execution=20261028.161953.349Z-48e154fc  elapsed=5m06s
+git: block-9 | FEATURE-Bindings.md | step_completed | app=unchanged target=a44df08f77b4
+
+BLOCK block-10  name=&quot;Block 10 · Service&quot;  calls_max=7
+  story=paths  &quot;Generate and retrieve jq paths.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.162504.146Z-859daf3c
+    status  1/1 checks passed
+      story=paths  1/1 checks passed
+        check=paths-corpus  PASS  cases=3/3 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-10 | FEATURE-Paths.md | call=1 | app=37cf03233fa1 target=010c58f683e1
+
+  DONE  story=paths  state=closed/implemented  execution=20261028.162504.146Z-859daf3c  elapsed=1m42s
+git: block-10 | FEATURE-Paths.md | step_completed | app=unchanged target=20e8c66a930e
+
+BLOCK block-11  name=&quot;Block 11 · Service&quot;  calls_max=7
+  story=assignment  &quot;Update and delete values through jq paths.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.162653.250Z-cc39002e
+    status  1/1 checks passed
+      story=assignment  1/1 checks passed
+        check=assignment-conformance  PASS
+git: block-11 | FEATURE-Assignment.md | call=1 | app=a803a80338f0 target=fba806940425
+
+  DONE  story=assignment  state=closed/implemented  execution=20261028.162653.250Z-cc39002e  elapsed=3m13s
+git: block-11 | FEATURE-Assignment.md | step_completed | app=unchanged target=4bb660acd743
+
+BLOCK block-12  name=&quot;Block 12 · Service&quot;  calls_max=7
+  story=loops  &quot;Implement reductions and generator control.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+    result=ok  rc=0  execution=20261028.163006.289Z-1b92be5d
+    status  1/1 checks passed
+      story=loops  1/1 checks passed
+        check=generator-control-conformance  PASS
+git: block-12 | FEATURE-GeneratorControl.md | call=1 | app=4e30d7d1e813 target=42d776a755e7
+
+  DONE  story=loops  state=closed/implemented  execution=20261028.163006.289Z-1b92be5d  elapsed=1m49s
+git: block-12 | FEATURE-GeneratorControl.md | step_completed | app=unchanged target=2c9368d389c4
+
+BLOCK block-13  name=&quot;Block 13 · Service&quot;  calls_max=7
+  story=conversion  &quot;Implement jq type and conversion builtins.&quot;
+
+  [call 1/7]  kind=initial  llm=codex/gpt-5.6-luna
+</pre></article>
+</main>
+</body>
+</html>

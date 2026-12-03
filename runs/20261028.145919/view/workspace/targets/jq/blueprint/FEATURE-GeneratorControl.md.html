@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-GeneratorControl.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-GeneratorControl.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-GeneratorControl.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Generator Control</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Reduce streams and control generator execution.</td></tr><tr><td>Depends On</td><td>FEATURE-Bindings.md, FEATURE-Assignment.md</td></tr><tr><td>Provides</td><td>jq reductions and generator control</td></tr><tr><td>Consumes</td><td>jq lexical bindings and functions, jq path mutation</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide reductions, intermediate accumulator streams, lexical control transfer, and bounded consumption of generators.</p>
+<h2>Behavior</h2>
+<p><code>reduce</code> evaluates its source stream in order, binds each result to its pattern, and applies the update to accumulator states initialized by the initializer. <code>foreach</code> follows the same accumulation model and emits the extraction stream for each intermediate state; omitted extraction is identity. Initializers and updates may produce multiple values.</p>
+<p><code>label</code> and <code>break</code> use lexical scope and stop the targeted stream without suppressing outputs already emitted. Implement <code>limit</code>, <code>skip</code>, <code>first</code>, <code>last</code>, and <code>nth</code> in their documented arities. Stop consuming a source when the selected result or limit is reached, so an unneeded later error is not evaluated. Preserve jq&#x27;s behavior for empty streams, zero and negative counts, and multi-output arguments.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC generator-control-conformance ===<br>Intent: Reduction, intermediate extraction, and bounded generator consumption pass their applicable corpus cases.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^(?:reduce \.\[\] as \$x \(0; \. \+ \$x\)|\[foreach \.\[\] as \[\$i, \$j\] \(0; \. \+ \$i - \$j\)\]|\[limit\(3; \.\[\]\)\]|\[skip\(3; \.\[\]\)\]|first\(1,error\(\&quot;foo\&quot;\)\)|nth\(1; 0,1,error\(\&quot;foo\&quot;\)\))$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, SELECT assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC generator-control-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not mutate any file under <code>sources/</code>.</li><li>Preserve lazy evaluation, generator order, multiplicity, and partial output.</li><li>Cross-feature cases requiring later builtins remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

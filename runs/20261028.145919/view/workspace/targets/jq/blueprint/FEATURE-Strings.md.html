@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Strings.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Strings.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Strings.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: String and Regular Expression Builtins</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Manipulate strings and evaluate jq regular expression filters.</td></tr><tr><td>Depends On</td><td>FEATURE-CollectionBuiltins.md</td></tr><tr><td>Provides</td><td>jq string and regex builtins</td></tr><tr><td>Consumes</td><td>jq collection builtins</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide the string and regular expression operations specified by the manual and exercised by the conformance corpus.</p>
+<h2>Behavior</h2>
+<p>Implement prefix and suffix tests and trimming, whitespace trimming, splitting and joining, indices and search, ASCII case conversion, and related string operations. Preserve Unicode codepoint indexing, embedded null characters, empty separators, stream-valued arguments, and jq error behavior.</p>
+<p>Implement <code>test</code>, <code>match</code>, <code>capture</code>, <code>scan</code>, <code>split</code>, <code>splits</code>, <code>sub</code>, and <code>gsub</code> with the corpus-required regular expression syntax and flags. Match offsets and lengths count Unicode codepoints; unmatched captures have the specified null value and negative offset. Substitution evaluates its replacement filter against named captures and preserves multiple replacement results. Use only standard-library facilities while matching the required jq behavior.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC string-conformance ===<br>Intent: String searches, trimming, splitting, and joining execute their applicable corpus cases.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^(?:split\(\&quot;\&quot;\)|indices\(1\)|indices\(\[1,2\]\)|indices\(\&quot;, \&quot;\)|index\(\&quot;!\&quot;\)|ascii_upcase|trim, ltrim, rtrim|join\(\&quot;,\&quot;\))$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, SELECT assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC string-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not mutate any file under <code>sources/</code>.</li><li>Do not install packages or use a third-party jq implementation.</li><li>Cross-feature cases requiring later builtins remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

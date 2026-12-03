@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261028.150839.078Z_jq_lineage_attribute_codex.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261028.150839.078Z_jq_lineage_attribute_codex.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261028.150839.078Z_jq_lineage_attribute_codex.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>&lt;requirement name=&quot;preserve-upstream-corpus&quot; stories=&quot;corpus-staging&quot;&gt;
+# The corpus in sources/jq.test is byte-for-byte upstream and is never edited. Where a case
+# cannot run under this kit&#x27;s harness, it is named here instead, so every skip is visible,
+# reasoned, and auditable against the upstream file. This file is a scoring asset: it is
+# hash-verified against the import and restored before grading.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;reject-unmatched-exclusions&quot; stories=&quot;corpus-staging&quot;&gt;
+# One verbatim program line per entry. An entry that matches no case in the corpus is a hard
+# error (exit 2), not a shrug — a silent no-op would quietly re-admit a case the kit cannot run
+# if the corpus pin ever moved.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;exclude-module-loader-cases&quot; stories=&quot;corpus-staging&quot;&gt;
+# Only the loader cases are excluded. The module *grammar* cases — `module (.+1); 0`,
+# `module []; 0`, `include &quot;a&quot; (.+1); 0`, `include &quot;a&quot; []; 0`, `include &quot;\ &quot;; 0`,
+# `include &quot;\(a)&quot;; 0`, and `%::wat` — remain in the scored set: they are parse errors that a
+# correct front end rejects without ever touching the filesystem.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;reject-invalid-module-grammar&quot; stories=&quot;lexer,parser&quot;&gt;
+# Only the loader cases are excluded. The module *grammar* cases — `module (.+1); 0`,
+# `module []; 0`, `include &quot;a&quot; (.+1); 0`, `include &quot;a&quot; []; 0`, `include &quot;\ &quot;; 0`,
+# `include &quot;\(a)&quot;; 0`, and `%::wat` — remain in the scored set: they are parse errors that a
+# correct front end rejects without ever touching the filesystem.
+&lt;/requirement&gt;
+&lt;unattached story=&quot;foundation&quot;/&gt;
+&lt;unattached story=&quot;core&quot;/&gt;
+&lt;unattached story=&quot;constructors&quot;/&gt;
+&lt;unattached story=&quot;operators&quot;/&gt;
+&lt;unattached story=&quot;control&quot;/&gt;
+&lt;unattached story=&quot;bindings&quot;/&gt;
+&lt;unattached story=&quot;paths&quot;/&gt;
+&lt;unattached story=&quot;assignment&quot;/&gt;
+&lt;unattached story=&quot;loops&quot;/&gt;
+&lt;unattached story=&quot;conversion&quot;/&gt;
+&lt;unattached story=&quot;collection-builtins&quot;/&gt;
+&lt;unattached story=&quot;strings&quot;/&gt;
+&lt;unattached story=&quot;formats&quot;/&gt;
+&lt;unattached story=&quot;numeric&quot;/&gt;
+&lt;unattached story=&quot;dates&quot;/&gt;
+&lt;unattached story=&quot;traversal&quot;/&gt;
+&lt;unattached story=&quot;io&quot;/&gt;
+&lt;unattached story=&quot;sql&quot;/&gt;
+&lt;unattached story=&quot;cli&quot;/&gt;
+&lt;unattached story=&quot;documentation&quot;/&gt;
+&lt;unattached story=&quot;scoped-integration&quot;/&gt;
+&lt;unattached story=&quot;terminal-verification&quot;/&gt;</pre></article>
+</main>
+</body>
+</html>

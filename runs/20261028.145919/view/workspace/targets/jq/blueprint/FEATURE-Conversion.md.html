@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Conversion.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Conversion.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Conversion.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Type and Conversion Builtins</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Inspect jq values and convert among numeric, Boolean, string, JSON, and Unicode representations.</td></tr><tr><td>Depends On</td><td>FEATURE-GeneratorControl.md</td></tr><tr><td>Provides</td><td>jq type and conversion builtins</td></tr><tr><td>Consumes</td><td>jq reductions and generator control</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Expose jq&#x27;s type and conversion filters to programs, using the manual and corpus as the behavioral authority.</p>
+<h2>Behavior</h2>
+<p>Implement <code>type</code>, <code>length</code>, <code>utf8bytelength</code>, <code>tonumber</code>, <code>toboolean</code>, <code>tostring</code>, <code>tojson</code>, <code>fromjson</code>, <code>explode</code>, and <code>implode</code>, including their specified input types and errors. String length counts Unicode codepoints; UTF-8 byte length counts encoded bytes. Preserve jq&#x27;s conversion and serialization behavior, including non-decnum numeric behavior and special numeric values. Unicode conversion follows jq&#x27;s replacement behavior for invalid codepoints. Errors caught by jq programs are values and must match the corpus where it specifies them.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC conversion-conformance ===<br>Intent: Type, length, conversion, and Unicode filters execute their applicable corpus cases.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^(?:utf8bytelength|\[\.\[\] \| length\]|\[\.\[\] \| try utf8bytelength catch \.\]|implode\|explode|fromjson \| isnan|tojson \| fromjson)$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, SELECT assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC conversion-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not mutate any file under <code>sources/</code>.</li><li>Use Python&#x27;s standard library only.</li><li>Cross-feature cases requiring later builtins remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

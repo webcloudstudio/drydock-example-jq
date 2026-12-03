@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/command.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/command.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/command.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Command-line boundary for the root ``jq`` executable.&quot;&quot;&quot;
+
+import json
+import re
+import sys
+from collections.abc import Sequence
+from typing import TextIO
+
+from .builtins import InputInteger, _nondecnum, json_text
+from .errors import CompileError, RuntimeError
+from .evaluator import RuntimeContext, Environment, evaluate
+from .parser import parse
+
+
+_SPECIAL_JSON_NUMBERS = re.compile(r&quot;(?&lt;![A-Za-z0-9_])(-?(?:infinite|nan))(?![A-Za-z0-9_])&quot;, re.IGNORECASE)
+
+
+def _parse_input(line: str) -&gt; object:
+    normalized = _SPECIAL_JSON_NUMBERS.sub(lambda match: &quot;NaN&quot; if match.group().lower().lstrip(&quot;-&quot;) == &quot;nan&quot; else (&quot;-&quot; if match.group().startswith(&quot;-&quot;) else &quot;&quot;) + &quot;Infinity&quot;, line)
+    return json.loads(
+        normalized,
+        parse_int=lambda value: InputInteger(value),
+        parse_constant=lambda value: float(value),
+    )
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    stdin: TextIO | None = None,
+    stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
+) -&gt; int:
+    &quot;&quot;&quot;Run jq and map compile/runtime failures to their specified statuses.&quot;&quot;&quot;
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    input_stream = sys.stdin if stdin is None else stdin
+    output_stream = sys.stdout if stdout is None else stdout
+    error_stream = sys.stderr if stderr is None else stderr
+    try:
+        # The corpus exercises structures around ten thousand levels deep.
+        # jq&#x27;s depth-limit corpus constructs values around ten thousand
+        # levels deep; the renderer uses a few Python frames per level.
+        sys.setrecursionlimit(100000)
+        if len(args) != 2 or args[0] != &quot;-c&quot;:
+            raise CompileError(&quot;usage: jq -c PROGRAM&quot;)
+        ast = parse(args[1])
+        def records():
+            for line in input_stream:
+                # jq accepts an optional UTF-8 BOM at the beginning of an input record.
+                yield _parse_input(line.removeprefix(&quot;\ufeff&quot;))
+
+        shared = RuntimeContext(iter(records()), stderr=error_stream)
+        environment = Environment(runtime=shared)
+        for value in shared.records:
+            for result in evaluate(ast, value, environment):
+                output_stream.write(json_text(result) + &quot;\n&quot;)
+        return 0
+    except CompileError as exc:
+        print(exc, file=error_stream)
+        return 3
+    except (RuntimeError, json.JSONDecodeError, OSError, TypeError, ValueError) as exc:
+        print(exc, file=error_stream)
+        return 5
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_input_diagnostics.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_input_diagnostics.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_input_diagnostics.py">Raw file</a></div></header>
+<article class="doc"><pre>import io
+
+from jq_interpreter.command import main
+
+
+def run(program, data, monkeypatch=None):
+    output, errors = io.StringIO(), io.StringIO()
+    if monkeypatch is not None:
+        monkeypatch.setenv(&quot;JQ_IO_TEST&quot;, &quot;startup&quot;)
+    status = main([&quot;-c&quot;, program], io.StringIO(data), output, errors)
+    return status, output.getvalue().splitlines(), errors.getvalue()
+
+
+def test_input_and_inputs_share_the_remaining_record_stream():
+    status, output, errors = run(&quot;., input, inputs&quot;, &quot;1\n2\n3\n&quot;)
+    assert (status, output, errors) == (0, [&quot;1&quot;, &quot;2&quot;, &quot;3&quot;], &quot;&quot;)
+
+
+def test_input_exhaustion_is_catchable():
+    status, output, errors = run(&quot;try input catch .&quot;, &quot;1\n&quot;)
+    assert (status, output, errors) == (0, [&#x27;&quot;break&quot;&#x27;], &quot;&quot;)
+
+
+def test_environment_binding_and_filter_are_available(monkeypatch):
+    status, output, errors = run(&quot;[$ENV.JQ_IO_TEST, env.JQ_IO_TEST]&quot;, &quot;null\n&quot;, monkeypatch)
+    assert status == 0
+    assert output == [&#x27;[&quot;startup&quot;,&quot;startup&quot;]&#x27;]
+    assert errors == &quot;&quot;
+
+
+def test_location_reports_source_line():
+    status, output, errors = run(&quot;1,\n$__loc__&quot;, &quot;null\n&quot;)
+    assert (status, output, errors) == (0, [&quot;1&quot;, &#x27;{&quot;file&quot;:&quot;&lt;top-level&gt;&quot;,&quot;line&quot;:2}&#x27;], &quot;&quot;)
+
+
+def test_debug_and_stderr_preserve_values_and_use_stderr():
+    status, output, errors = run(&quot;debug, stderr&quot;, &#x27;{&quot;a&quot;:1}\n&#x27;)
+    assert status == 0
+    assert output == [&#x27;{&quot;a&quot;:1}&#x27;, &#x27;{&quot;a&quot;:1}&#x27;]
+    assert errors == &#x27;[&quot;DEBUG:&quot;,{&quot;a&quot;:1}]\n{&quot;a&quot;:1}&#x27;
+
+</pre></article>
+</main>
+</body>
+</html>

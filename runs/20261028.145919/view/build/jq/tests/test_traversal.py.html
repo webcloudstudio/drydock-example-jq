@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_traversal.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_traversal.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_traversal.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def results(program, value):
+    return list(evaluate(parse(program), value))
+
+
+def test_recurse_emits_depth_first_values_and_handles_scalars():
+    assert results(&quot;recurse&quot;, {&quot;a&quot;: [1, 2]}) == [{&quot;a&quot;: [1, 2]}, [1, 2], 1, 2]
+    assert results(&quot;..&quot;, 7) == [7]
+
+
+def test_recurse_filter_and_condition_preserve_multiple_branches():
+    assert results(&quot;recurse(.[]?)&quot;, [1, [2], 4]) == [[1, [2], 4], 1, [2], 2, 4]
+    assert results(&quot;recurse(. + 1; . &lt; 3)&quot;, 1) == [1, 2]
+
+
+def test_walk_is_post_order_and_drops_empty_object_members():
+    assert results(&quot;walk(if type == \&quot;array\&quot; then sort else . end)&quot;, [[3, 1], [2]]) == [[[1, 3], [2]]]
+    assert results(&quot;walk(select(IN({}, []) | not))&quot;, {&quot;a&quot;: 1, &quot;b&quot;: []}) == [{&quot;a&quot;: 1}]
+
+
+def test_tostream_emits_leaf_and_close_events_in_document_order():
+    value = [0, [1, {&quot;a&quot;: 2}], {}]
+    assert results(&quot;tostream&quot;, value) == [
+        [[0], 0], [[1, 0], 1], [[1, 1, &quot;a&quot;], 2], [[1, 1]],
+        [[1]], [[2], {}],
+    ]
+
+
+def test_fromstream_round_trip_and_truncate_stream():
+    value = {&quot;a&quot;: [1, {&quot;b&quot;: 2}]}
+    assert results(&quot;. as $v | fromstream($v|tostream)&quot;, value) == [value]
+    assert results(&quot;1|truncate_stream([[0],\&quot;a\&quot;],[[1,0],\&quot;b\&quot;],[[1,0]],[[1]])&quot;, None) == [
+        [[0], &quot;b&quot;], [[0]],
+    ]
+
+
+@pytest.mark.parametrize(&quot;program,value&quot;, [
+    (&quot;truncate_stream(-1; tostream)&quot;, []),
+    (&quot;fromstream(1)&quot;, None),
+])
+def test_stream_utilities_reject_invalid_stream_inputs(program, value):
+    with pytest.raises(RuntimeError):
+        results(program, value)
+</pre></article>
+</main>
+</body>
+</html>

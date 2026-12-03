@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/block-16.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/block-16.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/evidence/block-16.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 16 · Service (block-16)</h1>
+<ul><li>block type: block</li><li>date: 2026-10-28</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 4806</li><li>execution id: 20261028.172550.246Z-3682ecce</li></ul>
+<h2>Stories built</h2>
+<ul><li>Implement jq format and encoding filters. (formats) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-Formats.md#formats-corpus: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 654)</li><li>compass: COMPASS.md (SP 3420)</li><li>implements: FEATURE-Formats.md (SP 558)</li><li>context: ARCHITECTURE_compact.md (SP 129)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>jq_interpreter/builtins.py</li><li>jq_interpreter/evaluator.py</li><li>jq_interpreter/parser.py</li><li>tests/test_formats.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: formats-corpus (FEATURE-Formats.md)</li></ul>
+<p>intent: Format filters execute the corpus cases that exercise their encoding and interpolation behavior. return code: 1 stdout: { &quot;candidate&quot;: [ &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot; ], &quot;corpus&quot;: &quot;jq.test&quot;, &quot;summary&quot;: { &quot;pass&quot;: 0, &quot;fail&quot;: 7, &quot;error&quot;: 0, &quot;skip&quot;: 0 }, &quot;cases&quot;: [ { &quot;line&quot;: 72, &quot;program&quot;: &quot;@text,@json,([1,.]|@csv,@tsv),@html,(@uri|.,@urid),@sh,(@base64|.,@base64d)&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;!()&lt;&gt;&amp;&#x27;\\\&quot;\\t\&quot;&quot;, &quot;\&quot;\\\&quot;!()&lt;&gt;&amp;&#x27;\\\\\\\&quot;\\\\t\\\&quot;\&quot;&quot;, &quot;\&quot;1,\\\&quot;!()&lt;&gt;&amp;&#x27;\\\&quot;\\\&quot;\\t\\\&quot;\&quot;&quot;, &quot;\&quot;1\\t!()&lt;&gt;&amp;&#x27;\\\&quot;\\\\t\&quot;&quot;, &quot;\&quot;!()&amp;lt;&amp;gt;&amp;amp;&amp;apos;&amp;quot;\\t\&quot;&quot;, &quot;\&quot;%21%28%29%3C%3E%26%27%22%09\&quot;&quot;, &quot;\&quot;!()&lt;&gt;&amp;&#x27;\\\&quot;\\t\&quot;&quot;, &quot;\&quot;&#x27;!()&lt;&gt;&amp;&#x27;\\\\&#x27;&#x27;\\\&quot;\\t&#x27;\&quot;&quot;, &quot;\&quot;ISgpPD4mJyIJ\&quot;&quot;, &quot;\&quot;!()&lt;&gt;&amp;&#x27;\\\&quot;\\t\&quot;&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 86, &quot;program&quot;: &quot;@base64&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;Zm/Ds2Jhcgo=\&quot;&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 90, &quot;program&quot;: &quot;@base64d&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;fo\u00f3bar\\n\&quot;&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 94, &quot;program&quot;: &quot;@uri&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;%CE%BC\&quot;&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 98, &quot;program&quot;: &quot;@urid&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;\\u03bc\&quot;&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 102, &quot;program&quot;: &quot;@html \&quot;&lt;b&gt;\\(.)&lt;/b&gt;\&quot;&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;&lt;b&gt;&amp;lt;script&amp;gt;hax&amp;lt;/script&amp;gt;&lt;/b&gt;\&quot;&quot; ], &quot;actual&quot;: [ &quot;\&quot;&lt;b&gt;&lt;script&gt;hax&lt;/script&gt;&lt;/b&gt;\&quot;&quot; ] }, { &quot;line&quot;: 2548, &quot;program&quot;: &quot;strflocaltime(\&quot;\&quot; | ., @uri)&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;\&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot; ], &quot;actual&quot;: [] } ] } stderr: --- drydock: progress --- cases: pass=0 fail=7 error=0 skip=0 total=7 from=tally --- drydock: end progress --- --- drydock: values at failure --- tally = {&#x27;pass&#x27;: 0, &#x27;fail&#x27;: 7, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0} --- drydock: end values --- Traceback (most recent call last): File &quot;formats-corpus.py&quot;, line 17, in &lt;module&gt; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^<br>AssertionError: {&#x27;pass&#x27;: 0, &#x27;fail&#x27;: 7, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0}</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: formats-corpus (FEATURE-Formats.md)</li></ul>
+<p>intent: Format filters execute the corpus cases that exercise their encoding and interpolation behavior. target interpreter: /mnt/c/Users/barlo/projects/drydock/.venv/bin/python provisioning: not required return code: 0 stdout: { &quot;candidate&quot;: [ &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot; ], &quot;corpus&quot;: &quot;jq.test&quot;, &quot;summary&quot;: { &quot;pass&quot;: 7, &quot;fail&quot;: 0, &quot;error&quot;: 0, &quot;skip&quot;: 0 }, &quot;cases&quot;: [] }</p>
+<h2>Build summary</h2>
+<p>Implemented jq format/encoding filters and formatted-string interpolation.</p>
+<p>Tests:</p>
+<ul><li><code>pytest -q</code> — passed</li><li>Scoped formats conformance — 7 passed, 0 failed/errors</li><li>Manual smoke checks — passed</li></ul>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>jq_interpreter/builtins.py</li><li>jq_interpreter/evaluator.py</li><li>jq_interpreter/parser.py</li><li>tests/test_formats.py</li></ul>
+<p>SUMMARY: Added text, JSON, HTML, URI, CSV, TSV, shell, and Base64 formats with inverse decoding, interpolation escaping, ordering preservation, and runtime validation.</p>
+<p>BLOCKERS:</p>
+<ul><li>None</li></ul></article>
+</main>
+</body>
+</html>

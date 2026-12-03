@@ -1,0 +1,43 @@
+<requirement name="resolve-parser-conflicts" stories="parser">
+/* Instead of raising this, find a way to use precedence to resolve
+ * shift-reduce conflicts. */
+</requirement>
+<requirement name="keep-private-variable-syntax-private" stories="parser,bindings,assignment">
+/*
+ * This `$$$$varname` hack is strictly private to jq builtins.  DO NOT USE!!
+ *
+ * This is used in `_modify`, in src/builtin.jq, to avoid holding on to a
+ * reference to `.`.
+ *
+ * We could just have the compiler emit bytecode for `_modify` so it can use
+ * LOADVN w/o needing jq syntax for LOADVN.
+ *
+ * This syntax, `$$$$varname`, violates referential transparency: it has
+ * side-effects that are surprising.
+ *
+ * DO NOT USE!!  I will break your jq code if you do use this outside
+ * src/builtin.jq.
+ */
+</requirement>
+<unattached story="foundation"/>
+<unattached story="corpus-staging"/>
+<unattached story="lexer"/>
+<unattached story="core"/>
+<unattached story="constructors"/>
+<unattached story="operators"/>
+<unattached story="control"/>
+<unattached story="paths"/>
+<unattached story="loops"/>
+<unattached story="conversion"/>
+<unattached story="collection-builtins"/>
+<unattached story="strings"/>
+<unattached story="formats"/>
+<unattached story="numeric"/>
+<unattached story="dates"/>
+<unattached story="traversal"/>
+<unattached story="io"/>
+<unattached story="sql"/>
+<unattached story="cli"/>
+<unattached story="documentation"/>
+<unattached story="scoped-integration"/>
+<unattached story="terminal-verification"/>

@@ -1,0 +1,237 @@
+<requirement name="test-record-format" stories="corpus-staging">
+# Tests are groups of three lines: program, input, expected output
+# Blank lines and lines starting with # are ignored
+</requirement>
+<requirement name="parse-simple-values" stories="lexer,parser,core,constructors">
+# Simple value tests to check parser. Input is irrelevant
+</requirement>
+<requirement name="accept-input-byte-order-mark" stories="conversion">
+# The input line starts with a 0xFEFF (byte order mark) codepoint
+# No, there is no reason to have a byte order mark in UTF8 text.
+# But apparently people do, so jq shouldn't break on it.
+</requirement>
+<requirement name="parse-string-escapes" stories="lexer,parser,conversion">
+# We test escapes by matching them against Unicode codepoints
+</requirement>
+<requirement name="format-and-encode-values" stories="formats,lexer,parser">
+@text,@json,([1,.]|@csv,@tsv),@html,(@uri|.,@urid),@sh,(@base64|.,@base64d)
+"!()<>&'\"\t"
+"!()<>&'\"\t"
+"\"!()<>&'\\\"\\t\""
+"1,\"!()<>&'\"\"\t\""
+"1\t!()<>&'\"\\t"
+"!()&lt;&gt;&amp;&apos;&quot;\t"
+"%21%28%29%3C%3E%26%27%22%09"
+"!()<>&'\"\t"
+"'!()<>&'\\''\"\t'"
+"ISgpPD4mJyIJ"
+"!()<>&'\"\t"
+</requirement>
+<requirement name="construct-objects" stories="lexer,parser,constructors,bindings,io">
+#
+# Dictionary construction syntax
+#
+</requirement>
+<requirement name="access-fields-and-pipe" stories="parser,core,constructors,control,traversal">
+#
+# Field access, piping
+#
+</requirement>
+<requirement name="assign-negative-indices" stories="constructors,assignment">
+#
+# Negative array indices
+#
+</requirement>
+<requirement name="generate-multiple-outputs" stories="parser,core,constructors,loops,bindings,control">
+#
+# Multiple outputs, iteration
+#
+</requirement>
+<requirement name="evaluate-builtin-argument-streams" stories="core,loops,strings,collection-builtins">
+# Check that various builtins evaluate all arguments where appropriate,
+# doing cartesian products where appropriate.
+</requirement>
+<requirement name="slice-values" stories="constructors,assignment">
+#
+# Slices
+#
+</requirement>
+<requirement name="bind-variables" stories="parser,bindings,constructors">
+#
+# Variables
+#
+</requirement>
+<requirement name="evaluate-builtin-functions" stories="operators,conversion,collection-builtins,numeric">
+#
+# Builtin functions
+#
+</requirement>
+<requirement name="define-functions" stories="parser,bindings,core">
+#
+# User-defined functions
+# Oh god.
+#
+</requirement>
+<requirement name="reduce-and-destructure" stories="parser,bindings,loops,control">
+reduce .[] as $x (0; . + $x)
+[1,2,4]
+7
+</requirement>
+<requirement name="evaluate-any-and-all" stories="collection-builtins,core">
+# Check short-circuiting
+any(true, error; .)
+"badness"
+true
+
+all(false, error; .)
+"badness"
+false
+</requirement>
+<requirement name="generate-and-use-paths" stories="paths,assignment,constructors,control">
+#
+# Paths
+#
+</requirement>
+<requirement name="assign-through-paths" stories="assignment,paths,operators,bindings,control">
+#
+# Assignment
+#
+</requirement>
+<requirement name="evaluate-conditionals" stories="parser,control,operators,assignment">
+#
+# Conditionals
+#
+</requirement>
+<requirement name="catch-errors" stories="parser,control,core">
+# Try/catch and general `?` operator
+</requirement>
+<requirement name="operate-on-strings" stories="strings,operators,conversion">
+# string operations
+</requirement>
+<requirement name="merge-objects-recursively" stories="operators">
+# Test recursive object merge
+</requirement>
+<requirement name="filter-by-type" stories="conversion">
+[.[]|arrays]
+[1,2,"foo",[],[3,[]],{},true,false,null]
+[[],[3,[]]]
+</requirement>
+<requirement name="use-collection-utilities" stories="collection-builtins,operators,strings">
+sort
+[42,[2,5,3,11],10,{"a":42,"b":2},{"a":42},true,2,[2,6],"hello",null,[2,5,6],{"a":[],"b":1},"abc","ab",[3,10],{},false,"abcd",null]
+[null,null,false,true,2,10,42,"ab","abc","abcd","hello",[2,5,3,11],[2,5,6],[2,6],[3,10],{},{"a":42},{"a":42,"b":2},{"a":[],"b":1}]
+</requirement>
+<requirement name="use-date-functions" stories="dates">
+strftime("%Y-%m-%dT%H:%M:%SZ")
+[2015,2,5,23,51,47,4,63]
+"2015-03-05T23:51:47Z"
+</requirement>
+<requirement name="import-modules" stories="lexer,parser,bindings">
+# module system
+</requirement>
+<requirement name="use-sql-filters" stories="sql">
+INDEX(range(5)|[., "foo\(.)"]; .[0])
+null
+{"0":[0,"foo0"],"1":[1,"foo1"],"2":[2,"foo2"],"3":[3,"foo3"],"4":[4,"foo4"]}
+</requirement>
+<requirement name="list-builtins" stories="sql">
+# check that dead code removal occurs after builtin it generation
+builtins|length > 10
+null
+true
+</requirement>
+<requirement name="preserve-number-literals" stories="lexer,conversion,operators,numeric">
+# When no arithmetic is involved jq should preserve the literal value
+</requirement>
+<requirement name="convert-arithmetic-to-double" stories="operators,numeric">
+# Applying arithmetic to the value will truncate the result to double
+</requirement>
+<requirement name="preserve-negation-precision" stories="operators,numeric">
+# Unary negation preserves numerical precision
+</requirement>
+<requirement name="use-keyword-bindings" stories="lexer,parser,bindings,loops">
+# Using a keyword as variable/label name
+</requirement>
+<requirement name="parse-nan" stories="conversion,numeric">
+# nan is parsed as a valid NaN value from JSON
+</requirement>
+<requirement name="reject-nan-payload" stories="conversion">
+# NaN with payload is not parsed
+</requirement>
+<requirement name="call-input-and-debug" stories="io">
+# calling input/0, or debug/0 in a test doesn't crash jq
+</requirement>
+<requirement name="limit-catch-scope" stories="control">
+# try/catch catches more than it should #1859
+</requirement>
+<requirement name="implode-codepoints" stories="strings">
+# explode/implode
+# test replacement character (65533) for outside codepoint range and 0xd800 (55296) - 0xdfff (57343) utf16 surrogate pair range
+# 1.1 and 1.9 to test round down of non-ints
+</requirement>
+<requirement name="walk-values" stories="traversal">
+walk(.)
+{"x":0}
+{"x":0}
+
+walk(1)
+{"x":0}
+1
+</requirement>
+<requirement name="reject-invalid-trim-inputs" stories="strings">
+# ltrimstr/1 and rtrimstr/1 return an error for non-strings. #2969
+</requirement>
+<requirement name="limit-json-depth" stories="conversion">
+# regression tests for #3413
+# upper range bounds should be in sync with the constants defined at
+#   src/jv_parse.c:#define MAX_PARSING_DEPTH (N)
+#   src/jv_print.c:#define MAX_PRINT_DEPTH (N)
+</requirement>
+<requirement name="limit-path-depth" stories="paths,assignment">
+try setpath([range(10001) | 0]; 0) catch .
+null
+"Path too deep"
+
+getpath([range(10000) | 0])
+null
+null
+
+try getpath([range(10001) | 0]) catch .
+null
+"Path too deep"
+
+delpaths([[range(10000) | 0]])
+null
+null
+
+try delpaths([[range(10001) | 0]]) catch .
+null
+"Path too deep"
+</requirement>
+<requirement name="limit-containment-depth" stories="collection-builtins">
+try (reduce range(10001) as $_ ([]; [.]) as $x | $x | contains($x)) catch .
+null
+"Containment check too deep"
+</requirement>
+<requirement name="limit-object-merge-depth" stories="operators">
+try (reduce range(10001) as $_ ({}; {a: .}) as $x | $x * $x) catch .
+null
+"Object merge too deep"
+</requirement>
+<requirement name="limit-equality-depth" stories="operators">
+# regression test for deep structural equality recursion
+try ((reduce range(10001) as $_ ([]; [.])) as $x | (reduce range(10001) as $_ ([]; [.])) as $y | $x == $y) catch .
+null
+"Equality check too deep"
+</requirement>
+<requirement name="limit-ordering-depth" stories="collection-builtins,operators">
+# regression tests for deep ordering comparisons
+try ((reduce range(10001) as $_ ([]; [.])) as $x | [$x, $x] | sort) catch .
+null
+"Comparison too deep"
+</requirement>
+<unattached story="foundation"/>
+<unattached story="cli"/>
+<unattached story="documentation"/>
+<unattached story="scoped-integration"/>
+<unattached story="terminal-verification"/>

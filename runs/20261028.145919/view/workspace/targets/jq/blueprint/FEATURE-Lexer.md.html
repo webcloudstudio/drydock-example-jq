@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Lexer.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Lexer.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Lexer.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: jq Lexer</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Converts jq source text into located tokens and rejects lexical errors.</td></tr><tr><td>Depends On</td><td>ARCHITECTURE.md, FEATURE-CorpusStaging.md</td></tr><tr><td>Provides</td><td>jq token stream</td></tr><tr><td>Consumes</td><td>Python application foundation, staged conformance assets</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p><code>jq_interpreter.lexer.tokenize(source)</code> returns tokens in source order, with <code>kind</code>, <code>value</code>, <code>line</code>, and <code>column</code> attributes. Use one-based source locations. Follow <code>sources/lexer.l</code> for operators, keywords, identifiers, bindings, numbers, punctuation, formats, and delimiter nesting. Recognize quoted strings, JSON escapes, and embedded jq expressions introduced by interpolation; retain enough structure for the parser to distinguish literal text from interpolated expressions. Ignore whitespace and comments, including the specified backslash continuation of comments. Invalid characters, invalid string escapes, unterminated strings, and mismatched delimiters raise <code>jq_interpreter.errors.CompileError</code>.</p>
+<p>The parser consumes this interface. Corpus cases that combine lexical behavior with evaluation are executed by later scoped integration after their required capabilities exist.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC lexer-locations ===<br>Intent: The lexer ignores comments and retains the source locations of successive literal tokens.</p>
+<p>from jq_interpreter.lexer import tokenize</p>
+<p>tokens = list(tokenize(&quot;1 # comment\n2&quot;)) numbers = [token for token in tokens if token.value in (1, 2) and not isinstance(token.value, bool)] assert [token.value for token in numbers] == [1, 2] assert [(token.line, token.column) for token in numbers] == [(1, 1), (2, 1)] === END AC lexer-locations ===</p>
+<p>=== AC lexer-invalid ===<br>Intent: Invalid string escapes and unmatched delimiters are compile failures.</p>
+<p>from jq_interpreter.errors import CompileError from jq_interpreter.lexer import tokenize</p>
+<p>for source in (r&#x27;&quot;\v&quot;&#x27;, &quot;(&quot;, &quot;]&quot;): try: list(tokenize(source)) except CompileError: pass else: raise AssertionError(f&quot;accepted invalid source: {source!r}&quot;) === END AC lexer-invalid ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Follow the supplied lexer and manual; do not modify staged sources.</li><li>Lexical errors are compile errors, not evaluation errors.</li></ul></article>
+</main>
+</body>
+</html>

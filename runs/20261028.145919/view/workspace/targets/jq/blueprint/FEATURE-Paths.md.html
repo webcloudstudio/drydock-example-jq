@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Paths.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Paths.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Paths.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Path Lookup</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Generate jq paths and retrieve or project values through them.</td></tr><tr><td>Depends On</td><td>FEATURE-Bindings.md</td></tr><tr><td>Provides</td><td>jq path lookup</td></tr><tr><td>Consumes</td><td>jq lexical bindings and functions</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p>Track paths through path expressions, including composition and generators, in output order. <code>path</code> emits arrays of keys and indices; exact paths can be produced for missing locations where jq permits them, while traversal paths reflect existing values. <code>paths</code> traverses descendants and excludes the root path, optionally filtering nodes. <code>getpath</code> retrieves the value at each supplied path, including null for missing locations where specified. <code>pick</code> projects the selected paths into a new value, preserving the manual&#x27;s array and missing-value rules.</p>
+<p>Reject invalid path expressions and invalid accesses with jq runtime errors. Path tracking must preserve the relationship between selected values and their original input locations through eligible filters.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC paths-corpus ===<br>Intent: Path generation and lookup execute the selected corpus cases with the required path values.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^path\(\.foo\[0,1\]\)$|^path\(\.\)$|^pick\(\.a\.b\.c\)$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0 assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC paths-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve generator ordering and runtime error behavior.</li><li>Do not alter the staged corpus or harness.</li><li>Cases combining lookup with later path mutation remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

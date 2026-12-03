@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_dates.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_dates.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_dates.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def values(program, input_value):
+    return list(evaluate(parse(program), input_value))
+
+
+def test_gmtime_preserves_fractional_epoch_seconds():
+    assert values(&quot;gmtime&quot;, 1425599507.25) == [[2015, 2, 5, 23, 51, 47.25, 4, 63]]
+
+
+def test_strptime_and_mktime_round_trip_utc():
+    program = &#x27;strptime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;) | mktime&#x27;
+    assert values(program, &quot;2015-03-05T23:51:47Z&quot;) == [1425599507]
+
+
+def test_strftime_accepts_short_broken_down_time():
+    assert values(&#x27;strftime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;)&#x27;, [2024, 2, 15]) == [&quot;2024-03-15T00:00:00Z&quot;]
+
+
+def test_iso8601_aliases_convert_both_directions():
+    assert values(&quot;fromdateiso8601&quot;, &quot;2015-03-05T23:51:47Z&quot;) == [1425599507]
+    assert values(&quot;todate&quot;, 1425599507) == [&quot;2015-03-05T23:51:47Z&quot;]
+
+
+@pytest.mark.parametrize(&quot;program&quot;, [&quot;gmtime&quot;, &quot;localtime&quot;, &quot;mktime&quot;])
+def test_date_builtins_reject_unparsed_inputs(program):
+    with pytest.raises(RuntimeError):
+        values(program, &quot;not-a-date&quot;)
+
+
+def test_strptime_rejects_non_string_format():
+    with pytest.raises(RuntimeError):
+        values(&quot;strptime([])&quot;, &quot;2015-03-05T23:51:47Z&quot;)
+</pre></article>
+</main>
+</body>
+</html>

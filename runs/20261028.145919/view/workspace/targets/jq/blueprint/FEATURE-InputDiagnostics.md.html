@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-InputDiagnostics.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-InputDiagnostics.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-InputDiagnostics.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Input and Diagnostics</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Provide jq input, environment, location, and diagnostic filters.</td></tr><tr><td>Depends On</td><td>FEATURE-Traversal.md</td></tr><tr><td>Provides</td><td>jq input and diagnostic builtins</td></tr><tr><td>Consumes</td><td>jq traversal and streaming builtins</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide the input and diagnostic facilities described by the jq manual, sharing the interpreter&#x27;s input stream and preserving its output stream.</p>
+<h2>Behavior</h2>
+<ul><li><code>input</code> consumes one subsequent JSON value from the shared input stream; <code>inputs</code> generates the remaining values in order. Exhaustion follows jq&#x27;s catchable behavior.</li><li><code>$ENV</code> represents the environment at program startup and <code>env</code> provides the current environment. Provide the input filename and line number where exercised.</li><li><code>debug</code> and <code>debug(msgs)</code> write their diagnostic side effects to stderr while preserving their specified output streams; <code>stderr</code> writes its input in raw compact form to stderr and yields the input.</li><li><code>$__loc__</code> yields the source file and line at its occurrence. Diagnostic output must not corrupt stdout or suppress values emitted before a runtime error.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC input-diagnostics-corpus ===<br>Intent: Input exhaustion, diagnostics, and source locations execute the corresponding corpus cases.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;\b(?:input|debug)\b|\$<strong>loc</strong>&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC input-diagnostics-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Diagnostics go to stderr; JSON result values go to stdout.</li><li>Use only the Python standard library and do not alter staged source assets.</li></ul></article>
+</main>
+</body>
+</html>

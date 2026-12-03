@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-GeneratorCore.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-GeneratorCore.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-GeneratorCore.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Generator Evaluation Core</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Evaluates basic jq filters as ordered, lazy streams of values.</td></tr><tr><td>Depends On</td><td>FEATURE-Parser.md</td></tr><tr><td>Provides</td><td>jq generator evaluation</td></tr><tr><td>Consumes</td><td>jq abstract syntax tree</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p><code>jq_interpreter.evaluator.evaluate(ast, value, environment=None)</code> yields an ordered stream. Identity yields its input, literals yield their values, and <code>empty</code> yields no values. A comma evaluates both branches against the same input and concatenates their streams in order. A pipe evaluates its right side once for each value yielded by its left side. Nested generators preserve multiplicity and backtracking; evaluation must remain lazy so a consumer can stop without evaluating later results. Outputs already yielded remain observable if evaluation later raises a runtime error. Combining operands use the same original input.</p>
+<p>Provide the minimal root executable needed to run this story&#x27;s scoped conformance cases: <code>./jq -c &#x27;&lt;program&gt;&#x27;</code> reads JSON from standard input and writes one compact JSON value per output line. Distinguish compilation failure from runtime failure with exit statuses 3 and 5; successful completion exits 0. Later stories complete the command and language surface.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC core-stream ===<br>Intent: Identity, comma, and pipe preserve input, ordering, and multiplicity through the evaluator.</p>
+<p>from jq_interpreter.evaluator import evaluate from jq_interpreter.parser import parse</p>
+<p>value = {&quot;item&quot;: [1, 2]} assert list(evaluate(parse(&quot;.&quot;), value)) == [value] assert list(evaluate(parse(&quot;., . | .&quot;), value)) == [value, value] assert list(evaluate(parse(&quot;empty&quot;), value)) == [] === END AC core-stream ===</p>
+<p>=== AC core-lazy ===<br>Intent: A consumer can take the first generated result without evaluating a later runtime error.</p>
+<p>from jq_interpreter.evaluator import evaluate from jq_interpreter.parser import parse</p>
+<p>value = 7 stream = iter(evaluate(parse(&quot;., error&quot;), value)) assert next(stream) == value === END AC core-lazy ===</p>
+<p>=== AC core-corpus ===<br>Intent: The basic literal and identity corpus cases execute successfully through the command interface.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^(true|false|null|1|-1|\.|1,1|1,\.)$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC core-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve stream order, multiplicity, laziness, and partial output on runtime failure.</li><li>Use only the Python standard library; do not invoke another jq implementation.</li><li>Do not modify the staged conformance assets.</li></ul></article>
+</main>
+</body>
+</html>

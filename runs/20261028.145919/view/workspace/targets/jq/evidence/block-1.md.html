@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/block-1.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/block-1.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/evidence/block-1.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 1 · Foundational (block-1)</h1>
+<ul><li>block type: block</li><li>date: 2026-10-28</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 5192</li><li>execution id: 20261028.160829.836Z-6709d7da</li></ul>
+<h2>Stories built</h2>
+<ul><li>Establish the Python application structure and interpreter boundaries. (foundation) [story]</li></ul>
+<h2>Reusable compacts</h2>
+<ul><li>ARCHITECTURE_compact.md</li></ul>
+<h2>Stacked context</h2>
+<ul><li>implements: python.md (SP 814)</li><li>compass: COMPASS.md (SP 3420)</li><li>implements: ARCHITECTURE.md (SP 869)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>jq</li><li>jq_interpreter/<strong>init</strong>.py</li><li>jq_interpreter/<strong>main</strong>.py</li><li>jq_interpreter/builtins.py</li><li>jq_interpreter/command.py</li><li>jq_interpreter/errors.py</li><li>jq_interpreter/evaluator.py</li><li>jq_interpreter/lexer.py</li><li>jq_interpreter/parser.py</li><li>pyproject.toml</li><li>tests/conftest.py</li><li>tests/test_foundation.py</li><li>uv.lock</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: foundation-errors (ARCHITECTURE.md)</li></ul>
+<p>intent: The foundation exposes separate compile and runtime exception contracts for later interpreter stages. return code: 1 stderr: Traceback (most recent call last): File &quot;foundation-errors.py&quot;, line 1, in &lt;module&gt; from jq_interpreter.errors import CompileError, RuntimeError as JqRuntimeError<br>ModuleNotFoundError: No module named &#x27;jq_interpreter&#x27;</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: foundation-errors (ARCHITECTURE.md)</li></ul>
+<p>intent: The foundation exposes separate compile and runtime exception contracts for later interpreter stages. target interpreter: /mnt/c/Users/barlo/projects/drydock/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>&lt;reusable-compact filename=&quot;ARCHITECTURE.md&quot;&gt; Package <code>jq_interpreter</code> exposes distinct <code>CompileError</code> and interpreter <code>RuntimeError</code> contracts; <code>lexer.tokenize</code>, <code>parser.parse</code>, and lazy <code>evaluator.evaluate</code> boundaries; immutable lexical environments; builtin registration; and a command entry point mapping compile/runtime failures to exit codes 3/5. Root executable <code>jq</code> is required. Standard library only. &lt;/reusable-compact&gt;</p>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>pyproject.toml</li><li>uv.lock</li><li>jq</li><li>jq_interpreter/<strong>init</strong>.py</li><li>jq_interpreter/<strong>main</strong>.py</li><li>jq_interpreter/errors.py</li><li>jq_interpreter/lexer.py</li><li>jq_interpreter/parser.py</li><li>jq_interpreter/evaluator.py</li><li>jq_interpreter/builtins.py</li><li>jq_interpreter/command.py</li><li>tests/conftest.py</li><li>tests/test_foundation.py</li></ul>
+<p>SUMMARY: Established the Python interpreter package, lazy evaluation and lexical environment contracts, builtin boundary, root executable, distinct error types, and deterministic tests. <code>pytest -q</code> passes; launcher checks confirm exit codes 3 and 5.</p>
+<p>BLOCKERS:</p>
+<ul><li>None</li></ul></article>
+</main>
+</body>
+</html>

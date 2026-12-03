@@ -1,0 +1,26 @@
+<reusable-compact filename="ARCHITECTURE.md">
+Package `jq_interpreter` exposes distinct `CompileError` and interpreter `RuntimeError` contracts; `lexer.tokenize`, `parser.parse`, and lazy `evaluator.evaluate` boundaries; immutable lexical environments; builtin registration; and a command entry point mapping compile/runtime failures to exit codes 3/5. Root executable `jq` is required. Standard library only.
+</reusable-compact>
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- pyproject.toml
+- uv.lock
+- jq
+- jq_interpreter/__init__.py
+- jq_interpreter/__main__.py
+- jq_interpreter/errors.py
+- jq_interpreter/lexer.py
+- jq_interpreter/parser.py
+- jq_interpreter/evaluator.py
+- jq_interpreter/builtins.py
+- jq_interpreter/command.py
+- tests/conftest.py
+- tests/test_foundation.py
+
+SUMMARY:
+Established the Python interpreter package, lazy evaluation and lexical environment contracts, builtin boundary, root executable, distinct error types, and deterministic tests. `pytest -q` passes; launcher checks confirm exit codes 3 and 5.
+
+BLOCKERS:
+- None

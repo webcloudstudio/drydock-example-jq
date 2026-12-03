@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Formats.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Formats.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Formats.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Format Filters</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Encode and decode values with jq format filters.</td></tr><tr><td>Depends On</td><td>FEATURE-Strings.md</td></tr><tr><td>Provides</td><td>jq format filters</td></tr><tr><td>Consumes</td><td>jq string and regex builtins</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide jq&#x27;s text, JSON, HTML, URI, CSV, TSV, shell, and Base64 formats as described in <code>sources/jq-manual.txt</code>. Formatting is triggered by a format filter or a formatted string in a jq program.</p>
+<h2>Behavior</h2>
+<ul><li><code>@text</code> uses jq string conversion and <code>@json</code> serializes JSON. HTML formatting escapes the five specified HTML characters.</li><li>URI and Base64 filters encode their inputs; <code>@urid</code> and <code>@base64d</code> decode their respective encodings. Preserve UTF-8 behavior.</li><li>CSV and TSV accept arrays and apply jq&#x27;s field quoting and escaping rules. Shell formatting produces POSIX shell-escaped values.</li><li>In a formatted string, retain literal text and apply the selected format to each interpolated result. Preserve generator multiplicity and order.</li><li>Invalid inputs raise jq runtime errors. Follow the manual and the relevant corpus cases, including interactions with interpolation.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC formats-corpus ===<br>Intent: Format filters execute the corpus cases that exercise their encoding and interpolation behavior.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\b&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC formats-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use only the Python standard library and do not invoke a system jq or third-party jq implementation.</li><li>Do not alter staged source assets.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/block-4.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/block-4.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/evidence/block-4.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 4 · Service (block-4)</h1>
+<ul><li>block type: block</li><li>date: 2026-10-28</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 4854</li><li>execution id: 20261028.161116.293Z-2654a177</li></ul>
+<h2>Stories built</h2>
+<ul><li>Parse and statically validate jq programs. (parser) [story]</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 654)</li><li>compass: COMPASS.md (SP 3420)</li><li>implements: FEATURE-Parser.md (SP 559)</li><li>context: ARCHITECTURE_compact.md (SP 129)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>jq_interpreter/parser.py</li><li>tests/test_parser.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>GREEN (prepassed): parser-valid (FEATURE-Parser.md)</li></ul>
+<p>intent: The parser accepts a composed expression and returns a syntax tree without evaluating it. return code: 0</p>
+<ul><li>RED: parser-invalid (FEATURE-Parser.md)</li></ul>
+<p>intent: Syntax and static scope errors are reported as compilation failures. return code: 1 stderr: --- drydock: values at failure --- source = &#x27;. as $x | $missing&#x27; --- drydock: end values --- Traceback (most recent call last): File &quot;parser-invalid.py&quot;, line 10, in &lt;module&gt; raise AssertionError(f&quot;accepted invalid program: {source!r}&quot;)<br>AssertionError: accepted invalid program: &#x27;. as $x | $missing&#x27;</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: parser-valid (FEATURE-Parser.md)</li></ul>
+<p>intent: The parser accepts a composed expression and returns a syntax tree without evaluating it. target interpreter: /mnt/c/Users/barlo/projects/drydock/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: parser-invalid (FEATURE-Parser.md)</li></ul>
+<p>intent: Syntax and static scope errors are reported as compilation failures. target interpreter: /mnt/c/Users/barlo/projects/drydock/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>jq_interpreter/parser.py</li><li>tests/test_parser.py</li></ul>
+<p>SUMMARY: Implemented recursive-descent jq parsing with AST generation, lexical scope validation, labels, function arity checks, constructors, control forms, interpolation, and module directives.</p>
+<p>Checks passed:</p>
+<ul><li><code>pytest -q</code> — 25 passed</li><li>Declared parser acceptance checks passed.</li></ul>
+<p>BLOCKERS:</p>
+<ul><li>None</li></ul></article>
+</main>
+</body>
+</html>

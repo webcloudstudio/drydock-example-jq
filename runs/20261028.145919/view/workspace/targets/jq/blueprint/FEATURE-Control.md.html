@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Control.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Control.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Control.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Conditional and Error Control</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Evaluate jq conditionals, alternatives, and error handlers.</td></tr><tr><td>Depends On</td><td>FEATURE-Operators.md</td></tr><tr><td>Provides</td><td>jq conditional and error control</td></tr><tr><td>Consumes</td><td>jq operators</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p>For each condition output, evaluate the corresponding branch against the condition&#x27;s input; only false and null select the false branch. An omitted else branch is identity. Support elif and conditions that yield zero or multiple values.</p>
+<p>The alternative operator emits all non-false, non-null outputs of its left side, or evaluates its right side when none exist. Try and catch handle errors raised within their expression boundaries, passing the error value to the handler. The optional suffix suppresses errors as an empty handler. Preserve outputs already emitted before an error and do not catch errors raised outside the handler&#x27;s scope.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC control-corpus ===<br>Intent: Conditional and alternative expressions execute the selected corpus cases with jq truth and stream semantics.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^\[if (1,null,2|empty|1|null) then|^\[if (true|false) then|^if false then 3&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0 assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC control-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve partial output and lexical error boundaries.</li><li>Defer selected cases requiring functions or other later capabilities to scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

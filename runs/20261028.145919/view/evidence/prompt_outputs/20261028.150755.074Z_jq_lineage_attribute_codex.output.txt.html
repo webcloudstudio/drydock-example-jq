@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261028.150755.074Z_jq_lineage_attribute_codex.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261028.150755.074Z_jq_lineage_attribute_codex.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261028.150755.074Z_jq_lineage_attribute_codex.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>&lt;requirement name=&quot;halt-error&quot; stories=&quot;io&quot;&gt;
+def halt_error: halt_error(5);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;error-message&quot; stories=&quot;control&quot;&gt;
+def error(msg): msg|error;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;map&quot; stories=&quot;collection-builtins&quot;&gt;
+def map(f): [.[] | f];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;select&quot; stories=&quot;collection-builtins&quot;&gt;
+def select(f): if f then . else empty end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;sort-by&quot; stories=&quot;collection-builtins&quot;&gt;
+def sort_by(f): _sort_by_impl(map([f]));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;group-by&quot; stories=&quot;collection-builtins&quot;&gt;
+def group_by(f): _group_by_impl(map([f]));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;unique-by&quot; stories=&quot;collection-builtins&quot;&gt;
+def unique_by(f): _unique_by_impl(map([f]));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;max-by&quot; stories=&quot;collection-builtins&quot;&gt;
+def max_by(f): _max_by_impl(map([f]));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;min-by&quot; stories=&quot;collection-builtins&quot;&gt;
+def min_by(f): _min_by_impl(map([f]));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;add&quot; stories=&quot;collection-builtins&quot;&gt;
+def add(f): reduce f as $x (null; . + $x);
+def add: add(.[]);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;delete-paths&quot; stories=&quot;assignment,paths&quot;&gt;
+def del(f): delpaths([path(f)]);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;absolute-value&quot; stories=&quot;numeric&quot;&gt;
+def abs: if . &lt; 0 then - . else . end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;assign-paths&quot; stories=&quot;assignment,paths&quot;&gt;
+def _assign(paths; $value): reduce path(paths) as $p (.; setpath($p; $value));
+&lt;/requirement&gt;
+&lt;requirement name=&quot;modify-paths&quot; stories=&quot;assignment,paths&quot;&gt;
+def _modify(paths; update):
+    reduce path(paths) as $p ([., []];
+        . as $dot
+      | null
+      | label $out
+      | ($dot[0] | getpath($p)) as $v
+      | (
+          (   $$$$v
+            | update
+            | (., break $out) as $v
+            | $$$$dot
+            | setpath([0] + $p; $v)
+          ),
+          (
+              $$$$dot
+            | setpath([1, (.[1] | length)]; $p)
+          )
+        )
+    ) | . as $dot | $dot[0] | delpaths($dot[1]);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;map-values&quot; stories=&quot;collection-builtins,assignment&quot;&gt;
+def map_values(f): .[] |= f;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;recurse&quot; stories=&quot;traversal&quot;&gt;
+def recurse(f): def r: ., (f | r); r;
+def recurse(f; cond): def r: ., (f | select(cond) | r); r;
+def recurse: recurse(.[]?);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;to-entries&quot; stories=&quot;collection-builtins&quot;&gt;
+def to_entries: [keys_unsorted[] as $k | {key: $k, value: .[$k]}];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;from-entries&quot; stories=&quot;collection-builtins&quot;&gt;
+def from_entries: map({ (.key // .Key // .name // .Name):
+  if has(&quot;value&quot;) then .value else .Value end }) | add // {};
+&lt;/requirement&gt;
+&lt;requirement name=&quot;with-entries&quot; stories=&quot;collection-builtins&quot;&gt;
+def with_entries(f): to_entries | map(f) | from_entries;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;reverse&quot; stories=&quot;collection-builtins&quot;&gt;
+def reverse: [.[length - 1 - range(0;length)]];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;indices&quot; stories=&quot;collection-builtins,strings&quot;&gt;
+def indices($i): if type == &quot;array&quot; and ($i|type) == &quot;array&quot; then .[$i]
+  elif type == &quot;array&quot; then .[[$i]]
+  elif type == &quot;string&quot; and ($i|type) == &quot;string&quot; then _strindices($i)
+  else .[$i] end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;index&quot; stories=&quot;collection-builtins,strings&quot;&gt;
+def index($i):   indices($i) | .[0];       # TODO: optimize
+&lt;/requirement&gt;
+&lt;requirement name=&quot;rindex&quot; stories=&quot;collection-builtins,strings&quot;&gt;
+def rindex($i):  indices($i) | .[-1:][0];  # TODO: optimize
+&lt;/requirement&gt;
+&lt;requirement name=&quot;paths&quot; stories=&quot;paths,traversal&quot;&gt;
+def paths: path(recurse)|select(length &gt; 0);
+def paths(node_filter): path(recurse|select(node_filter))|select(length &gt; 0);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;isfinite&quot; stories=&quot;numeric&quot;&gt;
+def isfinite: type == &quot;number&quot; and (isinfinite | not);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;arrays&quot; stories=&quot;conversion&quot;&gt;
+def arrays: select(type == &quot;array&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;objects&quot; stories=&quot;conversion&quot;&gt;
+def objects: select(type == &quot;object&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;iterables&quot; stories=&quot;conversion&quot;&gt;
+def iterables: select(type|. == &quot;array&quot; or . == &quot;object&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;booleans&quot; stories=&quot;conversion&quot;&gt;
+def booleans: select(type == &quot;boolean&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;numbers&quot; stories=&quot;conversion&quot;&gt;
+def numbers: select(type == &quot;number&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;normals&quot; stories=&quot;numeric&quot;&gt;
+def normals: select(isnormal);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;finites&quot; stories=&quot;numeric&quot;&gt;
+def finites: select(isfinite);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;strings&quot; stories=&quot;conversion&quot;&gt;
+def strings: select(type == &quot;string&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;nulls&quot; stories=&quot;conversion&quot;&gt;
+def nulls: select(. == null);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;values&quot; stories=&quot;conversion&quot;&gt;
+def values: select(. != null);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;scalars&quot; stories=&quot;conversion&quot;&gt;
+def scalars: select(type|. != &quot;array&quot; and . != &quot;object&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;join&quot; stories=&quot;strings&quot;&gt;
+def join($x): reduce .[] as $i (null;
+            (if .==null then &quot;&quot; else .+$x end) +
+            ($i | if type==&quot;boolean&quot; or type==&quot;number&quot; then tostring else .//&quot;&quot; end)
+        ) // &quot;&quot;;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;flatten&quot; stories=&quot;collection-builtins&quot;&gt;
+def _flatten($x): reduce .[] as $i ([]; if $i | type == &quot;array&quot; and $x != 0 then . + ($i | _flatten($x-1)) else . + [$i] end);
+def flatten($x): if $x &lt; 0 then error(&quot;flatten depth must not be negative&quot;) else _flatten($x) end;
+def flatten: _flatten(-1);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;range-to&quot; stories=&quot;loops&quot;&gt;
+def range($x): range(0;$x);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;iso-date-conversion&quot; stories=&quot;dates&quot;&gt;
+def fromdateiso8601: strptime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;)|mktime;
+def todateiso8601: strftime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;);
+def fromdate: fromdateiso8601;
+def todate: todateiso8601;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;trim-left&quot; stories=&quot;strings&quot;&gt;
+def ltrimstr($left): if startswith($left) then .[$left | length:] end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;trim-right&quot; stories=&quot;strings&quot;&gt;
+def rtrimstr($right): if endswith($right) then .[:length - ($right | length)] end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;trim-string&quot; stories=&quot;strings&quot;&gt;
+def trimstr($val): ltrimstr($val) | rtrimstr($val);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;match&quot; stories=&quot;strings&quot;&gt;
+def match(re; mode): _match_impl(re; mode; false)|.[];
+def match($val): ($val|type) as $vt | if $vt == &quot;string&quot; then match($val; null)
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 1 then match($val[0]; $val[1])
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 0 then match($val[0]; null)
+   else error( $vt + &quot; not a string or array&quot;) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;test-regex&quot; stories=&quot;strings&quot;&gt;
+def test(re; mode): _match_impl(re; mode; true);
+def test($val): ($val|type) as $vt | if $vt == &quot;string&quot; then test($val; null)
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 1 then test($val[0]; $val[1])
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 0 then test($val[0]; null)
+   else error( $vt + &quot; not a string or array&quot;) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;capture&quot; stories=&quot;strings&quot;&gt;
+def capture(re; mods): match(re; mods) | reduce ( .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair ({}; . + $pair);
+def capture($val): ($val|type) as $vt | if $vt == &quot;string&quot; then capture($val; null)
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 1 then capture($val[0]; $val[1])
+   elif $vt == &quot;array&quot; and ($val | length) &gt; 0 then capture($val[0]; null)
+   else error( $vt + &quot; not a string or array&quot;) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;scan&quot; stories=&quot;strings&quot;&gt;
+def scan($re; $flags):
+  match($re; &quot;g&quot; + $flags)
+    | if (.captures|length &gt; 0)
+      then [ .captures | .[] | .string ]
+      else .string
+      end;
+def scan($re): scan($re; null);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;splits&quot; stories=&quot;strings&quot;&gt;
+# splits/1 produces a stream; split/1 is retained for backward compatibility.
+def splits($re; $flags):
+  .[foreach (match($re; $flags+&quot;g&quot;), null) as {$offset, $length}
+      (null; {start: .next, end: $offset, next: ($offset+$length)})];
+def splits($re): splits($re; null);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;split&quot; stories=&quot;strings&quot;&gt;
+# split emits an array for backward compatibility
+def split($re; $flags): [ splits($re; $flags) ];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;sub&quot; stories=&quot;strings&quot;&gt;
+# If s contains capture variables, then create a capture object and pipe it to s, bearing
+# in mind that s could be a stream
+def sub($re; s; $flags):
+   . as $in
+   | (reduce match($re; $flags) as $edit
+        ({result: [], previous: 0};
+            $in[ .previous: ($edit | .offset) ] as $gap
+            # create the &quot;capture&quot; objects (one per item in s)
+            | [reduce ( $edit | .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair
+                 ({}; . + $pair) | s ] as $inserts
+            | reduce range(0; $inserts|length) as $ix (.; .result[$ix] += $gap + $inserts[$ix])
+            | .previous = ($edit | .offset + .length ) )
+          | .result[] + $in[.previous:] )
+      // $in;
+
+def sub($re; s): sub($re; s; &quot;&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;gsub&quot; stories=&quot;strings&quot;&gt;
+def gsub($re; s; flags): sub($re; s; flags + &quot;g&quot;);
+def gsub($re; s): sub($re; s; &quot;g&quot;);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;while&quot; stories=&quot;loops&quot;&gt;
+def while(cond; update):
+     def _while:
+         if cond then ., (update | _while) else empty end;
+     _while;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;until&quot; stories=&quot;loops&quot;&gt;
+def until(cond; next):
+     def _until:
+         if cond then . else (next|_until) end;
+     _until;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;limit&quot; stories=&quot;loops&quot;&gt;
+def limit($n; expr):
+  if $n &gt; 0 then label $out | foreach expr as $item ($n; . - 1; $item, if . &lt;= 0 then break $out else empty end)
+  elif $n == 0 then empty
+  else error(&quot;limit doesn&#x27;t support negative count&quot;) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;skip&quot; stories=&quot;loops&quot;&gt;
+def skip($n; expr):
+  if $n &gt; 0 then foreach expr as $item ($n; . - 1; if . &lt; 0 then $item else empty end)
+  elif $n == 0 then expr
+  else error(&quot;skip doesn&#x27;t support negative count&quot;) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;range-step&quot; stories=&quot;loops&quot;&gt;
+# range/3, with a `by` expression argument
+def range($init; $upto; $by):
+    if $by &gt; 0 then $init|while(. &lt; $upto; . + $by)
+  elif $by &lt; 0 then $init|while(. &gt; $upto; . + $by)
+  else empty end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;first-generator&quot; stories=&quot;loops&quot;&gt;
+def first(g): label $out | g | ., break $out;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;isempty&quot; stories=&quot;loops&quot;&gt;
+def isempty(g): first((g|false), true);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;all&quot; stories=&quot;loops,collection-builtins&quot;&gt;
+def all(generator; condition): isempty(generator|condition and empty);
+def all(condition): all(.[]; condition);
+def all: all(.[]; .);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;any&quot; stories=&quot;loops,collection-builtins&quot;&gt;
+def any(generator; condition): isempty(generator|condition or empty)|not;
+def any(condition): any(.[]; condition);
+def any: any(.[]; .);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;nth-generator&quot; stories=&quot;loops&quot;&gt;
+def nth($n; g):
+  if $n &lt; 0 then error(&quot;nth doesn&#x27;t support negative indices&quot;)
+  else first(skip($n; g)) end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;first-element&quot; stories=&quot;collection-builtins&quot;&gt;
+def first: .[0];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;last-element&quot; stories=&quot;collection-builtins&quot;&gt;
+def last: .[-1];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;nth-element&quot; stories=&quot;collection-builtins&quot;&gt;
+def nth($n): .[$n];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;combinations&quot; stories=&quot;collection-builtins&quot;&gt;
+def combinations:
+    if length == 0 then [] else
+        .[0][] as $x
+          | (.[1:] | combinations) as $y
+          | [$x] + $y
+    end;
+def combinations(n):
+    . as $dot
+      | [range(n) | $dot]
+      | combinations;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;transpose&quot; stories=&quot;collection-builtins&quot;&gt;
+# transpose a possibly jagged matrix, quickly;
+# rows are padded with nulls so the result is always rectangular.
+def transpose: [range(0; map(length)|max // 0) as $i | [.[][$i]]];
+&lt;/requirement&gt;
+&lt;requirement name=&quot;in&quot; stories=&quot;collection-builtins&quot;&gt;
+def in(xs): . as $x | xs | has($x);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;inside&quot; stories=&quot;collection-builtins&quot;&gt;
+def inside(xs): . as $x | xs | contains($x);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;repeat&quot; stories=&quot;loops&quot;&gt;
+def repeat(exp):
+     def _repeat:
+         exp, _repeat;
+     _repeat;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;inputs&quot; stories=&quot;io&quot;&gt;
+def inputs: try repeat(input) catch if .==&quot;break&quot; then empty else error end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;ascii-downcase&quot; stories=&quot;strings&quot;&gt;
+# like ruby&#x27;s downcase - only characters A to Z are affected
+def ascii_downcase:
+  explode | map( if 65 &lt;= . and . &lt;= 90 then . + 32  else . end) | implode;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;ascii-upcase&quot; stories=&quot;strings&quot;&gt;
+# like ruby&#x27;s upcase - only characters a to z are affected
+def ascii_upcase:
+  explode | map( if 97 &lt;= . and . &lt;= 122 then . - 32  else . end) | implode;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;truncate-stream&quot; stories=&quot;traversal&quot;&gt;
+def truncate_stream(stream):
+  . as $n | null | stream | . as $input | if (.[0]|length) &gt; $n then setpath([0];$input[0][$n:]) else empty end;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;fromstream&quot; stories=&quot;traversal&quot;&gt;
+def fromstream(i): {x: null, e: false} as $init |
+  # .x = object being built; .e = emit and reset state
+  foreach i as $i ($init
+  ; if .e then $init else . end
+  | if $i|length == 2
+    then setpath([&quot;e&quot;]; $i[0]|length==0) | setpath([&quot;x&quot;]+$i[0]; $i[1])
+    else setpath([&quot;e&quot;]; $i[0]|length==1) end
+  ; if .e then .x else empty end);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;tostream&quot; stories=&quot;traversal&quot;&gt;
+def tostream:
+  path(def r: (.[]?|r), .; r) as $p |
+  getpath($p) |
+  reduce path(.[]?) as $q ([$p, .]; [$p+$q]);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;walk&quot; stories=&quot;traversal&quot;&gt;
+# Apply f to composite entities recursively, and to atoms
+def walk(f):
+  def w:
+    if type == &quot;object&quot;
+    then map_values(w)
+    elif type == &quot;array&quot; then map(w)
+    else .
+    end
+    | f;
+  w;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;pick&quot; stories=&quot;paths&quot;&gt;
+# pathexps could be a stream of dot-paths
+def pick(pathexps):
+  . as $in
+  | reduce path(pathexps) as $a (null;
+      setpath($a; $in|getpath($a)) );
+&lt;/requirement&gt;
+&lt;requirement name=&quot;debug-messages&quot; stories=&quot;io&quot;&gt;
+# ensure the output of debug(m1,m2) is kept together:
+def debug(msgs): (msgs | debug | empty), .;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;sql-index&quot; stories=&quot;sql&quot;&gt;
+def INDEX(stream; idx_expr):
+  reduce stream as $row ({}; .[$row|idx_expr|tostring] = $row);
+def INDEX(idx_expr): INDEX(.[]; idx_expr);
+&lt;/requirement&gt;
+&lt;requirement name=&quot;sql-join&quot; stories=&quot;sql&quot;&gt;
+def JOIN($idx; idx_expr):
+  [.[] | [., $idx[idx_expr]]];
+def JOIN($idx; stream; idx_expr):
+  stream | [., $idx[idx_expr]];
+def JOIN($idx; stream; idx_expr; join_expr):
+  stream | [., $idx[idx_expr]] | join_expr;
+&lt;/requirement&gt;
+&lt;requirement name=&quot;sql-in&quot; stories=&quot;sql&quot;&gt;
+def IN(s): any(s == .; .);
+def IN(src; s): any(src == s; .);
+&lt;/requirement&gt;
+&lt;unattached story=&quot;foundation&quot;/&gt;
+&lt;unattached story=&quot;corpus-staging&quot;/&gt;
+&lt;unattached story=&quot;lexer&quot;/&gt;
+&lt;unattached story=&quot;parser&quot;/&gt;
+&lt;unattached story=&quot;core&quot;/&gt;
+&lt;unattached story=&quot;constructors&quot;/&gt;
+&lt;unattached story=&quot;operators&quot;/&gt;
+&lt;unattached story=&quot;bindings&quot;/&gt;
+&lt;unattached story=&quot;formats&quot;/&gt;
+&lt;unattached story=&quot;cli&quot;/&gt;
+&lt;unattached story=&quot;documentation&quot;/&gt;
+&lt;unattached story=&quot;scoped-integration&quot;/&gt;
+&lt;unattached story=&quot;terminal-verification&quot;/&gt;</pre></article>
+</main>
+</body>
+</html>

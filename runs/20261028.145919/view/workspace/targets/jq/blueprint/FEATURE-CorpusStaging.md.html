@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-CorpusStaging.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-CorpusStaging.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-CorpusStaging.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Conformance Asset Staging</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Stages the supplied conformance and language reference assets unchanged.</td></tr><tr><td>Depends On</td><td>ARCHITECTURE.md</td></tr><tr><td>Provides</td><td>staged conformance assets</td></tr><tr><td>Consumes</td><td>Python application foundation</td></tr></tbody></table></div>
+<h2>Purpose and workflow</h2>
+<p>Stage <code>jq-manual.txt</code>, <code>jq.test</code>, <code>parser.y</code>, <code>lexer.l</code>, <code>builtin.jq</code>, <code>run_conformance.py</code>, <code>full_test.sh</code>, and <code>exclusions.txt</code> unchanged under the application root&#x27;s <code>sources/</code> directory. These are read-only reference and scoring inputs. The imported instructions are planning context and are not staged as an implementation asset.</p>
+<p>The staging gate imports the supplied runner as a module, parses the pinned corpus, and applies the exclusions. It does not launch the runner or claim interpreter behavior. An unmatched exclusion raises an error; the pinned corpus contains 550 cases and the exclusion application identifies 13 cases.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC staging-consistency ===<br>Intent: The pinned corpus parses completely and every declared exclusion matches the corpus.</p>
+<p>import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) assert len(cases) == 550, len(cases) assert len(excluded) == 13, len(excluded) === END AC staging-consistency ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not modify, rewrite, trim, regenerate, or substitute any file under <code>sources/</code>.</li><li>Do not launch the conformance runner or the scoring script for this staging gate.</li></ul></article>
+</main>
+</body>
+</html>

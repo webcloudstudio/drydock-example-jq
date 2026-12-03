@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_parser.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_parser.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_parser.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import CompileError
+from jq_interpreter.parser import Node, Program, parse
+
+
+def test_parser_accepts_composed_expression_without_evaluation():
+    tree = parse(&quot;(1, 2) | .&quot;)
+    assert isinstance(tree, Program)
+    assert tree.tree is not None
+    assert tree.tree.kind == &quot;program&quot;
+    assert tree.tree.children[0].kind == &quot;pipe&quot;
+
+
+@pytest.mark.parametrize(&quot;source&quot;, [&quot;{&quot;, &quot;. as $x | $missing&quot;, &quot;break $missing&quot;])
+def test_parser_rejects_syntax_and_static_scope_errors(source):
+    with pytest.raises(CompileError):
+        parse(source)
+
+
+def test_parser_preserves_precedence_and_generator_nodes():
+    tree = parse(&quot;.foo + 2 * 3&quot;).tree
+    assert tree is not None
+    expression = tree.children[0]
+    assert expression.kind == &quot;binary&quot; and expression.value == &quot;+&quot;
+    assert expression.children[1].value == &quot;*&quot;
+
+
+def test_parser_validates_labels_and_accepts_scoped_break():
+    parse(&quot;label $done | foreach .[] as $item (.; break $done)&quot;)
+    with pytest.raises(CompileError):
+        parse(&quot;break $done&quot;)
+
+
+def test_parser_validates_function_arity_and_patterns():
+    parse(&quot;def twice($x): $x + $x; twice(2)&quot;)
+    with pytest.raises(CompileError):
+        parse(&quot;def twice($x): $x + $x; twice(1; 2)&quot;)
+    parse(&quot;. as [$first, $second] | {$first, $second}&quot;)
+
+
+def test_parser_handles_constructors_interpolation_and_directives():
+    parse(&#x27;module {&quot;name&quot;: &quot;demo&quot;}; &quot;hello \\(.name)&quot;&#x27;)
+    parse(&#x27;{&quot;value&quot;: .foo, &quot;nested&quot;: [.bar]}&#x27;)
+
+
+def test_parser_accepts_variable_object_keys():
+    parse(&#x27;. as $key | {($key): 1}&#x27;)
+    parse(&#x27;. as $key | {$key: 1}&#x27;)
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Parser.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Parser.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Parser.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: jq Parser</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Parses and statically validates jq programs into abstract syntax trees.</td></tr><tr><td>Depends On</td><td>FEATURE-Lexer.md</td></tr><tr><td>Provides</td><td>jq abstract syntax tree</td></tr><tr><td>Consumes</td><td>jq token stream</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p><code>jq_interpreter.parser.parse(source)</code> uses the token stream to return an abstract syntax tree. Implement the grammar, precedence, and associativity in <code>sources/parser.y</code>, including expression composition, constructors, path expressions, assignments, control forms, bindings, functions, patterns, interpolation, and module directives.</p>
+<p>Perform static validation of lexical bindings, function references and arities, label visibility, constant object keys, and module metadata and import paths. Reject invalid syntax and static errors by raising <code>jq_interpreter.errors.CompileError</code>; never evaluate the program during parsing. Module grammar rejection does not require loading files. Valid constructs are represented in the AST even when a later story owns their evaluation.</p>
+<p>The early gate calls the parser directly. Corpus programs requiring the executable or evaluator are retained for executing scoped integration after those capabilities are available.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC parser-valid ===<br>Intent: The parser accepts a composed expression and returns a syntax tree without evaluating it.</p>
+<p>from jq_interpreter.parser import parse</p>
+<p>tree = parse(&quot;(1, 2) | .&quot;) assert tree is not None === END AC parser-valid ===</p>
+<p>=== AC parser-invalid ===<br>Intent: Syntax and static scope errors are reported as compilation failures.</p>
+<p>from jq_interpreter.errors import CompileError from jq_interpreter.parser import parse</p>
+<p>for source in (&quot;{&quot;, &quot;. as $x | $missing&quot;, &quot;break $missing&quot;): try: parse(source) except CompileError: pass else: raise AssertionError(f&quot;accepted invalid program: {source!r}&quot;) === END AC parser-invalid ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use the staged grammar and lexer as the syntax authority and the manual for language behavior.</li><li>Reject invalid module grammar without accessing the filesystem.</li><li>Preserve the distinction between compile failures and runtime failures.</li></ul></article>
+</main>
+</body>
+</html>

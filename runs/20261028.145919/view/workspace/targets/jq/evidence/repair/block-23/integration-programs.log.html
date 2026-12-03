@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/repair/block-23/integration-programs.log</title>
+<link rel="stylesheet" href="../../../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/repair/block-23/integration-programs.log</h1><div class="filenav"><a href="../../../../../../../index.html">&larr; Report</a><a href="../../../../../../../workspace/targets/jq/evidence/repair/block-23/integration-programs.log">Raw file</a></div></header>
+<article class="doc"><pre>{
+  &quot;candidate&quot;: [
+    &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot;
+  ],
+  &quot;corpus&quot;: &quot;jq.test&quot;,
+  &quot;summary&quot;: {
+    &quot;pass&quot;: 536,
+    &quot;fail&quot;: 1,
+    &quot;error&quot;: 0,
+    &quot;skip&quot;: 13
+  },
+  &quot;cases&quot;: [
+    {
+      &quot;line&quot;: 1900,
+      &quot;program&quot;: &quot;import \&quot;a\&quot; as foo; import \&quot;b\&quot; as bar; def fooa: foo::a; [fooa, bar::a, bar::b, foo::a]&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;[\&quot;a\&quot;,\&quot;b\&quot;,\&quot;c\&quot;,\&quot;a\&quot;]&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1904,
+      &quot;program&quot;: &quot;import \&quot;c\&quot; as foo; [foo::a, foo::c]&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;[0,\&quot;acmehbah\&quot;]&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1908,
+      &quot;program&quot;: &quot;include \&quot;c\&quot;; [a, c]&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;[0,\&quot;acmehbah\&quot;]&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1912,
+      &quot;program&quot;: &quot;import \&quot;data\&quot; as $e; import \&quot;data\&quot; as $d; [$d[].this,$e[].that,$d::d[].this,$e::e[].that]|join(\&quot;;\&quot;)&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;\&quot;is a test;is too;is a test;is too\&quot;&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1917,
+      &quot;program&quot;: &quot;import \&quot;data\&quot; as $a; import \&quot;data\&quot; as $b; def f: {$a, $b}; f&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;{\&quot;a\&quot;:[{\&quot;this\&quot;:\&quot;is a test\&quot;,\&quot;that\&quot;:\&quot;is too\&quot;}],\&quot;b\&quot;:[{\&quot;this\&quot;:\&quot;is a test\&quot;,\&quot;that\&quot;:\&quot;is too\&quot;}]}&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1921,
+      &quot;program&quot;: &quot;include \&quot;shadow1\&quot;; e&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;2&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1925,
+      &quot;program&quot;: &quot;include \&quot;shadow1\&quot;; include \&quot;shadow2\&quot;; e&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;3&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1929,
+      &quot;program&quot;: &quot;import \&quot;shadow1\&quot; as f; import \&quot;shadow2\&quot; as f; import \&quot;shadow1\&quot; as e; [e::e, f::e]&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;[2,3]&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1969,
+      &quot;program&quot;: &quot;modulemeta&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;{\&quot;whatever\&quot;:null,\&quot;deps\&quot;:[{\&quot;as\&quot;:\&quot;foo\&quot;,\&quot;is_data\&quot;:false,\&quot;relpath\&quot;:\&quot;a\&quot;},{\&quot;search\&quot;:\&quot;./\&quot;,\&quot;as\&quot;:\&quot;d\&quot;,\&quot;is_data\&quot;:false,\&quot;relpath\&quot;:\&quot;d\&quot;},{\&quot;search\&quot;:\&quot;./\&quot;,\&quot;as\&quot;:\&quot;d2\&quot;,\&quot;is_data\&quot;:false,\&quot;relpath\&quot;:\&quot;d\&quot;},{\&quot;search\&quot;:\&quot;./../lib/jq\&quot;,\&quot;as\&quot;:\&quot;e\&quot;,\&quot;is_data\&quot;:false,\&quot;relpath\&quot;:\&quot;e\&quot;},{\&quot;search\&quot;:\&quot;./../lib/jq\&quot;,\&quot;as\&quot;:\&quot;f\&quot;,\&quot;is_data\&quot;:false,\&quot;relpath\&quot;:\&quot;f\&quot;},{\&quot;as\&quot;:\&quot;d\&quot;,\&quot;is_data\&quot;:true,\&quot;relpath\&quot;:\&quot;data\&quot;}],\&quot;defs\&quot;:[\&quot;a/0\&quot;,\&quot;c/0\&quot;]}&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1973,
+      &quot;program&quot;: &quot;modulemeta | .deps | length&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;6&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1977,
+      &quot;program&quot;: &quot;modulemeta | .defs | length&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;2&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1982,
+      &quot;program&quot;: &quot;import \&quot;syntaxerror\&quot; as e; .&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: true,
+      &quot;expected&quot;: [],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 1993,
+      &quot;program&quot;: &quot;import \&quot;test_bind_order\&quot; as check; check::check&quot;,
+      &quot;status&quot;: &quot;skip&quot;,
+      &quot;detail&quot;: &quot;declared in exclusions.txt&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;true&quot;
+      ],
+      &quot;actual&quot;: []
+    },
+    {
+      &quot;line&quot;: 2267,
+      &quot;program&quot;: &quot;map(abs)&quot;,
+      &quot;status&quot;: &quot;fail&quot;,
+      &quot;detail&quot;: &quot;output mismatch&quot;,
+      &quot;expect_failure&quot;: false,
+      &quot;expected&quot;: [
+        &quot;[1e-1, 1000000000000000002]&quot;
+      ],
+      &quot;actual&quot;: [
+        &quot;[0.1,1000000000000000000]&quot;
+      ]
+    }
+  ]
+}
+
+536 passed, 1 failed, 0 errored
+
+--- stderr ---
+
+--- drydock: progress ---
+cases: pass=536 fail=1 error=0 skip=13 total=550 from=tally
+--- drydock: end progress ---
+--- drydock: values at failure ---
+  tally = {&#x27;pass&#x27;: 536, &#x27;fail&#x27;: 1, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 13}
+--- drydock: end values ---
+Traceback (most recent call last):
+  File &quot;integration-programs.py&quot;, line 19, in &lt;module&gt;
+    assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {&#x27;pass&#x27;: 536, &#x27;fail&#x27;: 1, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 13}
+</pre></article>
+</main>
+</body>
+</html>

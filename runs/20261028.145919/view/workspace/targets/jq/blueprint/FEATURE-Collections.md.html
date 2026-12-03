@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Collections.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Collections.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Collections.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Collection Expressions</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Construct, access, and iterate jq arrays and objects.</td></tr><tr><td>Depends On</td><td>FEATURE-GeneratorCore.md</td></tr><tr><td>Provides</td><td>jq collection expressions</td></tr><tr><td>Consumes</td><td>jq generator evaluation</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p>Array construction collects every output of its enclosed filter into one array, including an empty array when the filter yields nothing. Object construction evaluates key and value expressions against the original input and emits combinations in generator order. Support identifier, string, expression, and variable key forms and the documented shorthand forms as their prerequisites become available.</p>
+<p>Field access, computed indexing, iteration, and slices compose with other filters. Missing object fields and out-of-range array indices produce null; negative indices count from the end. Iteration yields array elements or object values in order. Slices use inclusive start and exclusive end, accept omitted and negative bounds, and operate on arrays and strings. Invalid operand types raise jq runtime errors.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC collections-corpus ===<br>Intent: Collection construction and access execute the selected corpus programs with the required output streams.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list</p>
+<p>import os import re import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>SELECT = r&quot;^\{a: 1\}$|^\.foo$|^\.\[\]$|^\[\.\]$|^\[\{\}\]$&quot; cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) selected = [case for case in cases if re.search(SELECT, case.program)] results = [ harness.Result(case, harness.SKIP) if case.line in excluded else harness.run_case(case, [os.path.abspath(&quot;jq&quot;)], harness.DEFAULT_TIMEOUT) for case in selected ] tally = {status: sum(result.status == status for result in results) for status in (harness.PASS, harness.FAIL, harness.ERROR, harness.SKIP)} for result in results: if result.status in (harness.FAIL, harness.ERROR): print(harness._render_failure(result)) print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0 assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally === END AC collections-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve ordered generator multiplicity and partial output on runtime errors.</li><li>Use the supplied corpus unchanged; mixed cases requiring later capabilities belong to scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

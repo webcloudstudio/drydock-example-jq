@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_conversion.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_conversion.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_conversion.py">Raw file</a></div></header>
+<article class="doc"><pre>import io
+
+import pytest
+
+from jq_interpreter.command import main
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def result(program, value):
+    return list(evaluate(parse(program), value))
+
+
+@pytest.mark.parametrize(
+    (&quot;program&quot;, &quot;value&quot;, &quot;expected&quot;),
+    [
+        (&quot;type&quot;, None, &quot;null&quot;),
+        (&quot;type&quot;, True, &quot;boolean&quot;),
+        (&quot;type&quot;, 1, &quot;number&quot;),
+        (&quot;type&quot;, &quot;x&quot;, &quot;string&quot;),
+        (&quot;type&quot;, [], &quot;array&quot;),
+        (&quot;type&quot;, {}, &quot;object&quot;),
+        (&quot;length&quot;, None, 0),
+        (&quot;length&quot;, -4, 4),
+        (&quot;length&quot;, &quot;μ&quot;, 1),
+        (&quot;length&quot;, [1, 2], 2),
+        (&quot;length&quot;, {&quot;a&quot;: 1}, 1),
+        (&quot;utf8bytelength&quot;, &quot;μ&quot;, 2),
+        (&quot;tonumber&quot;, &quot;  +5.43 &quot;, 5.43),
+        (&quot;toboolean&quot;, &quot;false&quot;, False),
+        (&quot;tostring&quot;, {&quot;a&quot;: 1}, &#x27;{&quot;a&quot;:1}&#x27;),
+        (&quot;tojson&quot;, &quot;x&quot;, &#x27;&quot;x&quot;&#x27;),
+        (&quot;fromjson&quot;, &#x27;{&quot;a&quot;:1}&#x27;, {&quot;a&quot;: 1}),
+        (&quot;explode&quot;, &quot;Aμ&quot;, [65, 956]),
+        (&quot;implode&quot;, [65, 956], &quot;Aμ&quot;),
+    ],
+)
+def test_conversion_builtin_returns_expected_value(program, value, expected):
+    assert result(program, value) == [expected]
+
+
+def test_implode_replaces_invalid_codepoints_and_rounds_numbers_down():
+    assert result(&quot;implode&quot;, [-1, 1.9, 0xD800, 0x10FFFF + 1]) == [&quot;�\x01��&quot;]
+
+
+@pytest.mark.parametrize(
+    (&quot;program&quot;, &quot;value&quot;),
+    [
+        (&quot;length&quot;, True),
+        (&quot;utf8bytelength&quot;, 1),
+        (&quot;tonumber&quot;, &quot;not-a-number&quot;),
+        (&quot;toboolean&quot;, 1),
+        (&quot;fromjson&quot;, &quot;{&#x27;a&#x27;: 1}&quot;),
+        (&quot;explode&quot;, []),
+        (&quot;implode&quot;, [&quot;a&quot;]),
+    ],
+)
+def test_conversion_builtin_rejects_invalid_input(program, value):
+    with pytest.raises(RuntimeError):
+        result(program, value)
+
+
+def test_command_accepts_jq_special_numeric_input_and_serializes_nan_as_null():
+    output = io.StringIO()
+    assert main([&quot;-c&quot;, &quot;tojson | fromjson&quot;], io.StringIO(&#x27;{&quot;a&quot;:nan}\n&#x27;), output, io.StringIO()) == 0
+    assert output.getvalue().splitlines() == [&#x27;{&quot;a&quot;:null}&#x27;]
+</pre></article>
+</main>
+</body>
+</html>

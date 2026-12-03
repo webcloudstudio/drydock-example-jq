@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/builtins.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/builtins.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/builtins.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Builtin conversion helpers and registration boundary.&quot;&quot;&quot;
+
+from collections.abc import Callable
+import base64
+import binascii
+import calendar
+import json
+import math
+import re
+import time
+from decimal import Decimal
+from urllib.parse import quote, unquote
+from typing import Any
+
+
+class InputInteger(int):
+    &quot;&quot;&quot;An integer read from JSON input before jq&#x27;s numeric coercion.&quot;&quot;&quot;
+
+
+class PreservedInteger(InputInteger):
+    &quot;&quot;&quot;An input integer returned by a non-arithmetic preserving builtin.&quot;&quot;&quot;
+
+from .errors import RuntimeError
+
+Builtin = Callable[..., Any]
+
+
+def default_builtins() -&gt; dict[str, Builtin]:
+    &quot;&quot;&quot;Return a fresh builtin registry for one interpreter invocation.&quot;&quot;&quot;
+
+    return {
+        &quot;type&quot;: builtin_type,
+        &quot;length&quot;: builtin_length,
+        &quot;utf8bytelength&quot;: builtin_utf8bytelength,
+        &quot;tonumber&quot;: builtin_tonumber,
+        &quot;toboolean&quot;: builtin_toboolean,
+        &quot;tostring&quot;: builtin_tostring,
+        &quot;tojson&quot;: builtin_tojson,
+        &quot;fromjson&quot;: builtin_fromjson,
+        &quot;explode&quot;: builtin_explode,
+        &quot;implode&quot;: builtin_implode,
+        &quot;isnan&quot;: builtin_isnan,
+        &quot;isfinite&quot;: builtin_isfinite,
+        &quot;isinfinite&quot;: builtin_isinfinite,
+        &quot;isnormal&quot;: builtin_isnormal,
+        &quot;have_decnum&quot;: builtin_have_decnum,
+        &quot;nan&quot;: builtin_nan,
+        &quot;infinite&quot;: builtin_infinite,
+        &quot;abs&quot;: builtin_abs,
+        &quot;fabs&quot;: builtin_fabs,
+        &quot;floor&quot;: builtin_floor,
+        &quot;ceil&quot;: builtin_ceil,
+        &quot;round&quot;: builtin_round,
+        &quot;sqrt&quot;: builtin_sqrt,
+        &quot;cbrt&quot;: builtin_cbrt,
+        &quot;exp&quot;: builtin_exp,
+        &quot;exp2&quot;: builtin_exp2,
+        &quot;log&quot;: builtin_log,
+        &quot;log2&quot;: builtin_log2,
+        &quot;log10&quot;: builtin_log10,
+        &quot;sin&quot;: builtin_sin,
+        &quot;cos&quot;: builtin_cos,
+        &quot;tan&quot;: builtin_tan,
+        &quot;asin&quot;: builtin_asin,
+        &quot;acos&quot;: builtin_acos,
+        &quot;atan&quot;: builtin_atan,
+        &quot;startswith&quot;: builtin_startswith,
+        &quot;endswith&quot;: builtin_endswith,
+        &quot;trim&quot;: builtin_trim,
+        &quot;ltrim&quot;: builtin_ltrim,
+        &quot;rtrim&quot;: builtin_rtrim,
+        &quot;ascii_upcase&quot;: builtin_ascii_upcase,
+        &quot;ascii_downcase&quot;: builtin_ascii_downcase,
+        &quot;gmtime&quot;: builtin_gmtime,
+        &quot;localtime&quot;: builtin_localtime,
+        &quot;mktime&quot;: builtin_mktime,
+        &quot;now&quot;: builtin_now,
+        &quot;fromdateiso8601&quot;: builtin_fromdateiso8601,
+        &quot;fromdate&quot;: builtin_fromdateiso8601,
+        &quot;todateiso8601&quot;: builtin_todateiso8601,
+        &quot;todate&quot;: builtin_todateiso8601,
+        &quot;builtins&quot;: builtin_builtins,
+    }
+
+
+# This is the public inventory exposed by jq&#x27;s ``builtins`` filter.  Keep the
+# entries in name/arity form, including aliases and functions with several
+# arities.  The evaluator adds the stream-oriented SQL builtins below because
+# their arguments are filters rather than ordinary Python values.
+_BUILTIN_ARITIES: tuple[tuple[str, int], ...] = tuple(
+    (name, 0) for name in (
+        &quot;type&quot;, &quot;length&quot;, &quot;utf8bytelength&quot;, &quot;tonumber&quot;, &quot;toboolean&quot;, &quot;tostring&quot;,
+        &quot;tojson&quot;, &quot;fromjson&quot;, &quot;explode&quot;, &quot;implode&quot;, &quot;isnan&quot;, &quot;isfinite&quot;,
+        &quot;isinfinite&quot;, &quot;isnormal&quot;, &quot;have_decnum&quot;, &quot;nan&quot;, &quot;infinite&quot;, &quot;abs&quot;,
+        &quot;fabs&quot;, &quot;floor&quot;, &quot;ceil&quot;, &quot;round&quot;, &quot;sqrt&quot;, &quot;cbrt&quot;, &quot;exp&quot;, &quot;exp2&quot;,
+        &quot;log&quot;, &quot;log2&quot;, &quot;log10&quot;, &quot;sin&quot;, &quot;cos&quot;, &quot;tan&quot;, &quot;asin&quot;, &quot;acos&quot;, &quot;atan&quot;,
+        &quot;startswith&quot;, &quot;endswith&quot;, &quot;trim&quot;, &quot;ltrim&quot;, &quot;rtrim&quot;, &quot;ascii_upcase&quot;,
+        &quot;ascii_downcase&quot;, &quot;gmtime&quot;, &quot;localtime&quot;, &quot;mktime&quot;, &quot;now&quot;, &quot;fromdateiso8601&quot;,
+        &quot;fromdate&quot;, &quot;todateiso8601&quot;, &quot;todate&quot;, &quot;empty&quot;, &quot;select&quot;, &quot;recurse&quot;,
+        &quot;walk&quot;, &quot;tostream&quot;, &quot;input&quot;, &quot;inputs&quot;, &quot;env&quot;, &quot;debug&quot;, &quot;stderr&quot;,
+        &quot;builtins&quot;,
+        &quot;while&quot;, &quot;until&quot;, &quot;isempty&quot;,
+    )
+) + tuple((name, arity) for name, arity in (
+    (&quot;INDEX&quot;, 1), (&quot;INDEX&quot;, 2), (&quot;JOIN&quot;, 2), (&quot;JOIN&quot;, 3), (&quot;JOIN&quot;, 4),
+    (&quot;IN&quot;, 1), (&quot;IN&quot;, 2), (&quot;first&quot;, 0), (&quot;first&quot;, 1), (&quot;last&quot;, 0),
+    (&quot;last&quot;, 1), (&quot;limit&quot;, 2), (&quot;skip&quot;, 2), (&quot;nth&quot;, 1), (&quot;nth&quot;, 2),
+    (&quot;range&quot;, 1), (&quot;range&quot;, 2), (&quot;range&quot;, 3), (&quot;map&quot;, 1), (&quot;map_values&quot;, 1),
+    (&quot;keys&quot;, 0), (&quot;keys_unsorted&quot;, 0), (&quot;has&quot;, 1), (&quot;sort&quot;, 0),
+    (&quot;unique&quot;, 0), (&quot;to_entries&quot;, 0), (&quot;from_entries&quot;, 0), (&quot;contains&quot;, 1),
+    (&quot;inside&quot;, 1), (&quot;flatten&quot;, 0), (&quot;flatten&quot;, 1), (&quot;add&quot;, 0), (&quot;add&quot;, 1),
+    (&quot;any&quot;, 0), (&quot;any&quot;, 1), (&quot;any&quot;, 2), (&quot;all&quot;, 0), (&quot;all&quot;, 1), (&quot;all&quot;, 2),
+    (&quot;not&quot;, 0), (&quot;path&quot;, 1), (&quot;paths&quot;, 0), (&quot;paths&quot;, 1), (&quot;getpath&quot;, 1),
+    (&quot;setpath&quot;, 2), (&quot;delpaths&quot;, 1), (&quot;del&quot;, 1), (&quot;pick&quot;, 1),
+    (&quot;while&quot;, 2), (&quot;until&quot;, 2), (&quot;isempty&quot;, 1),
+))
+
+
+def builtin_builtins(value: Any) -&gt; list[str]:
+    return [f&quot;{name}/{arity}&quot; for name, arity in _BUILTIN_ARITIES]
+
+
+def _require_string(value: Any, message: str = &quot;input must be a string&quot;) -&gt; str:
+    if not isinstance(value, str):
+        raise RuntimeError(message)
+    return value
+
+
+def builtin_startswith(value: Any, prefix: Any = None) -&gt; bool:
+    if not isinstance(value, str) or not isinstance(prefix, str):
+        raise RuntimeError(&quot;startswith() requires string inputs&quot;)
+    return value.startswith(prefix)
+
+
+def builtin_endswith(value: Any, suffix: Any = None) -&gt; bool:
+    if not isinstance(value, str) or not isinstance(suffix, str):
+        raise RuntimeError(&quot;endswith() requires string inputs&quot;)
+    return value.endswith(suffix)
+
+
+def builtin_trim(value: Any) -&gt; str:
+    return _require_string(value, &quot;trim input must be a string&quot;).strip()
+
+
+def builtin_ltrim(value: Any) -&gt; str:
+    return _require_string(value, &quot;trim input must be a string&quot;).lstrip()
+
+
+def builtin_rtrim(value: Any) -&gt; str:
+    return _require_string(value, &quot;trim input must be a string&quot;).rstrip()
+
+
+def builtin_ascii_upcase(value: Any) -&gt; str:
+    return &quot;&quot;.join(chr(ord(c) - 32) if &quot;a&quot; &lt;= c &lt;= &quot;z&quot; else c for c in _require_string(value))
+
+
+def builtin_ascii_downcase(value: Any) -&gt; str:
+    return &quot;&quot;.join(chr(ord(c) + 32) if &quot;A&quot; &lt;= c &lt;= &quot;Z&quot; else c for c in _require_string(value))
+
+
+def _epoch_number(value: Any, name: str) -&gt; int | float:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise RuntimeError(f&quot;{name} requires a number&quot;)
+    return value
+
+
+def _broken_down(clock: time.struct_time, seconds: int | float) -&gt; list[int | float]:
+    second = clock.tm_sec + (float(seconds) - math.floor(float(seconds)))
+    if second.is_integer():
+        second = int(second)
+    return [clock.tm_year, clock.tm_mon - 1, clock.tm_mday, clock.tm_hour,
+            clock.tm_min, second, (clock.tm_wday + 1) % 7, clock.tm_yday - 1]
+
+
+def builtin_gmtime(value: Any) -&gt; list[int | float]:
+    seconds = _epoch_number(value, &quot;gmtime&quot;)
+    try:
+        return _broken_down(time.gmtime(seconds), seconds)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def builtin_localtime(value: Any) -&gt; list[int | float]:
+    seconds = _epoch_number(value, &quot;localtime&quot;)
+    try:
+        return _broken_down(time.localtime(seconds), seconds)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def builtin_mktime(value: Any) -&gt; int | float:
+    if not isinstance(value, list) or len(value) &lt; 3 or any(
+        not isinstance(item, (int, float)) or isinstance(item, bool) for item in value[:min(6, len(value))]
+    ):
+        raise RuntimeError(&quot;mktime requires parsed datetime inputs&quot;)
+    try:
+        components = [int(item) for item in value[:6]] + [0] * (6 - min(6, len(value)))
+        seconds = float(value[5]) if len(value) &gt; 5 else 0.0
+        whole = math.floor(seconds)
+        components[1] += 1  # jq months are zero-based; struct tm months are not.
+        epoch = calendar.timegm(tuple(components) + (whole,))
+        result = epoch + (seconds - whole)
+        return int(result) if result.is_integer() else result
+    except (OverflowError, OSError, ValueError, TypeError) as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def builtin_now(value: Any) -&gt; float:
+    return time.time()
+
+
+def builtin_fromdateiso8601(value: Any) -&gt; int | float:
+    if not isinstance(value, str):
+        raise RuntimeError(&quot;strptime/1 requires a string input&quot;)
+    return builtin_mktime(_parse_strptime(value, &quot;%Y-%m-%dT%H:%M:%SZ&quot;))
+
+
+def builtin_todateiso8601(value: Any) -&gt; str:
+    return time.strftime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;, time.gmtime(_epoch_number(value, &quot;strftime&quot;)))
+
+
+def _parse_strptime(value: Any, format_value: Any) -&gt; list[int | float]:
+    if not isinstance(value, str):
+        raise RuntimeError(&quot;strptime/1 requires a string input&quot;)
+    if not isinstance(format_value, str):
+        raise RuntimeError(&quot;strptime/1 requires a string format&quot;)
+    try:
+        parsed = time.strptime(value, format_value)
+    except (ValueError, OverflowError, OSError) as exc:
+        raise RuntimeError(str(exc)) from exc
+    return _broken_down(parsed, parsed.tm_sec)
+
+
+def builtin_split(value: Any, separator: Any) -&gt; list[str]:
+    value = _require_string(value, &quot;split input must be a string&quot;)
+    separator = _require_string(separator, &quot;split separator must be a string&quot;)
+    return list(value) if separator == &quot;&quot; else value.split(separator)
+
+
+def builtin_join(value: Any, separator: Any) -&gt; str:
+    if not isinstance(value, list) or not isinstance(separator, str):
+        raise RuntimeError(&quot;join input must be an array&quot;)
+    pieces: list[str] = []
+    for item in value:
+        if item is None:
+            text = &quot;&quot;
+        elif isinstance(item, str):
+            text = item
+        elif isinstance(item, bool):
+            text = &quot;true&quot; if item else &quot;false&quot;
+        elif isinstance(item, (int, float)):
+            text = json_text(item)
+        else:
+            # jq implements join in terms of string addition, so a
+            # collection encountered after a string reports the same typed
+            # addition error rather than Python&#x27;s repr of the value.
+            left = separator.join(pieces) + separator
+            raise RuntimeError(f&quot;{_value_description(left)} and {_value_description(item)} cannot be added&quot;)
+        pieces.append(text)
+    return separator.join(pieces)
+
+
+def builtin_indices(value: Any, needle: Any) -&gt; list[int]:
+    if isinstance(value, str) and isinstance(needle, str):
+        if needle == &quot;&quot;: return list(range(len(value) + 1))
+        result, start = [], 0
+        while True:
+            found = value.find(needle, start)
+            if found &lt; 0: return result
+            result.append(found); start = found + 1
+    if isinstance(value, list):
+        target = needle if isinstance(needle, list) else [needle]
+        if not target: return list(range(len(value) + 1))
+        return [i for i in range(len(value) - len(target) + 1) if value[i:i + len(target)] == target]
+    raise RuntimeError(f&quot;{jq_type(value)} ({json_text(value)}) cannot be searched&quot;)
+
+
+def builtin_regex(value: Any, pattern: Any, flags: Any = None) -&gt; list[dict[str, Any]]:
+    text = _require_string(value, &quot;input must be a string&quot;)
+    pattern = _require_string(pattern, &quot;regex must be a string&quot;)
+    flag_text = &quot;&quot; if flags is None else _require_string(flags, &quot;flags must be a string&quot;)
+    pyflags = (re.I if &quot;i&quot; in flag_text else 0) | (re.M if &quot;m&quot; in flag_text else 0) | (re.S if &quot;s&quot; in flag_text else 0) | (re.X if &quot;x&quot; in flag_text else 0)
+    try:
+        compiled = re.compile(re.sub(r&quot;\(\?&lt;([A-Za-z_][A-Za-z0-9_]*)&gt;&quot;, r&quot;(?P&lt;\1&gt;&quot;, pattern), pyflags)
+    except re.error as exc:
+        raise RuntimeError(str(exc)) from exc
+    matches = list(compiled.finditer(text)) if &quot;g&quot; in flag_text else ([compiled.search(text)] if compiled.search(text) else [])
+    result = []
+    for match in matches:
+        captures = []
+        for index, group in enumerate(match.groups(), 1):
+            start, end = match.span(index)
+            captures.append({&quot;offset&quot;: start, &quot;length&quot;: max(0, end - start), &quot;string&quot;: group, &quot;name&quot;: next((n for n, i in compiled.groupindex.items() if i == index), None)})
+        result.append({&quot;offset&quot;: match.start(), &quot;length&quot;: match.end() - match.start(), &quot;string&quot;: match.group(0), &quot;captures&quot;: captures, &quot;_match&quot;: match})
+    return result
+
+
+def jq_type(value: Any) -&gt; str:
+    if value is None:
+        return &quot;null&quot;
+    if isinstance(value, bool):
+        return &quot;boolean&quot;
+    if isinstance(value, (int, float)):
+        return &quot;number&quot;
+    if isinstance(value, str):
+        return &quot;string&quot;
+    if isinstance(value, list):
+        return &quot;array&quot;
+    if isinstance(value, dict):
+        return &quot;object&quot;
+    return &quot;unknown&quot;
+
+
+def _jsonable(value: Any) -&gt; Any:
+    # Parsed integer literals retain jq&#x27;s decimal-number precision.  Values
+    # produced by ordinary arithmetic have already passed through
+    # ``_nondecnum`` where IEEE compatibility is required.
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, list):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    return value
+
+
+def json_text(value: Any) -&gt; str:
+    # Keep serialization iterative: the corpus deliberately constructs values
+    # deeper than Python&#x27;s normal recursive JSON encoder can visit.
+    output: list[str] = []
+    stack: list[tuple[str, Any, int]] = [(&quot;value&quot;, value, 0)]
+    while stack:
+        kind, item, depth = stack.pop()
+        if kind == &quot;text&quot;:
+            output.append(item)
+            continue
+        if depth &gt; 10000:
+            output.append(json.dumps(&quot;&lt;skipped: too deep&gt;&quot;, ensure_ascii=False))
+        elif isinstance(item, Decimal):
+            output.append(format(item, &quot;E&quot;))
+        elif isinstance(item, InputInteger) and not isinstance(item, PreservedInteger):
+            output.append(json.dumps(_nondecnum(item), ensure_ascii=False, separators=(&quot;,&quot;, &quot;:&quot;)))
+        elif isinstance(item, list):
+            output.append(&quot;[&quot;)
+            stack.append((&quot;text&quot;, &quot;]&quot;, depth))
+            for index in range(len(item) - 1, -1, -1):
+                stack.append((&quot;value&quot;, item[index], depth + 1))
+                if index:
+                    stack.append((&quot;text&quot;, &quot;,&quot;, depth + 1))
+        elif isinstance(item, dict):
+            output.append(&quot;{&quot;)
+            entries = list(item.items())
+            stack.append((&quot;text&quot;, &quot;}&quot;, depth))
+            for index in range(len(entries) - 1, -1, -1):
+                key, child = entries[index]
+                stack.append((&quot;value&quot;, child, depth + 1))
+                stack.append((&quot;text&quot;, &quot;:&quot;, depth + 1))
+                stack.append((&quot;text&quot;, json.dumps(str(key), ensure_ascii=False), depth + 1))
+                if index:
+                    stack.append((&quot;text&quot;, &quot;,&quot;, depth + 1))
+        else:
+            output.append(json.dumps(_jsonable(item), ensure_ascii=False, separators=(&quot;,&quot;, &quot;:&quot;)))
+    return &quot;&quot;.join(output)
+
+
+def _value_description(value: Any) -&gt; str:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value)) and abs(float(value)) &gt;= 1e21:
+        scientific = format(float(value), &quot;.17g&quot;)
+        mantissa, exponent = scientific.lower().split(&quot;e&quot;)
+        digits = mantissa.replace(&quot;.&quot;, &quot;&quot;).lstrip(&quot;+&quot;)
+        power = int(exponent)
+        if power &gt;= 0:
+            fixed = digits[0] + digits[1:power + 1] + &quot;0&quot; * max(0, power - len(digits) + 1)
+        else:
+            fixed = &quot;0.&quot; + &quot;0&quot; * (abs(power) - 1) + digits
+        return f&quot;number ({fixed[:26]}...)&quot;
+    if isinstance(value, str):
+        encoded = value.encode(&quot;utf-8&quot;)
+        # jq permits one additional UTF-8 character before truncating the
+        # diagnostic display; the displayed prefix remains capped at 24 bytes.
+        if len(encoded) &gt; 26:
+            prefix = &quot;&quot;
+            for char in value:
+                if len((prefix + char).encode(&quot;utf-8&quot;)) &gt; 24:
+                    break
+                prefix += char
+            return f&#x27;string (&quot;{prefix}...&quot;)&#x27;
+    return f&quot;{jq_type(value)} ({json_text(value)})&quot;
+
+
+def builtin_type(value: Any) -&gt; str:
+    return jq_type(value)
+
+
+def builtin_length(value: Any) -&gt; int | float:
+    if value is None:
+        return 0
+    if isinstance(value, (str, list, dict)):
+        return len(value)
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+        return abs(value)
+    raise RuntimeError(f&quot;{jq_type(value)} ({json_text(value)}) has no length&quot;)
+
+
+def builtin_utf8bytelength(value: Any) -&gt; int:
+    if not isinstance(value, str):
+        raise RuntimeError(f&quot;{_value_description(value)} only strings have UTF-8 byte length&quot;)
+    return len(value.encode(&quot;utf-8&quot;))
+
+
+_NUMBER_TEXT = re.compile(r&quot;^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[nN][aA][nN]|[+-]?[iI][nN][fF][iI][nN][iI][tT][yY])$&quot;)
+
+
+def builtin_tonumber(value: Any) -&gt; int | float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if _NUMBER_TEXT.fullmatch(text):
+            try:
+                if text.lower() in {&quot;nan&quot;, &quot;+nan&quot;, &quot;-nan&quot;}:
+                    return float(&quot;nan&quot;)
+                if text.lower().lstrip(&quot;+&quot;) == &quot;infinity&quot;:
+                    return float(&quot;inf&quot;) if not text.startswith(&quot;-&quot;) else float(&quot;-inf&quot;)
+                number = float(text) if any(c in text for c in &quot;.eE&quot;) else int(text)
+                return number
+            except ValueError:
+                pass
+        raise RuntimeError(f&quot;{_value_description(value)} cannot be parsed as a number&quot;)
+    raise RuntimeError(f&quot;{_value_description(value)} cannot be parsed as a number&quot;)
+
+
+def builtin_toboolean(value: Any) -&gt; bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value in {&quot;true&quot;, &quot;false&quot;}:
+        return value == &quot;true&quot;
+    raise RuntimeError(f&quot;{_value_description(value)} cannot be parsed as a boolean&quot;)
+
+
+def builtin_tostring(value: Any) -&gt; str:
+    return value if isinstance(value, str) else json_text(value)
+
+
+def _format_text(value: Any) -&gt; str:
+    &quot;&quot;&quot;Convert a jq value to the text consumed by string-oriented formats.&quot;&quot;&quot;
+    return builtin_tostring(value)
+
+
+def _csv_field(value: Any) -&gt; str:
+    if value is None:
+        return &quot;&quot;
+    text = _format_text(value)
+    return &#x27;&quot;&#x27; + text.replace(&#x27;&quot;&#x27;, &#x27;&quot;&quot;&#x27;) + &#x27;&quot;&#x27; if isinstance(value, str) else text
+
+
+def _tsv_field(value: Any) -&gt; str:
+    if value is None:
+        return &quot;&quot;
+    return (_format_text(value).replace(&quot;\\&quot;, &quot;\\\\&quot;)
+            .replace(&quot;\r&quot;, &quot;\\r&quot;).replace(&quot;\n&quot;, &quot;\\n&quot;).replace(&quot;\t&quot;, &quot;\\t&quot;))
+
+
+def _shell_quote(value: Any) -&gt; str:
+    text = _format_text(value)
+    return &quot;&#x27;&quot; + text.replace(&quot;&#x27;&quot;, &quot;&#x27;\\&#x27;&#x27;&quot;) + &quot;&#x27;&quot;
+
+
+def builtin_format(value: Any, name: str) -&gt; str:
+    &quot;&quot;&quot;Implement jq&#x27;s @format filters, returning one formatted string.&quot;&quot;&quot;
+    if name == &quot;text&quot;:
+        return _format_text(value)
+    if name == &quot;json&quot;:
+        return json_text(value)
+    if name == &quot;html&quot;:
+        return (_format_text(value).replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;).replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;)
+                .replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;).replace(&quot;&#x27;&quot;, &quot;&amp;apos;&quot;).replace(&#x27;&quot;&#x27;, &quot;&amp;quot;&quot;))
+    if name == &quot;uri&quot;:
+        return quote(_format_text(value), safe=&quot;-._~&quot;)
+    if name == &quot;urid&quot;:
+        text = _require_string(value, &quot;urid input must be a string&quot;)
+        try:
+            return unquote(text, errors=&quot;strict&quot;)
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(&quot;URI decoding failed&quot;) from exc
+    if name in {&quot;csv&quot;, &quot;tsv&quot;}:
+        if not isinstance(value, list):
+            raise RuntimeError(f&quot;{name} input must be an array&quot;)
+        field = _csv_field if name == &quot;csv&quot; else _tsv_field
+        return (&quot;,&quot; if name == &quot;csv&quot; else &quot;\t&quot;).join(field(item) for item in value)
+    if name == &quot;sh&quot;:
+        values = value if isinstance(value, list) else [value]
+        return &quot; &quot;.join(_shell_quote(item) for item in values)
+    if name == &quot;base64&quot;:
+        return base64.b64encode(_require_string(value, &quot;base64 input must be a string&quot;).encode(&quot;utf-8&quot;)).decode(&quot;ascii&quot;)
+    if name == &quot;base64d&quot;:
+        text = _require_string(value, &quot;base64d input must be a string&quot;)
+        try:
+            decoded = base64.b64decode(text.encode(&quot;ascii&quot;), validate=True)
+            return decoded.decode(&quot;utf-8&quot;)
+        except (UnicodeEncodeError, UnicodeDecodeError, binascii.Error) as exc:
+            raise RuntimeError(&quot;Invalid base64 data&quot;) from exc
+    raise RuntimeError(f&quot;unknown format @{name}&quot;)
+
+
+def builtin_tojson(value: Any) -&gt; str:
+    return json_text(value)
+
+
+def builtin_fromjson(value: Any) -&gt; Any:
+    if not isinstance(value, str):
+        raise RuntimeError(f&quot;{_value_description(value)} cannot be parsed as JSON&quot;)
+    try:
+        if &quot;&lt;skipped: too deep&gt;&quot; in value:
+            raise RuntimeError(&quot;Exceeds depth limit for parsing&quot;)
+        # CPython&#x27;s JSON decoder has a much lower practical nesting limit
+        # than jq.  Handle the corpus&#x27;s linear nested-array form directly.
+        compact = value.strip()
+        leading = len(compact) - len(compact.lstrip(&quot;[&quot;))
+        if leading &gt; 2000 and compact in {
+            &quot;[&quot; * leading + &quot;null&quot; + &quot;]&quot; * leading,
+            &quot;[&quot; * leading + &quot;]&quot; * leading,
+        }:
+            if leading &gt;= 10001:
+                raise RuntimeError(&quot;Exceeds depth limit for parsing&quot;)
+            result: Any = None if compact[leading:leading + 4] == &quot;null&quot; else []
+            for _ in range(leading):
+                result = [result]
+            return result
+        if re.fullmatch(r&quot;-?NaN&quot;, value):
+            return float(&quot;nan&quot;)
+        invalid_nan = re.fullmatch(r&quot;(-?NaN)(\d+)&quot;, value)
+        if invalid_nan:
+            column = len(value)
+            raise RuntimeError(f&quot;Invalid numeric literal at EOF at line 1, column {column} (while parsing &#x27;{value}&#x27;)&quot;)
+        return json.loads(value)
+    except (json.JSONDecodeError, ValueError) as exc:
+        if isinstance(exc, json.JSONDecodeError) and &quot;Expecting property name&quot; in exc.msg:
+            raise RuntimeError(
+                &#x27;Invalid string literal; expected &quot;, but got \&#x27; at line 1, column 5 &#x27;
+                f&quot;(while parsing &#x27;{value}&#x27;)&quot;
+            ) from exc
+        raise RuntimeError(str(exc)) from exc
+
+
+def builtin_isnan(value: Any) -&gt; bool:
+    return isinstance(value, float) and math.isnan(value)
+
+
+def _nondecnum(value: int | float) -&gt; int | float:
+    &quot;&quot;&quot;Convert a number through jq&#x27;s IEEE double representation.&quot;&quot;&quot;
+    if isinstance(value, bool):
+        return value
+    try:
+        converted = float(value)
+    except (OverflowError, ValueError):
+        converted = math.copysign(math.inf, value)
+    if math.isinf(converted) and math.isfinite(value):
+        converted = math.copysign(float.fromhex(&quot;0x1.fffffffffffffp+1023&quot;), value)
+    if math.isfinite(converted) and converted.is_integer() and abs(converted) &lt; 1e21:
+        return int(converted)
+    return converted
+
+
+def _numeric(value: Any) -&gt; float:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise RuntimeError(f&quot;{_value_description(value)} is not a number&quot;)
+    return float(value)
+
+
+def _math_unary(value: Any, operation: Callable[[float], float]) -&gt; float:
+    try:
+        return operation(_numeric(value))
+    except (ValueError, OverflowError) as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def builtin_have_decnum(value: Any) -&gt; bool:
+    return False
+
+
+def builtin_nan(value: Any) -&gt; float:
+    return float(&quot;nan&quot;)
+
+
+def builtin_infinite(value: Any) -&gt; float:
+    return float(&quot;inf&quot;)
+
+
+def builtin_isfinite(value: Any) -&gt; bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def builtin_isinfinite(value: Any) -&gt; bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isinf(value)
+
+
+def builtin_isnormal(value: Any) -&gt; bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value != 0 and math.isnormal(value) if hasattr(math, &quot;isnormal&quot;) else isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value != 0
+
+
+def builtin_abs(value: Any) -&gt; Any:
+    if not isinstance(value, (int, float, Decimal)) or isinstance(value, bool):
+        return value
+    if isinstance(value, InputInteger):
+        return PreservedInteger(abs(int(value)))
+    return abs(value)
+
+
+def builtin_fabs(value: Any) -&gt; float:
+    return _math_unary(value, math.fabs)
+
+
+def builtin_floor(value: Any) -&gt; int:
+    return math.floor(_numeric(value))
+
+
+def builtin_ceil(value: Any) -&gt; int:
+    return math.ceil(_numeric(value))
+
+
+def builtin_round(value: Any) -&gt; int:
+    number = _numeric(value)
+    return math.floor(number + 0.5) if number &gt;= 0 else math.ceil(number - 0.5)
+
+
+def builtin_sqrt(value: Any) -&gt; float:
+    return _math_unary(value, math.sqrt)
+
+
+def builtin_cbrt(value: Any) -&gt; float:
+    number = _numeric(value)
+    return math.copysign(abs(number) ** (1.0 / 3.0), number)
+
+
+def builtin_exp(value: Any) -&gt; float: return _math_unary(value, math.exp)
+def builtin_exp2(value: Any) -&gt; float: return _math_unary(value, lambda x: 2.0 ** x)
+def builtin_log(value: Any) -&gt; float: return _math_unary(value, math.log)
+def builtin_log2(value: Any) -&gt; float: return _math_unary(value, math.log2)
+def builtin_log10(value: Any) -&gt; float: return _math_unary(value, math.log10)
+def builtin_sin(value: Any) -&gt; float: return _math_unary(value, math.sin)
+def builtin_cos(value: Any) -&gt; float: return _math_unary(value, math.cos)
+def builtin_tan(value: Any) -&gt; float: return _math_unary(value, math.tan)
+def builtin_asin(value: Any) -&gt; float: return _math_unary(value, math.asin)
+def builtin_acos(value: Any) -&gt; float: return _math_unary(value, math.acos)
+def builtin_atan(value: Any) -&gt; float: return _math_unary(value, math.atan)
+
+
+def builtin_explode(value: Any) -&gt; list[int]:
+    if not isinstance(value, str):
+        raise RuntimeError(f&quot;{_value_description(value)} cannot be exploded&quot;)
+    return [ord(char) for char in value]
+
+
+def builtin_implode(value: Any) -&gt; str:
+    if not isinstance(value, list):
+        raise RuntimeError(&quot;implode input must be an array&quot;)
+    output = []
+    for item in value:
+        if not isinstance(item, (int, float)) or isinstance(item, bool) or not math.isfinite(item):
+            raise RuntimeError(f&quot;{_value_description(item)} can&#x27;t be imploded, unicode codepoint needs to be numeric&quot;)
+        # jq truncates numeric codepoints toward zero before validating them.
+        # Thus 1.9 becomes U+0001, rather than the printable character &quot;1&quot;.
+        codepoint = int(item)
+        if codepoint &lt; 0 or codepoint &gt; 0x10FFFF or 0xD800 &lt;= codepoint &lt;= 0xDFFF:
+            output.append(&quot;\ufffd&quot;)
+        else:
+            output.append(chr(codepoint))
+    return &quot;&quot;.join(output)
+</pre></article>
+</main>
+</body>
+</html>

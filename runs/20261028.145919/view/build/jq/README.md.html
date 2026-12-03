@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/README.md</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/README.md</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../build/jq/README.md">Raw file</a></div></header>
+<article class="doc"><h1>drydock jq Uat Kit</h1>
+<p>Flagship drydock UAT kit. ~620 conformance test conditions from the upstream jq test suite (46 excluded, reasons in exclusions.txt). Provenance: byte-for-byte upstream files from github.com/jqlang/jq at tag jq-1.8.2, SHA-256 verified in PROVENANCE.md.</p>
+<h2>Intent</h2>
+<p>Build a standalone interpreter for the jq language as described in <code>sources/jq-manual.txt</code>. The product is an executable file named <code>jq</code> at the application root. It reads JSON from standard input, evaluates a jq filter as an ordered generator, and writes each value the filter produces to standard output as one compact JSON value per line.</p>
+<p>Correctness is measured by the upstream jq conformance corpus <code>sources/jq.test</code>, taken verbatim from jq 1.8.2, minus the cases named in <code>sources/exclusions.txt</code>. The goal is every case passing, none failed and none errored.</p>
+<h2>What It Does</h2>
+<p>Provide immutable path-based mutation through <code>setpath</code>, <code>delpaths</code>, <code>del</code>, and assignment expressions. Filters receive the original input value; mutation emits replacement values without changing other references to that input.</p>
+<p>Provide the collection filters described by the manual and the definitions in <code>sources/builtin.jq</code>.</p>
+<p>Expose jq&#x27;s type and conversion filters to programs, using the manual and corpus as the behavioral authority.</p>
+<p>Implement the date and time filters exercised by the corpus, following the jq manual and builtin reference.</p>
+<p>Provide jq&#x27;s text, JSON, HTML, URI, CSV, TSV, shell, and Base64 formats as described in <code>sources/jq-manual.txt</code>. Formatting is triggered by a format filter or a formatted string in a jq program.</p>
+<p>Provide reductions, intermediate accumulator streams, lexical control transfer, and bounded consumption of generators.</p>
+<p>Provide the input and diagnostic facilities described by the jq manual, sharing the interpreter&#x27;s input stream and preserving its output stream.</p>
+<p>Provide the math functions and numeric edge cases exercised by the jq 1.8.2 corpus, following the manual&#x27;s non-decnum behavior.</p>
+<p>Provide the string and regular expression operations specified by the manual and exercised by the conformance corpus.</p>
+<p>Provide recursive traversal and stream conversion filters using the generator and path contracts.</p>
+<h2>Stack</h2>
+<p>Python</p>
+<h2>Setup and Running</h2>
+<p><strong>Before first run:</strong></p>
+<ul><li>Confirm the repository has the expected remote with <code>git remote -v</code>; add <code>origin</code> if the startup guard requires it.</li><li>Run <code>git status --short</code> and commit or intentionally stash local changes before deployment-oriented runs.</li></ul>
+<p><strong>Install dependencies:</strong></p>
+<pre><code>uv sync</code></pre>
+<h2>Verification</h2>
+<pre><code>python -m pytest</code></pre>
+<h2>Next Steps</h2>
+<ul><li>Complete the first-run checks above.</li><li>Run <code>python -m pytest</code> before making release or deployment changes.</li></ul></article>
+</main>
+</body>
+</html>

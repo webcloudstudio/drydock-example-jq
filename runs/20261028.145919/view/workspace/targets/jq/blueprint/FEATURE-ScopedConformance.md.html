@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-ScopedConformance.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-ScopedConformance.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-ScopedConformance.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Scoped Conformance Integration</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Execute cross-feature corpus cases through the completed interpreter.</td></tr><tr><td>Depends On</td><td>FEATURE-Command.md, FEATURE-CorpusStaging.md</td></tr><tr><td>Provides</td><td>scoped conformance integration</td></tr><tr><td>Consumes</td><td>./jq -c, staged conformance assets</td></tr></tbody></table></div>
+<h2>Purpose and behavior</h2>
+<p>Run the supplied corpus through executing, selected runner invocations after the interpreter&#x27;s feature providers are available. Cover cross-feature programs deferred from earlier gates, including lexical and parser cases, and ensure every runnable corpus case belongs to an intermediate executing slice. Preserve the corpus, exclusions, and runner unchanged. Each selected run supplies <code>JQ</code>, reads the JSON report, requires a nonzero selected count, zero failures and errors, and exit 0.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC integration-programs ===<br>Intent: All nonempty program texts, including cross-feature and front-end cases, pass an executing selected corpus run.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;.+&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC integration-programs ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Only the terminal verification story invokes the full scoring script.</li><li>Do not alter any file under <code>sources/</code>.</li></ul></article>
+</main>
+</body>
+</html>

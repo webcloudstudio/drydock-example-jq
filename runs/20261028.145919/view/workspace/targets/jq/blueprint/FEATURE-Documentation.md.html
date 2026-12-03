@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Documentation.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Documentation.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Documentation.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Usage Documentation</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Document the standalone command and its verification interface.</td></tr><tr><td>Depends On</td><td>FEATURE-Command.md</td></tr><tr><td>Provides</td><td>jq usage documentation</td></tr><tr><td>Consumes</td><td>./jq -c</td></tr></tbody></table></div>
+<h2>Purpose and behavior</h2>
+<p>Deliver a concise application-root README describing <code>./jq -c &#x27;&lt;program&gt;&#x27;</code>, JSON input on standard input, compact JSON values on standard output, the completion, compilation-error, and runtime-error exit codes 0, 3, and 5, and the supplied <code>sh sources/full_test.sh</code> verification command. Diagnostics are written to standard error.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC documented-command ===<br>Intent: The documented command accepts JSON input and returns the input value as JSON.<br>Requires: executable=python3; scope=test</p>
+<p>import json import subprocess import sys</p>
+<p>value = {&quot;items&quot;: [1, 2]} result = subprocess.run( [&quot;./jq&quot;, &quot;-c&quot;, &quot;.&quot;], input=json.dumps(value), capture_output=True, text=True ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0 assert json.loads(result.stdout) == value === END AC documented-command ===</p>
+<p>=== AC documented-corpus ===<br>Intent: The documented command passes an executing slice of identity filters.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;^\.$&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC documented-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Keep the supplied scoring assets unchanged.</li></ul></article>
+</main>
+</body>
+</html>

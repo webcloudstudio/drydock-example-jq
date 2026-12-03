@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261028.151300.694Z_jq_plan-repair_codex.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261028.151300.694Z_jq_plan-repair_codex.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261028.151300.694Z_jq_plan-repair_codex.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>=== AC FEATURE-Control.md :: control-corpus ===
+Intent: Conditional and alternative expressions execute the selected corpus cases with jq truth and stream semantics.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^\[if (1,null,2|empty|1|null) then|^\[if (true|false) then|^if false then 3&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^\[if (1,null,2|empty|1|null) then|^\[if (true|false) then|^if false then 3&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Control.md :: control-corpus ===
+
+=== AC FEATURE-Conversion.md :: conversion-conformance ===
+Intent: Type, length, conversion, and Unicode filters execute their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\[\.\[\] \| length\]|\[\.\[\] \| try utf8bytelength catch \.\]|implode\|explode|fromjson \| isnan|tojson \| fromjson)$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:utf8bytelength|\[\.\[\] \| length\]|\[\.\[\] \| try utf8bytelength catch \.\]|implode\|explode|fromjson \| isnan|tojson \| fromjson)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Conversion.md :: conversion-conformance ===
+
+=== AC FEATURE-Dates.md :: dates-corpus ===
+Intent: Date parsing, formatting, and time conversion pass their executing corpus slice.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\b&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Dates.md :: dates-corpus ===
+
+=== AC FEATURE-Documentation.md :: documented-corpus ===
+Intent: The documented command passes an executing slice of identity filters.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^\.$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^\.$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Documentation.md :: documented-corpus ===
+
+=== AC FEATURE-Formats.md :: formats-corpus ===
+Intent: Format filters execute the corpus cases that exercise their encoding and interpolation behavior.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\b&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Formats.md :: formats-corpus ===
+
+=== AC FEATURE-GeneratorControl.md :: generator-control-conformance ===
+Intent: Reduction, intermediate extraction, and bounded generator consumption pass their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^(?:reduce \.\[\] as \$x \(0; \. \+ \$x\)|\[foreach \.\[\] as \[\$i, \$j\] \(0; \. \+ \$i - \$j\)\]|\[limit\(3; \.\[\]\)\]|\[skip\(3; \.\[\]\)\]|first\(1,error\(\&quot;foo\&quot;\)\)|nth\(1; 0,1,error\(\&quot;foo\&quot;\)\))$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:reduce \.\[\] as \$x \(0; \. \+ \$x\)|\[foreach \.\[\] as \[\$i, \$j\] \(0; \. \+ \$i - \$j\)\]|\[limit\(3; \.\[\]\)\]|\[skip\(3; \.\[\]\)\]|first\(1,error\(\&quot;foo\&quot;\)\)|nth\(1; 0,1,error\(\&quot;foo\&quot;\)\))$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-GeneratorControl.md :: generator-control-conformance ===
+
+=== AC FEATURE-GeneratorCore.md :: core-corpus ===
+Intent: The basic literal and identity corpus cases execute successfully through the command interface.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^(true|false|null|1|-1|\.|1,1|1,\.)$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(true|false|null|1|-1|\.|1,1|1,\.)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-GeneratorCore.md :: core-corpus ===
+
+=== AC FEATURE-InputDiagnostics.md :: input-diagnostics-corpus ===
+Intent: Input exhaustion, diagnostics, and source locations execute the corresponding corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;\b(?:input|debug)\b|\$__loc__&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:input|debug)\b|\$__loc__&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-InputDiagnostics.md :: input-diagnostics-corpus ===
+
+=== AC FEATURE-Numeric.md :: numeric-corpus ===
+Intent: Numeric functions and the selected non-decnum cases execute with the corpus-defined results.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;have_decnum|isnan|infinite|pow\(|\bfabs\b|\bsqrt\b|\bfloor\b&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;have_decnum|isnan|infinite|pow\(|\bfabs\b|\bsqrt\b|\bfloor\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Numeric.md :: numeric-corpus ===
+
+=== AC FEATURE-Operators.md :: operators-corpus ===
+Intent: Arithmetic and comparison expressions execute the selected corpus cases with jq operand and result semantics.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^1\+1$|^2-1$|^2-\(-1\)$|^25 % 7$|^49732 % 472$|^1 \+ 2 \* 2 \+ 10 / 2$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^1\+1$|^2-1$|^2-\(-1\)$|^25 % 7$|^49732 % 472$|^1 \+ 2 \* 2 \+ 10 / 2$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Operators.md :: operators-corpus ===
+
+=== AC FEATURE-Paths.md :: paths-corpus ===
+Intent: Path generation and lookup execute the selected corpus cases with the required path values.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^path\(\.foo\[0,1\]\)$|^path\(\.\)$|^pick\(\.a\.b\.c\)$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^path\(\.foo\[0,1\]\)$|^path\(\.\)$|^pick\(\.a\.b\.c\)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Paths.md :: paths-corpus ===
+
+=== AC FEATURE-ScopedConformance.md :: integration-programs ===
+Intent: All nonempty program texts, including cross-feature and front-end cases, pass an executing selected corpus run.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;.+&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;.+&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-ScopedConformance.md :: integration-programs ===
+
+=== AC FEATURE-SqlBuiltins.md :: sql-builtins-corpus ===
+Intent: The SQL-style operators and builtin inventory pass their matching corpus programs.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;\b(INDEX|JOIN|IN|builtins)\b&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(INDEX|JOIN|IN|builtins)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-SqlBuiltins.md :: sql-builtins-corpus ===
+
+=== AC FEATURE-Strings.md :: string-conformance ===
+Intent: String searches, trimming, splitting, and joining execute their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;^(?:split\(\&quot;\&quot;\)|indices\(1\)|indices\(\[1,2\]\)|indices\(\&quot;, \&quot;\)|index\(\&quot;!\&quot;\)|ascii_upcase|trim, ltrim, rtrim|join\(\&quot;,\&quot;\))$&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:split\(\&quot;\&quot;\)|indices\(1\)|indices\(\[1,2\]\)|indices\(\&quot;, \&quot;\)|index\(\&quot;!\&quot;\)|ascii_upcase|trim, ltrim, rtrim|join\(\&quot;,\&quot;\))$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Strings.md :: string-conformance ===
+
+=== AC FEATURE-Traversal.md :: traversal-corpus ===
+Intent: Recursive walking and stream conversion execute their corpus cases with their required ordering.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: python3 sources/run_conformance.py --select &#x27;\b(?:walk|tostream|fromstream|truncate_stream|recurse)\b&#x27; --list
+Probe Count: lines
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:walk|tostream|fromstream|truncate_stream|recurse)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC FEATURE-Traversal.md :: traversal-corpus ===</pre></article>
+</main>
+</body>
+</html>

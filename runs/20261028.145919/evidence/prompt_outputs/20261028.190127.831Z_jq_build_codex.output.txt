@@ -1,0 +1,16 @@
+RESULT: FAILED
+
+FILES CHANGED:
+- jq_interpreter/builtins.py
+- jq_interpreter/command.py
+- jq_interpreter/evaluator.py
+- jq_interpreter/lexer.py
+
+SUMMARY:
+Fixed path diagnostics, extreme numeric literals, NaN multiplication, join errors, numeric indexing, and deep recursion setup. `pytest -q` passed; targeted conformance passed 14/14.
+
+BLOCKERS:
+- Full `integration-programs` conformance remains unresolved, primarily deep-structure cases.
+
+FAILURE_SUMMARY: Full integration corpus still has unresolved failures.
+FAILURE_DETAIL: Targeted checks and project tests pass, but the complete `. +` conformance run exceeded the diagnostic window around deep reduce/setpath cases and was not proven green. Further deep-structure handling is required before rerunning the acceptance criterion.

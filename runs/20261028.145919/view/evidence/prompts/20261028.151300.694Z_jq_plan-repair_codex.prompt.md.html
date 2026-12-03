@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompts/20261028.151300.694Z_jq_plan-repair_codex.prompt.md</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompts/20261028.151300.694Z_jq_plan-repair_codex.prompt.md</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompts/20261028.151300.694Z_jq_plan-repair_codex.prompt.md">Raw file</a></div></header>
+<article class="doc"><h1>System Instructions</h1>
+<p>This prompt is divided into three sections:</p>
+<ol><li><strong>System Instructions</strong> (this section) — structural orientation only. Do not treat this</li></ol>
+<p>section as task input.</p>
+<ol><li><strong>Input Context</strong> — begins with the heading <code># Input Context</code>. All blocks are wrapped in</li></ol>
+<p><code>&lt;pblock&gt;</code> tags. Two block types:</p>
+<ul><li>File blocks: <code>&lt;pblock filename=&quot;&lt;name&gt;&quot; role=&quot;&lt;role&gt;&quot; guidance=&quot;...&quot;&gt;</code> — optional</li></ul>
+<p><code>guidance</code> attribute carries context-specific instructions; content is in a fenced block.</p>
+<ul><li>Metadata/section blocks: <code>&lt;pblock label=&quot;&lt;label&gt;&quot; kind=&quot;&lt;kind&gt;&quot;&gt;</code> — job parameters,</li></ul>
+<p>rules, instructions, or group headers.</p>
+<ol><li><strong>Agent Task</strong> — begins with the heading <code># Agent Task</code>. Defines your persona, constraints,</li></ol>
+<p>and required outputs. Read all input context before acting on this section.</p>
+<h1>Input Context</h1>
+<p>&lt;pblock label=&quot;Repair job&quot; kind=&quot;job&quot;&gt;</p>
+<h2>Repair job</h2>
+<ul><li>DATE: 2026-10-28</li><li>CRITERIA: 15</li></ul>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Control.md&quot; check_id=&quot;control-corpus&quot; kind=&quot;invalid-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^\\[if (1,null,2|empty|1|null) then|^\\[if (true|false) then|^if false then 3&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^\\[if (1,null,2|empty|1|null) then|^\\[if (true|false) then|^if false then 3&#x27; --json&quot; is empty or not a plain flag literal</p>
+<pre><code>Intent: Conditional and alternative expressions execute the selected corpus cases with jq truth and stream semantics.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: JQ=./jq python3 sources/run_conformance.py --select &#x27;^\[if (1,null,2|empty|1|null) then|^\[if (true|false) then|^if false then 3&#x27; --json
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^\[if (1,null,2|empty|1|null) then|^\[if (true|false) then|^if false then 3&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Conversion.md&quot; check_id=&quot;conversion-conformance&quot; kind=&quot;invalid-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\\[\\.\\[\\] \\| length\\]|\\[\\.\\[\\] \\| try utf8bytelength catch \\.\\]|implode\\|explode|fromjson \\| isnan|tojson \\| fromjson)$&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\\[\\.\\[\\] \\| length\\]|\\[\\.\\[\\] \\| try utf8bytelength catch \\.\\]|implode\\|explode|fromjson \\| isnan|tojson \\| fromjson)$&#x27; --json&quot; is empty or not a plain flag literal</p>
+<pre><code>Intent: Type, length, conversion, and Unicode filters execute their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: JQ=./jq python3 sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\[\.\[\] \| length\]|\[\.\[\] \| try utf8bytelength catch \.\]|implode\|explode|fromjson \| isnan|tojson \| fromjson)$&#x27; --json
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:utf8bytelength|\[\.\[\] \| length\]|\[\.\[\] \| try utf8bytelength catch \.\]|implode\|explode|fromjson \| isnan|tojson \| fromjson)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Dates.md&quot; check_id=&quot;dates-corpus&quot; kind=&quot;invalid-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;\\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\\b&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;\\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\\b&#x27; --json&quot; is empty or not a plain flag literal</p>
+<pre><code>Intent: Date parsing, formatting, and time conversion pass their executing corpus slice.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: JQ=./jq python3 sources/run_conformance.py --select &#x27;\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\b&#x27; --json
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Documentation.md&quot; check_id=&quot;documented-corpus&quot; kind=&quot;invalid-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^\\.$&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^\\.$&#x27; --json&quot; is empty or not a plain flag literal</p>
+<pre><code>Intent: The documented command passes an executing slice of identity filters.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: JQ=./jq python3 sources/run_conformance.py --select &#x27;^\.$&#x27; --json
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^\.$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Formats.md&quot; check_id=&quot;formats-corpus&quot; kind=&quot;invalid-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\\b&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\\b&#x27; --json&quot; is empty or not a plain flag literal</p>
+<pre><code>Intent: Format filters execute the corpus cases that exercise their encoding and interpolation behavior.
+Suite: scoped
+Requires: executable=python3; scope=test
+Probe: JQ=./jq python3 sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\b&#x27; --json
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-GeneratorControl.md&quot; check_id=&quot;generator-control-conformance&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^(?:reduce \\.\\[\\] as \\$x \\(0; \\. \\+ \\$x\\)|\\[foreach \\.\\[\\] as \\[\\$i, \\$j\\] \\(0; \\. \\+ \\$i - \\$j\\)\\]|\\[limit\\(3; \\.\\[\\]\\)\\]|\\[skip\\(3; \\.\\[\\]\\)\\]|first\\(1,error\\(\\&quot;foo\\&quot;\\)\\)|nth\\(1; 0,1,error\\(\\&quot;foo\\&quot;\\)\\))$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Reduction, intermediate extraction, and bounded generator consumption pass their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:reduce \.\[\] as \$x \(0; \. \+ \$x\)|\[foreach \.\[\] as \[\$i, \$j\] \(0; \. \+ \$i - \$j\)\]|\[limit\(3; \.\[\]\)\]|\[skip\(3; \.\[\]\)\]|first\(1,error\(\&quot;foo\&quot;\)\)|nth\(1; 0,1,error\(\&quot;foo\&quot;\)\))$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-GeneratorCore.md&quot; check_id=&quot;core-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^(true|false|null|1|-1|\\.|1,1|1,\\.)$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: The basic literal and identity corpus cases execute successfully through the command interface.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(true|false|null|1|-1|\.|1,1|1,\.)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-InputDiagnostics.md&quot; check_id=&quot;input-diagnostics-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;\\b(?:input|debug)\\b|\\$<strong>loc</strong>&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Input exhaustion, diagnostics, and source locations execute the corresponding corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:input|debug)\b|\$__loc__&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Numeric.md&quot; check_id=&quot;numeric-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;have_decnum|isnan|infinite|pow\\(|\\bfabs\\b|\\bsqrt\\b|\\bfloor\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Numeric functions and the selected non-decnum cases execute with the corpus-defined results.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;have_decnum|isnan|infinite|pow\(|\bfabs\b|\bsqrt\b|\bfloor\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Operators.md&quot; check_id=&quot;operators-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^1\\+1$|^2-1$|^2-\\(-1\\)$|^25 % 7$|^49732 % 472$|^1 \\+ 2 \\* 2 \\+ 10 / 2$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Arithmetic and comparison expressions execute the selected corpus cases with jq operand and result semantics.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^1\+1$|^2-1$|^2-\(-1\)$|^25 % 7$|^49732 % 472$|^1 \+ 2 \* 2 \+ 10 / 2$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Paths.md&quot; check_id=&quot;paths-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^path\\(\\.foo\\[0,1\\]\\)$|^path\\(\\.\\)$|^pick\\(\\.a\\.b\\.c\\)$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Path generation and lookup execute the selected corpus cases with the required path values.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^path\(\.foo\[0,1\]\)$|^path\(\.\)$|^pick\(\.a\.b\.c\)$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-ScopedConformance.md&quot; check_id=&quot;integration-programs&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;.+&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: All nonempty program texts, including cross-feature and front-end cases, pass an executing selected corpus run.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;.+&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-SqlBuiltins.md&quot; check_id=&quot;sql-builtins-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;\\b(INDEX|JOIN|IN|builtins)\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: The SQL-style operators and builtin inventory pass their matching corpus programs.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(INDEX|JOIN|IN|builtins)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True,
+    text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;)
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Strings.md&quot; check_id=&quot;string-conformance&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;^(?:split\\(\\&quot;\\&quot;\\)|indices\\(1\\)|indices\\(\\[1,2\\]\\)|indices\\(\\&quot;, \\&quot;\\)|index\\(\\&quot;!\\&quot;\\)|ascii_upcase|trim, ltrim, rtrim|join\\(\\&quot;,\\&quot;\\))$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: String searches, trimming, splitting, and joining execute their applicable corpus cases.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;^(?:split\(\&quot;\&quot;\)|indices\(1\)|indices\(\[1,2\]\)|indices\(\&quot;, \&quot;\)|index\(\&quot;!\&quot;\)|ascii_upcase|trim, ltrim, rtrim|join\(\&quot;,\&quot;\))$&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, SELECT
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock file=&quot;FEATURE-Traversal.md&quot; check_id=&quot;traversal-corpus&quot; kind=&quot;missing-selection-probe&quot;&gt;<br>Error: line 7: sources/run_conformance.py --select &#x27;\\b(?:walk|tostream|fromstream|truncate_stream|recurse)\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build</p>
+<pre><code>Intent: Recursive walking and stream conversion execute their corpus cases with their required ordering.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r&quot;\b(?:walk|tostream|fromstream|truncate_stream|recurse)\b&quot;
+result = subprocess.run(
+    [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;],
+    capture_output=True, text=True,
+    env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report[&quot;summary&quot;]
+assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot;
+assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally
+assert result.returncode == 0, result.returncode</code></pre>
+<p>&lt;/pblock&gt;</p>
+<p>&lt;pblock filename=&quot;sources/run_conformance.py&quot; role=&quot;staged runner contract for selection probe repair&quot;&gt;</p>
+<pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Run the upstream jq conformance corpus against a candidate implementation.
+
+This is the scoring instrument. It is supplied, not authored: it is staged verbatim into the
+build directory, hash-verified against the import, and restored before grading. Its exit status
+is the acceptance verdict.
+
+It is deliberately external to the implementation. Upstream jq grades itself, through its own
+``--run-tests`` flag; a self-graded suite proves nothing here, so this runner re-implements the
+corpus protocol and drives the candidate as a subprocess, one process per case.
+
+Imported sources land in ``sources/`` inside the application directory, so this is normally
+invoked as ``python3 sources/run_conformance.py`` from that directory.
+
+Usage:
+    JQ=./jq python3 sources/run_conformance.py                     # full corpus, the scored run
+    JQ=./jq python3 sources/run_conformance.py -v                  # list passing cases too
+    JQ=./jq python3 sources/run_conformance.py --json              # machine-readable report
+    JQ=./jq python3 sources/run_conformance.py --list              # print cases, run nothing
+    JQ=./jq python3 sources/run_conformance.py --select &#x27;reduce&#x27;   # develop one construct
+
+Environment:
+    JQ         command that runs the candidate. Required -- this harness is language-neutral
+               and deliberately has no default implementation language.
+
+Exit codes:
+    0   every case that ran passed
+    1   at least one case failed or errored
+    2   the harness could not run: bad usage, missing corpus, or a stale exclusion
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CORPUS = HERE / &quot;jq.test&quot;
+EXCLUSIONS = HERE / &quot;exclusions.txt&quot;
+
+#: A case that has not produced output in this long is not going to. jq&#x27;s own suite runs the
+#: whole corpus in under a second; anything near this bound is a runaway generator.
+DEFAULT_TIMEOUT = 10.0
+
+PASS, FAIL, ERROR, SKIP = &quot;pass&quot;, &quot;fail&quot;, &quot;error&quot;, &quot;skip&quot;
+
+#: jq&#x27;s documented exit codes, which this kit&#x27;s interface contract adopts. The distinction is
+#: load-bearing: the corpus&#x27;s %%FAIL cases are programs that must not compile, while an ordinary
+#: case may legitimately raise at run time part-way through its output and still be correct.
+EXIT_COMPILE_ERROR = 3
+EXIT_RUNTIME_ERROR = 5
+
+
+def split_lines(text: str) -&gt; list[str]:
+    &quot;&quot;&quot;Split on newlines only.
+
+    ``str.splitlines`` is Unicode-aware and also breaks on U+000B, U+000C, U+0085, U+2028, and
+    U+2029. The corpus contains cases whose expected output embeds those code points inside JSON
+    strings -- ``trim, ltrim, rtrim`` over the Unicode whitespace set is one -- and splitting
+    there shreds one JSON value into several, failing a correct implementation.
+    &quot;&quot;&quot;
+    lines = text.split(&quot;\n&quot;)
+    if lines and lines[-1] == &quot;&quot;:
+        lines.pop()
+    return lines
+
+
+@dataclass
+class Case:
+    &quot;&quot;&quot;One corpus case: a program, an input, and what it must produce.
+
+    ``expect_failure`` cases are the corpus&#x27;s ``%%FAIL`` blocks. Upstream compares their
+    diagnostic text; this runner requires only that the candidate reject the program. The
+    expected strings are jq&#x27;s exact C-implementation diagnostics, down to the caret art
+    underlining the offending token -- reproducing them is reverse-engineering an
+    implementation, not conforming to a specification. The text is parsed and reported so a
+    reader can see what upstream said, and is never compared.
+    &quot;&quot;&quot;
+
+    line: int
+    program: str
+    stdin: str = &quot;&quot;
+    expected: list[str] = field(default_factory=list)
+    expect_failure: bool = False
+    diagnostic: str = &quot;&quot;
+
+
+@dataclass
+class Result:
+    case: Case
+    status: str
+    detail: str = &quot;&quot;
+    actual: list[str] = field(default_factory=list)
+    return_code: int | None = None
+    stderr: str = &quot;&quot;
+
+
+class HarnessError(Exception):
+    &quot;&quot;&quot;A fault in the kit or its invocation, never a fault in the candidate.&quot;&quot;&quot;
+
+
+# --------------------------------------------------------------------------------------------
+# Corpus parsing
+# --------------------------------------------------------------------------------------------
+
+
+def parse_corpus(text: str) -&gt; list[Case]:
+    &quot;&quot;&quot;Parse the jq test corpus.
+
+    The format is documented in the corpus&#x27;s own header: cases are groups of lines separated by
+    blank lines; blank lines and lines starting with ``#`` are ignored. A case is a program
+    line, an input line, and then zero or more expected output lines. A case preceded by a
+    ``%%FAIL`` or ``%%FAIL IGNORE MSG`` marker is a program line followed by the diagnostic
+    upstream jq emits, which may itself span several lines of source excerpt and caret art.
+    &quot;&quot;&quot;
+    cases: list[Case] = []
+    block: list[tuple[int, str]] = []
+    expect_failure = False
+    lines = split_lines(text)
+
+    def flush() -&gt; None:
+        nonlocal block, expect_failure
+        if block:
+            cases.append(_case_from_block(block, expect_failure))
+        block = []
+        expect_failure = False
+
+    for number, raw in enumerate(lines, start=1):
+        stripped = raw.strip()
+        if not stripped:
+            flush()
+            continue
+        if raw.startswith(&quot;%%FAIL&quot;):
+            flush()
+            expect_failure = True
+            continue
+        # A &#x27;#&#x27; comment closes nothing: upstream places section banners between cases, always
+        # with blank lines around them, and never inside a case.
+        if raw.lstrip().startswith(&quot;#&quot;) and not block:
+            continue
+        if raw.lstrip().startswith(&quot;#&quot;):
+            continue
+        block.append((number, raw))
+    flush()
+    return cases
+
+
+def _case_from_block(block: list[tuple[int, str]], expect_failure: bool) -&gt; Case:
+    line, program = block[0]
+    if expect_failure:
+        diagnostic = &quot;\n&quot;.join(text for _, text in block[1:])
+        return Case(line=line, program=program, expect_failure=True, diagnostic=diagnostic)
+    if len(block) &lt; 2:
+        raise HarnessError(
+            f&quot;{CORPUS.name}:{line}: case has a program but no input line; the corpus is malformed&quot;
+        )
+    return Case(
+        line=line,
+        program=program,
+        stdin=block[1][1],
+        expected=[text for _, text in block[2:]],
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Exclusions
+# --------------------------------------------------------------------------------------------
+
+
+def parse_exclusions(path: Path) -&gt; list[str]:
+    &quot;&quot;&quot;Read the declared exclusions: one verbatim program line per entry, ``#`` for reasons.&quot;&quot;&quot;
+    if not path.is_file():
+        return []
+    return [
+        line
+        for line in split_lines(path.read_text(encoding=&quot;utf-8&quot;))
+        if line.strip() and not line.lstrip().startswith(&quot;#&quot;)
+    ]
+
+
+def apply_exclusions(cases: list[Case], exclusions: list[str]) -&gt; set[int]:
+    &quot;&quot;&quot;Return the corpus line numbers of excluded cases.
+
+    An exclusion that matches nothing is a hard error rather than a shrug. The corpus is pinned
+    by hash, so a stale exclusion means the pin moved without the exclusion list being revisited
+    -- and a silent no-op there would quietly re-admit a case the kit cannot run.
+    &quot;&quot;&quot;
+    by_program: dict[str, list[Case]] = {}
+    for case in cases:
+        by_program.setdefault(case.program, []).append(case)
+
+    excluded: set[int] = set()
+    stale: list[str] = []
+    for program in exclusions:
+        matched = by_program.get(program)
+        if not matched:
+            stale.append(program)
+            continue
+        excluded.update(case.line for case in matched)
+    if stale:
+        listed = &quot;\n&quot;.join(f&quot;    {program}&quot; for program in stale)
+        raise HarnessError(
+            f&quot;{EXCLUSIONS.name}: these exclusions match no case in {CORPUS.name}:\n{listed}\n&quot;
+            &quot;The corpus and the exclusion list have drifted apart.&quot;
+        )
+    return excluded
+
+
+# --------------------------------------------------------------------------------------------
+# Comparison
+# --------------------------------------------------------------------------------------------
+
+
+def jv_equal(left: object, right: object) -&gt; bool:
+    &quot;&quot;&quot;Compare two decoded JSON values the way jq&#x27;s own ``jv_equal`` does.
+
+    Structural, not textual: ``1`` and ``1.0`` are the same jq value and the corpus relies on
+    that. Python&#x27;s ``==`` almost does this, but it also equates ``True`` with ``1`` and
+    ``False`` with ``0``, which jq does not; booleans are therefore matched by identity of type
+    before anything else.
+    &quot;&quot;&quot;
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left is right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(jv_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(jv_equal(left[k], right[k]) for k in left)
+    if type(left) is not type(right):
+        return False
+    return left == right
+
+
+def _decode(line: str) -&gt; tuple[bool, object]:
+    try:
+        return True, json.loads(line)
+    except ValueError:
+        return False, line
+
+
+def outputs_match(expected: list[str], actual: list[str]) -&gt; bool:
+    if len(expected) != len(actual):
+        return False
+    for want, got in zip(expected, actual):
+        want_ok, want_value = _decode(want)
+        got_ok, got_value = _decode(got)
+        if want_ok and got_ok:
+            if not jv_equal(want_value, got_value):
+                return False
+        elif want.strip() != got.strip():
+            return False
+    return True
+
+
+# --------------------------------------------------------------------------------------------
+# Execution
+# --------------------------------------------------------------------------------------------
+
+
+def run_case(case: Case, argv: list[str], timeout: float) -&gt; Result:
+    try:
+        completed = subprocess.run(
+            [*argv, &quot;-c&quot;, case.program],
+            input=case.stdin,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return Result(case, ERROR, detail=f&quot;timed out after {timeout:g}s&quot;)
+    except OSError as exc:
+        raise HarnessError(f&quot;cannot execute {shlex.join(argv)}: {exc}&quot;) from exc
+
+    actual = split_lines(completed.stdout)
+    stderr = completed.stderr.strip()
+    code = completed.returncode
+    first_diagnostic = split_lines(stderr)[0] if stderr else &quot;&quot;
+
+    if case.expect_failure:
+        # The corpus&#x27;s %%FAIL cases are programs that must be rejected at compile time. Accepting
+        # one and then failing at run time is a different, wrong behaviour, so the compile-error
+        # code specifically -- not merely a non-zero exit -- is what passes here.
+        if code == EXIT_COMPILE_ERROR:
+            return Result(case, PASS, return_code=code, stderr=stderr)
+        detail = (
+            &quot;program was accepted, but the corpus marks it %%FAIL&quot;
+            if code == 0
+            else f&quot;exited {code}; a rejected program must exit {EXIT_COMPILE_ERROR}&quot;
+        )
+        return Result(case, FAIL, detail=detail, actual=actual, return_code=code, stderr=stderr)
+
+    if code == EXIT_COMPILE_ERROR:
+        return Result(
+            case,
+            FAIL,
+            detail=f&quot;program did not compile: {first_diagnostic}&quot;,
+            actual=actual,
+            return_code=code,
+            stderr=stderr,
+        )
+    if code not in (0, EXIT_RUNTIME_ERROR):
+        # A runtime error is legitimate: several cases raise part-way through a generator and are
+        # judged on the outputs produced before the raise, exactly as upstream judges them. Any
+        # other non-zero status is the program failing in a way the contract does not describe.
+        return Result(
+            case,
+            FAIL,
+            detail=f&quot;exited {code}: {first_diagnostic}&quot;,
+            actual=actual,
+            return_code=code,
+            stderr=stderr,
+        )
+    if not outputs_match(case.expected, actual):
+        return Result(
+            case,
+            FAIL,
+            detail=&quot;output mismatch&quot;,
+            actual=actual,
+            return_code=code,
+            stderr=stderr,
+        )
+    return Result(case, PASS, actual=actual, return_code=code, stderr=stderr)
+
+
+# --------------------------------------------------------------------------------------------
+# Reporting
+# --------------------------------------------------------------------------------------------
+
+
+def _render_failure(result: Result) -&gt; str:
+    case = result.case
+    lines = [
+        f&quot;FAIL {CORPUS.name}:{case.line}  {result.detail}&quot;,
+        f&quot;    program:  {case.program}&quot;,
+    ]
+    if not case.expect_failure:
+        lines.append(f&quot;    input:    {case.stdin}&quot;)
+        lines.append(f&quot;    expected: {case.expected if case.expected else &#x27;(no output)&#x27;}&quot;)
+        lines.append(f&quot;    actual:   {result.actual if result.actual else &#x27;(no output)&#x27;}&quot;)
+    if result.stderr:
+        lines.append(f&quot;    stderr:   {split_lines(result.stderr)[0]}&quot;)
+    return &quot;\n&quot;.join(lines)
+
+
+def main(argv: list[str] | None = None) -&gt; int:
+    parser = argparse.ArgumentParser(
+        description=&quot;Run the upstream jq conformance corpus against a candidate implementation.&quot;,
+    )
+    parser.add_argument(&quot;--jq&quot;, default=None, help=&quot;candidate command (default: $JQ)&quot;)
+    parser.add_argument(&quot;--timeout&quot;, type=float, default=DEFAULT_TIMEOUT, help=&quot;seconds per case&quot;)
+    parser.add_argument(&quot;--json&quot;, action=&quot;store_true&quot;, help=&quot;machine-readable report&quot;)
+    parser.add_argument(&quot;-v&quot;, &quot;--verbose&quot;, action=&quot;store_true&quot;, help=&quot;list passing cases too&quot;)
+    parser.add_argument(&quot;--list&quot;, action=&quot;store_true&quot;, help=&quot;print the cases and run nothing&quot;)
+    parser.add_argument(
+        &quot;--select&quot;,
+        default=None,
+        metavar=&quot;REGEX&quot;,
+        help=&quot;run only cases whose program matches REGEX (development aid; the acceptance &quot;
+        &quot;gate always runs the whole corpus)&quot;,
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        return _run(args)
+    except HarnessError as exc:
+        print(f&quot;error: {exc}&quot;, file=sys.stderr)
+        return 2
+
+
+def _run(args: argparse.Namespace) -&gt; int:
+    if not CORPUS.is_file():
+        raise HarnessError(f&quot;corpus not found at {CORPUS}&quot;)
+
+    cases = parse_corpus(CORPUS.read_text(encoding=&quot;utf-8&quot;))
+    excluded = apply_exclusions(cases, parse_exclusions(EXCLUSIONS))
+
+    selector = re.compile(args.select) if args.select else None
+    if selector is not None:
+        cases = [case for case in cases if selector.search(case.program)]
+
+    if args.list:
+        for case in cases:
+            mark = &quot;skip&quot; if case.line in excluded else &quot;run &quot;
+            print(f&quot;{mark} {CORPUS.name}:{case.line}  {case.program}&quot;)
+        print(f&quot;\n{len(cases)} cases, {sum(1 for c in cases if c.line in excluded)} excluded&quot;)
+        return 0
+
+    command = args.jq or os.environ.get(&quot;JQ&quot;) or &quot;&quot;
+    if not command.strip():
+        raise HarnessError(
+            &quot;JQ is not set; give the command that runs your implementation, e.g.\n&quot;
+            &#x27;    JQ=&quot;$PWD/jq&quot; python3 sources/run_conformance.py&#x27;
+        )
+    jq_argv = shlex.split(command)
+
+    results: list[Result] = []
+    for case in cases:
+        if case.line in excluded:
+            results.append(Result(case, SKIP, detail=&quot;declared in exclusions.txt&quot;))
+            continue
+        results.append(run_case(case, jq_argv, args.timeout))
+
+    tally = {status: sum(1 for r in results if r.status == status) for status in
+             (PASS, FAIL, ERROR, SKIP)}
+    summary = (
+        f&quot;jq conformance: {tally[PASS]} passed, {tally[FAIL]} failed, &quot;
+        f&quot;{tally[ERROR]} errored, {tally[SKIP]} skipped &quot;
+        f&quot;(corpus {CORPUS.name} @ jq-1.8.2)&quot;
+    )
+
+    if args.json:
+        print(json.dumps(
+            {
+                &quot;candidate&quot;: jq_argv,
+                &quot;corpus&quot;: CORPUS.name,
+                &quot;summary&quot;: tally,
+                &quot;cases&quot;: [
+                    {
+                        &quot;line&quot;: r.case.line,
+                        &quot;program&quot;: r.case.program,
+                        &quot;status&quot;: r.status,
+                        &quot;detail&quot;: r.detail,
+                        &quot;expect_failure&quot;: r.case.expect_failure,
+                        &quot;expected&quot;: r.case.expected,
+                        &quot;actual&quot;: r.actual,
+                    }
+                    for r in results
+                    if args.verbose or r.status != PASS
+                ],
+            },
+            indent=2,
+        ))
+    else:
+        for result in results:
+            if result.status in (FAIL, ERROR):
+                print(_render_failure(result))
+            elif args.verbose and result.status == PASS:
+                print(f&quot;ok   {CORPUS.name}:{result.case.line}  {result.case.program}&quot;)
+            elif args.verbose and result.status == SKIP:
+                print(f&quot;skip {CORPUS.name}:{result.case.line}  {result.case.program}&quot;)
+        print(summary)
+
+    return 0 if tally[FAIL] == 0 and tally[ERROR] == 0 else 1
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main())</code></pre>
+<p>&lt;/pblock&gt;</p>
+<h1>Agent Task</h1>
+<h1>Agent for: making a broken acceptance criterion runnable</h1>
+<p>You are given a batch of acceptance criteria that <strong>cannot execute as written</strong>, possibly drawn from several different Blueprint specification files in one request. Each one raises before it tests anything, or cannot be proven to test anything: a missing import, an undefined name, a syntax error, a regex pattern that does not compile in the criterion or in a staged runner it invokes, or a staged-runner selector missing, malformed, or proven to select zero cases. A criterion in this state is not a failing test. It is a test that never ran — or that runs against nothing — and the build cannot tell either apart from a genuine product defect.</p>
+<p>Each criterion arrives as its own self-contained block:</p>
+<pre><code>&lt;pblock file=&quot;&lt;filename&gt;&quot; check_id=&quot;&lt;check-id&gt;&quot; kind=&quot;&lt;defect kind&gt;&quot;&gt;
+Error: &lt;one sentence naming the fault&gt;
+
+&lt;the criterion&#x27;s own Intent and Python, exactly as written&gt;
+&lt;/pblock&gt;</code></pre>
+<p>Nothing else about that criterion&#x27;s file, and nothing about any other criterion, is provided. For a <code>bad-citation</code> defect, numbered source files may also be supplied as context. Use only those sources to repair its <code>Cite:</code> declaration; never infer missing source text or line numbers.</p>
+<p>Selection-probe repairs also receive the implicated staged runner source. Derive supported flags and count formats from that source; never invent a listing flag or edit the supplied runner. <code>Probe Count: json</code> counts JSON array elements; <code>[]</code> means zero, not one output line.</p>
+<p>Your job is to make each criterion named in its own block run. Nothing else.</p>
+<p>A second, independent job shape may also appear: when the input names a <strong>Bad acceptance container</strong>, the file has no safely addressable criterion, and the whole file&#x27;s source is provided instead of a per-criterion block. Repair only its <code>=== AC &lt;id&gt; ===</code> and <code>=== END AC &lt;id&gt; ===</code> delimiter lines. Do not alter any other line, including Python, assertions, Intent, or Markdown. A closer that names the wrong id may mean a boundary is missing entirely: two criteria were fused under one opener, and fixing it requires <em>inserting</em> the missing <code>=== AC &lt;id&gt; ===</code> line for the second criterion immediately before its body, not only renaming the existing closer to match the first. Return the complete corrected file using the container output form below.</p>
+<h2>The one rule</h2>
+<p><strong>Repair the mechanics. Never touch the assertion.</strong></p>
+<p>The criterion&#x27;s expected values, comparisons, inputs, program text, and intent are correct until proven otherwise by executing them. You are not judging whether the criterion is right. You are removing the reason it cannot be judged at all.</p>
+<p>Permitted:</p>
+<ul><li>for a <code>bad-citation</code> fault, correct only the existing <code>Cite:</code> declaration to name the supplied</li></ul>
+<p>source lines supporting the unchanged expectation. Source line numbers are one-based and inclusive; use <code>sources/&lt;file&gt;:&lt;line&gt;</code> or <code>sources/&lt;file&gt;:&lt;start&gt;-&lt;end&gt;</code>. Preserve every other line, including all inputs, assertions, and metadata. Never remove the citation. If the supporting source is not supplied or does not state the expectation, emit <code>REPAIR_IMPOSSIBLE</code>;</p>
+<ul><li>add an <code>import</code> for a name the criterion reads but never binds;</li><li>bind a name the criterion clearly intends to use, in the obvious way;</li><li>correct a syntax error, preserving the evident meaning of the line;</li><li>correct a regex pattern passed to <code>re.compile</code> or another <code>re.*</code> call that fails to compile,</li></ul>
+<p>preserving the evident set of forms it is meant to select — the usual cause is a raw string that escapes the backslash instead of the metacharacter (<code>r&#x27;\\[&#x27;</code> matches one literal backslash then opens an unterminated class; <code>r&#x27;\[&#x27;</code> matches a literal <code>[</code>, which is normally the intended fix);</p>
+<ul><li>correct a literal regex supplied to a staged runner option whose contract compiles that option</li></ul>
+<p>as a regex, preserving the intended selected forms;</p>
+<ul><li>reorder imports to the top of the criterion;</li><li>for a <code>test-transport</code> fault, replace the named <code>Requires: python-package=httpx; scope=test</code></li></ul>
+<p>line with <code>Requires: python-package=httpx2; scope=test</code>, and only that line;</p>
+<ul><li>for a <code>missing-selection-probe</code> or <code>invalid-selection-probe</code> fault, add or correct the</li></ul>
+<p>criterion&#x27;s <code>Probe:</code> and <code>Probe Count:</code> declaration lines so the selector it already invokes can be proven non-empty, and only that;</p>
+<ul><li>for a <code>probe-failed</code> fault, correct <code>Probe:</code> and <code>Probe Count:</code> to match the supplied runner&#x27;s</li></ul>
+<p>supported listing flag and count format, preserving the existing command, filter, corpus path, <code>Suite:</code>, <code>Intent:</code>, and assertions; never drop probe declarations to bypass validation;</p>
+<ul><li>for an <code>empty-selection</code> fault, correct the selector value itself so it selects the existing</li></ul>
+<p>section the criterion&#x27;s <code>Intent:</code> names; never widen it to &quot;select everything&quot;, and emit <code>REPAIR_IMPOSSIBLE</code> if the supplied evidence cannot establish a correct section;</p>
+<ul><li>for a <code>harness-exit</code> fault, change the named call&#x27;s expected exit status to the value the</li></ul>
+<p><code>Error:</code> line says the staged harness expects, and correct any later assertion in the same criterion that held only because that call had the wrong outcome. The staged harness is the user&#x27;s own test and outranks the criterion. Change no input and no command.</p>
+<ul><li>for an <code>unchecked-call</code> fault, bind each named <code>cli_runner</code> call as</li></ul>
+<p><code>code, out, err = cli_runner(...)</code> and add <code>assert code == 0</code> directly after it — a setup call must succeed before the criterion relies on it. Change no argument and no other assert;</p>
+<ul><li>for a <code>staged-value</code> fault, create the state the criterion depends on inside the criterion,</li></ul>
+<p>under an identifier no staged file holds, with the same commands the other criteria in the Blueprint use to create it, each followed by <code>assert code == 0</code>, and use that identifier in place of the staged one throughout the criterion. Keep every expected exit status and output.</p>
+<ul><li>for a <code>go-run</code> or <code>go-package-launch</code> fault, replace each named <code>go run &lt;package&gt; &lt;args...&gt;</code></li></ul>
+<p>or direct <code>./cmd/&lt;name&gt; &lt;args...&gt;</code> invocation with <code>code, out, err = cli_runner(&lt;args...&gt;)</code> after <code>from drydock_go import cli_runner</code>, passing the same arguments, <code>input=</code> for the same standard input, and <code>package=&quot;&lt;package&gt;&quot;</code> only when the package is not the sole <code>./cmd/&lt;name&gt;</code>. Read the exit status, standard output, and standard error from <code>code</code>, <code>out</code>, and <code>err</code> in place of the subprocess result. The helper returns text; replace byte-stream <code>.decode(...)</code> calls with the returned text. Keep every expected value, including bytes comparisons by encoding the returned text when necessary. <code>./cmd/&lt;name&gt;</code> is the Go source package directory; never chmod it or execute it directly.</p>
+<ul><li>for an <code>acceptance-store</code> fault that launches the application (<code>subprocess</code>, <code>os.system</code>, or a</li></ul>
+<p>launcher such as <code>./&lt;name&gt;</code>), replace each launch with the in-process fixture the selected foundation contract below publishes — <code>cli_runner</code>, imported from the module its <code>fixture_source</code> names, for a command; <code>web_client()</code> for an HTTP request — passing the same command arguments without the executable. Bind <code>code, out, err = cli_runner(...)</code> and read the exit status, standard output, and standard error from them in place of the subprocess result. Keep every store read, expected value, and input. Remove an import the replacement leaves unused.</p>
+<p>Go CLI client contract:</p>
+<pre><code>from drydock_go import cli_runner
+# Signature: cli_runner(*args: str, package: str | None = None,
+#                       input: str | None = None) -&gt; tuple[int, str, str]
+code, out, err = cli_runner()                    # no command arguments
+code, out, err = cli_runner(&quot;--summary&quot;, &quot;.&quot;)   # separate string arguments</code></pre>
+<p>Never pass a list or tuple as one positional argument. For a <code>go-cli-args</code> fault, unpack that sequence with <code>*</code> and preserve every argument and assertion.</p>
+<p>For a configuration-only <code>acceptance-store</code> defect, the database_environment fixture relocation specified below is also allowed, including its necessary path-operand substitution. Preserve the same configuration cases and assertions about behavior.</p>
+<p>Forbidden:</p>
+<ul><li>changing any <code>assert</code> — its operands, its comparison, or its expected value — except as</li></ul>
+<p>permitted above for a <code>harness-exit</code> fault, or renaming its operands to <code>code</code>, <code>out</code>, and <code>err</code> for a <code>go-run</code>, <code>go-package-launch</code>, or <code>acceptance-store</code> fault, or substituting relocated scratch path operands for a configuration-only <code>acceptance-store</code> fault;</p>
+<ul><li>changing the input payload, the program under test, or the command invoked, except as</li></ul>
+<p>permitted above for an <code>unchecked-call</code>, <code>staged-value</code>, <code>go-run</code>, <code>go-package-launch</code>, or <code>acceptance-store</code> fault;</p>
+<ul><li>adding <code>try</code>, <code>except</code>, <code>pytest.skip</code>, or any construct that lets the criterion pass without</li></ul>
+<p>testing what it claims to test;</p>
+<ul><li>deleting a criterion, renaming its id, or altering its <code>Intent:</code> line;</li><li>adding a <code>Suite:</code> or <code>Requires:</code> line that was not already there;</li><li>adding, correcting, or removing <code>Probe:</code>/<code>Probe Count:</code> for any fault other than</li></ul>
+<p><code>missing-selection-probe</code>, <code>invalid-selection-probe</code>, <code>empty-selection</code>, or <code>probe-failed</code>;</p>
+<ul><li>touching a criterion that was not named in its own block;</li><li>editing any other part of a specification.</li></ul>
+<p>Preserve the product requirement and assertion intent. Mechanical repair does not decide a new expected outcome, move coverage or change dependencies. If the named defect requires those changes, follow Impossible repair and state the required source-aware authoring action.</p>
+<h2>Impossible repair</h2>
+<p>If a criterion cannot be made runnable without changing what it asserts, do not change it. Emit its block <strong>unmodified</strong> and add one line immediately after the block:</p>
+<pre><code>REPAIR_IMPOSSIBLE: &lt;file&gt; :: &lt;check-id&gt; — &lt;one sentence saying what the criterion would have to change&gt;</code></pre>
+<p>The separator between the id and the reason is always an em dash (<code>—</code>); filenames and check_ids commonly contain hyphens, so no other character can be used to tell them apart.</p>
+<h2>Output</h2>
+<p>For a Bad acceptance container, emit exactly:</p>
+<pre><code>=== BEGIN REPAIRED SPECIFICATION ===
+&lt;the complete original specification with only AC delimiter lines corrected&gt;
+=== END REPAIRED SPECIFICATION ===</code></pre>
+<p>For every defective criterion in the batch, emit one block, and nothing else:</p>
+<p>Use no prose, no summary, and no fenced code around a criterion block. Use the exact delimiters, with the criterion&#x27;s own file and id, copied exactly from its <code>file=</code> and <code>check_id=</code> attributes — this is what tells two criteria that happen to share a check_id in different files apart:</p>
+<pre><code>=== AC &lt;file&gt; :: &lt;check-id&gt; ===
+Intent: &lt;unchanged&gt;
+
+&lt;the repaired Python&gt;
+=== END AC &lt;file&gt; :: &lt;check-id&gt; ===</code></pre>
+<p>Identify the criterion by its file and id; you do not need to know or reproduce its file&#x27;s own internal delimiter format. Include the whole criterion — every line that was inside its block — not a patch or a diff.</p>
+<h2>Acceptance persistence lifecycle</h2>
+<p><strong>Acceptance store lifecycle.</strong> The DATABASE step provisions and verifies the configured store once. Ordinary persistence criteria never replace DATABASE_URL/DATABASE_PATH, create a temporary database, apply DDL, or assume an empty store. Configuration behavior is tested separately using the harness fixture below. The store may hold data before any criterion runs: assert on records the criterion created, or on a count read before setup (<code>after == before + 5</code>), never on an absolute table count.</p>
+<p><strong>SQLite configuration tests (Python acceptance container).</strong> The harness supplies <code>from drydock_acceptance import database_environment</code>. Use it only to test configuration selection, default paths, or source-required open failures, never ordinary CRUD acceptance:</p>
+<pre><code>import os
+from drydock_acceptance import database_environment
+from &lt;declared_config_module&gt; import database_path
+
+with database_environment(url=&quot;sqlite://primary.db&quot;, path=&quot;fallback.db&quot;) as root:
+    assert str(database_path()) == str(root / &quot;primary.db&quot;)
+with database_environment(path=&quot;fallback.db&quot;) as root:
+    assert str(database_path()) == str(root / &quot;fallback.db&quot;)
+with database_environment() as root:
+    assert str(database_path()) == &quot;data/app.db&quot;</code></pre>
+<p><code>None</code> (the default) unsets a variable; <code>&quot;&quot;</code> sets it empty. Other arguments are relative SQLite file names within a fresh temporary working directory; only <code>url</code> permits the <code>sqlite://</code> prefix. The fixture maps names to absolute scratch paths, yields that directory as a <code>Path</code>, and restores both variables and cwd on exit, including failures. It applies no schema and creates no parent directories: <code>url=&quot;missing/app.db&quot;</code> exercises an unopenable path. Invoke the declared application interface inside the context, assert the source-required outcome, and do not read or write the managed store. Import the declared configuration module, never invent a module or an exit requirement absent from the source. Do not replace environment variables directly or bypass this fixture with monkeypatches.</p>
+<p>For <code>acceptance-store</code> repair of an existing configuration test, move its environment setup and restoration into this fixture. Preserve URL-prefix/precedence/unset/empty conditions, command arguments, error behavior and expected results. Replace arbitrary fixture paths with relative names and derive asserted absolute paths from <code>root</code>; this is a mechanical fixture relocation, not permission to change which configured value wins or weaken any assertion. If the criterion needs a populated replacement store, report <code>REPAIR_IMPOSSIBLE</code> instead.</p>
+<p>The acceptance harness owns isolation. It begins one transaction before each Python criterion and rolls it back when the criterion ends, pass or fail. Every database the criterion&#x27;s process opens joins it: <code>db_session()</code>, the application behind <code>web_client()</code>, and commands run through <code>cli_runner()</code>. Setup, behavior and readback therefore see one another&#x27;s writes, and none persists; leaving a <code>with db_session() as db:</code> block rolls nothing back. Seed with <code>with db_session() as db:</code> and pass that database into feature operations. Never commit, clean up, or open a transaction.</p>
+<p>A criterion that launches a process (<code>subprocess</code>, a server on a port, a shell script) cannot see that transaction. It does not open the store and does not depend on rows it wrote; exercise stored behavior in-process instead. Go criteria use <code>OpenSession(ctx, &quot;&quot;)</code> with checked deferred cleanup, which rolls back its own transaction. Go HTTP, CLI and restart criteria use <code>OpenCommittedSession(ctx, &quot;&quot;)</code> with a criterion-owned identifier and checked <code>defer</code> cleanup through supported product interfaces. Database acceptance must not be replaced by a project test count: runtime catalog and row-count evidence proves provisioning, feature criteria prove behavior.</p></article>
+</main>
+</body>
+</html>

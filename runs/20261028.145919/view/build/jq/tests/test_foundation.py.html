@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_foundation.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_foundation.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_foundation.py">Raw file</a></div></header>
+<article class="doc"><pre>import io
+
+import pytest
+
+from jq_interpreter.errors import CompileError, RuntimeError as JqRuntimeError
+from jq_interpreter.evaluator import Environment, evaluate
+from jq_interpreter.lexer import Token, tokenize
+from jq_interpreter.parser import Program, parse
+
+
+def test_foundation_errors_are_distinct_exception_types():
+    assert issubclass(CompileError, Exception)
+    assert issubclass(JqRuntimeError, Exception)
+    assert CompileError is not JqRuntimeError
+    assert not issubclass(CompileError, JqRuntimeError)
+    assert not issubclass(JqRuntimeError, CompileError)
+
+
+def test_tokenize_preserves_order_and_locations():
+    assert list(tokenize(&quot;a\n b&quot;)) == [
+        Token(&quot;IDENT&quot;, &quot;a&quot;, 1, 1),
+        Token(&quot;IDENT&quot;, &quot;b&quot;, 2, 2),
+    ]
+
+
+def test_parse_returns_program_ast():
+    ast = parse(&quot;.&quot;)
+    assert isinstance(ast, Program)
+    assert ast.source == &quot;.&quot;
+    assert [token.value for token in ast.tokens] == [&quot;.&quot;]
+
+
+def test_parse_rejects_non_text_source():
+    with pytest.raises(CompileError):
+        parse(None)  # type: ignore[arg-type]
+
+
+def test_environment_is_lexically_scoped_without_mutating_parent():
+    parent = Environment({&quot;outer&quot;: 1, &quot;shared&quot;: &quot;parent&quot;})
+    child = parent.child(shared=&quot;child&quot;, inner=2)
+    assert parent.get(&quot;shared&quot;) == &quot;parent&quot;
+    assert child.get(&quot;outer&quot;) == 1
+    assert child.get(&quot;shared&quot;) == &quot;child&quot;
+    assert child.get(&quot;inner&quot;) == 2
+
+
+def test_evaluate_returns_lazy_identity_stream():
+    results = evaluate(parse(&quot;.&quot;), {&quot;ok&quot;: True})
+    assert iter(results) is results
+    assert list(results) == [{&quot;ok&quot;: True}]
+
+
+def test_command_boundary_is_importable():
+    from jq_interpreter.command import main
+
+    output = io.StringIO()
+    assert main([&quot;-c&quot;, &quot;.&quot;], io.StringIO(&quot;1\n&quot;), output, io.StringIO()) == 0
+    assert output.getvalue() == &quot;1\n&quot;
+</pre></article>
+</main>
+</body>
+</html>

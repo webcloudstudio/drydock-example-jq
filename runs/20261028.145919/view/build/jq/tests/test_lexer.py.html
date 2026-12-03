@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_lexer.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_lexer.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_lexer.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import CompileError
+from jq_interpreter.lexer import Token, tokenize
+
+
+def test_lexer_locations_ignore_comments_and_whitespace():
+    tokens = list(tokenize(&quot;1 # comment\n2&quot;))
+    numbers = [token for token in tokens if token.kind == &quot;LITERAL&quot;]
+    assert [token.value for token in numbers] == [1, 2]
+    assert [(token.line, token.column) for token in numbers] == [(1, 1), (2, 1)]
+
+
+def test_lexer_recognizes_keywords_operators_and_namespaced_bindings():
+    tokens = list(tokenize(&quot;def f: .foo as $ns::value | .; reduce . as $x (0; .);&quot;))
+    assert [token.kind for token in tokens] == [
+        &quot;DEF&quot;, &quot;IDENT&quot;, &quot;:&quot;, &quot;FIELD&quot;, &quot;AS&quot;, &quot;BINDING&quot;, &quot;|&quot;, &quot;.&quot;, &quot;;&quot;,
+        &quot;REDUCE&quot;, &quot;.&quot;, &quot;AS&quot;, &quot;BINDING&quot;, &quot;(&quot;, &quot;LITERAL&quot;, &quot;;&quot;, &quot;.&quot;, &quot;)&quot;, &quot;;&quot;,
+    ]
+    assert tokens[3].value == &quot;foo&quot;
+    assert tokens[5].value == &quot;ns::value&quot;
+
+
+def test_lexer_decodes_numbers_formats_and_string_escapes():
+    assert list(tokenize(&#x27;@csv 1.25e2 &quot;line\\n\\u0041&quot;&#x27;)) == [
+        Token(&quot;FORMAT&quot;, &quot;csv&quot;, 1, 1),
+        Token(&quot;LITERAL&quot;, 125.0, 1, 6),
+        Token(&quot;QQSTRING_START&quot;, &#x27;&quot;&#x27;, 1, 13),
+        Token(&quot;QQSTRING_TEXT&quot;, &quot;line\nA&quot;, 1, 14),
+        Token(&quot;QQSTRING_END&quot;, &#x27;&quot;&#x27;, 1, 26),
+    ]
+
+
+def test_lexer_emits_interpolation_boundaries_and_nested_delimiters():
+    tokens = list(tokenize(&#x27;&quot;hello \\(.[0])!&quot;&#x27;))
+    assert [(token.kind, token.value) for token in tokens] == [
+        (&quot;QQSTRING_START&quot;, &#x27;&quot;&#x27;), (&quot;QQSTRING_TEXT&quot;, &quot;hello &quot;),
+        (&quot;QQSTRING_INTERP_START&quot;, &quot;\\(&quot;), (&quot;.&quot;, &quot;.&quot;), (&quot;[&quot;, &quot;[&quot;),
+        (&quot;LITERAL&quot;, 0), (&quot;]&quot;, &quot;]&quot;), (&quot;QQSTRING_INTERP_END&quot;, &quot;)&quot;),
+        (&quot;QQSTRING_TEXT&quot;, &quot;!&quot;), (&quot;QQSTRING_END&quot;, &#x27;&quot;&#x27;),
+    ]
+
+
+@pytest.mark.parametrize(&quot;source&quot;, [r&#x27;&quot;\v&quot;&#x27;, &quot;(&quot;, &quot;]&quot;, &#x27;&quot;bad\\u12&quot;&#x27;, &#x27;&quot;unterminated&#x27;])
+def test_lexer_rejects_invalid_escapes_strings_and_delimiters(source):
+    with pytest.raises(CompileError):
+        list(tokenize(source))
+
+
+def test_lexer_supports_backslash_continued_comments():
+    assert [token.value for token in tokenize(&quot;1 # ignored\\\ncomment\n2&quot;)] == [1, 2]
+</pre></article>
+</main>
+</body>
+</html>

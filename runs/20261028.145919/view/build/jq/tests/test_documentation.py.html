@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_documentation.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_documentation.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_documentation.py">Raw file</a></div></header>
+<article class="doc"><pre>import json
+import subprocess
+from pathlib import Path
+
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_readme_documents_command_contract() -&gt; None:
+    readme = (ROOT / &quot;README.md&quot;).read_text(encoding=&quot;utf-8&quot;)
+    for required in (&quot;./jq -c &#x27;&lt;program&gt;&#x27;&quot;, &quot;standard input&quot;, &quot;standard output&quot;, &quot;`0`&quot;, &quot;`3`&quot;, &quot;`5`&quot;, &quot;sh sources/full_test.sh&quot;):
+        assert required in readme
+
+
+def test_documented_command_round_trips_json() -&gt; None:
+    value = {&quot;items&quot;: [1, 2]}
+    result = subprocess.run(
+        [str(ROOT / &quot;jq&quot;), &quot;-c&quot;, &quot;.&quot;],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == value
+
+
+def test_command_distinguishes_compile_and_runtime_errors() -&gt; None:
+    compile_result = subprocess.run(
+        [str(ROOT / &quot;jq&quot;), &quot;-c&quot;, &quot;(&quot;], capture_output=True, text=True, check=False
+    )
+    runtime_result = subprocess.run(
+        [str(ROOT / &quot;jq&quot;), &quot;-c&quot;, &quot;error&quot;], input=&quot;1\n&quot;, capture_output=True, text=True, check=False
+    )
+    assert compile_result.returncode == 3
+    assert runtime_result.returncode == 5
+</pre></article>
+</main>
+</body>
+</html>

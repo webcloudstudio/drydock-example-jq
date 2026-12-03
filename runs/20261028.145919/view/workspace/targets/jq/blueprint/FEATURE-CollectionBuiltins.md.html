@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-CollectionBuiltins.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-CollectionBuiltins.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-CollectionBuiltins.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Collection Builtins</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Transform, compare, and organize jq arrays and objects.</td></tr><tr><td>Depends On</td><td>FEATURE-Conversion.md</td></tr><tr><td>Provides</td><td>jq collection builtins</td></tr><tr><td>Consumes</td><td>jq type and conversion builtins</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide the collection filters described by the manual and the definitions in <code>sources/builtin.jq</code>.</p>
+<h2>Behavior</h2>
+<p>Implement <code>map</code>, <code>map_values</code>, <code>select</code>, type selectors, keys and membership operations, entries conversion, addition and containment, sorting, grouping, uniqueness, extrema, reverse, flatten, transpose, combinations, binary search, and related collection utilities exercised by the corpus.</p>
+<p><code>map</code> collects every result for every element. <code>map_values</code> uses the first update result and removes a value when the update is empty. Sorting and grouping use jq&#x27;s total value ordering and evaluate filter keys as ordered streams. Containment recursively follows jq&#x27;s array and object rules. Preserve argument Cartesian products, stable result order where specified, empty inputs, and jq errors and depth boundaries.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC collection-builtins-conformance ===<br>Intent: Collection transformations, ordering, membership, and containment pass their applicable corpus cases.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list</p>
+<p>import os import re import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>SELECT = r&quot;^(?:sort|unique|flatten|flatten\(0\)|flatten\(2\)|transpose|to_entries|from_entries|map\(has\(2\)\)|map\(keys\)|map_values\(\.\+1\)|contains\(\&quot;bar\&quot;\))$&quot; cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) selected = [case for case in cases if re.search(SELECT, case.program)] results = [ harness.Result(case, harness.SKIP) if case.line in excluded else harness.run_case(case, [os.path.abspath(&quot;jq&quot;)], harness.DEFAULT_TIMEOUT) for case in selected ] tally = {status: sum(result.status == status for result in results) for status in (harness.PASS, harness.FAIL, harness.ERROR, harness.SKIP)} for result in results: if result.status in (harness.FAIL, harness.ERROR): print(harness._render_failure(result)) assert sum(tally.values()) &gt; 0, SELECT assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally === END AC collection-builtins-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not mutate any file under <code>sources/</code>.</li><li>Preserve jq value ordering and generator semantics rather than Python&#x27;s default mixed-type ordering.</li><li>Cross-feature cases requiring later builtins remain covered by scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

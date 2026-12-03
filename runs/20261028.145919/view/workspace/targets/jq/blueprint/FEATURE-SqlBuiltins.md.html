@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-SqlBuiltins.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-SqlBuiltins.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-SqlBuiltins.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: SQL-Style Builtins and Inventory</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Provide SQL-style stream operations and the builtin function inventory.</td></tr><tr><td>Depends On</td><td>FEATURE-InputDiagnostics.md</td></tr><tr><td>Provides</td><td>jq SQL-style builtins and inventory</td></tr><tr><td>Consumes</td><td>jq input and diagnostic builtins</td></tr></tbody></table></div>
+<h2>Purpose and behavior</h2>
+<p>The interpreter provides <code>INDEX(stream; index_expression)</code> and <code>INDEX(index_expression)</code>, producing an object keyed by the string conversion of each row&#x27;s index expression. The one-argument form uses the input&#x27;s elements as its stream.</p>
+<p><code>JOIN</code> supports the two-, three-, and four-argument forms described in the manual. It pairs each stream value with the indexed value at its computed key, using null for a missing key; the four-argument form applies the join expression to each pair. <code>IN</code> supports its one- and two-argument forms and tests stream membership using jq equality.</p>
+<p><code>builtins</code> emits an array of supported builtin names in <code>name/arity</code> form, with separate entries for distinct arities. Preserve argument evaluation, stream order, and short-circuit behavior defined by the manual and <code>sources/builtin.jq</code>.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC sql-builtins-corpus ===<br>Intent: The SQL-style operators and builtin inventory pass their matching corpus programs.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;\b(INDEX|JOIN|IN|builtins)\b&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC sql-builtins-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use the Python standard library only; do not invoke or bind an external jq implementation.</li><li>Keep staged source assets unchanged.</li></ul></article>
+</main>
+</body>
+</html>

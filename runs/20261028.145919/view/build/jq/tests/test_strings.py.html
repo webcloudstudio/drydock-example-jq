@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_strings.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_strings.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_strings.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def result(program, value):
+    return list(evaluate(parse(program), value))
+
+
+@pytest.mark.parametrize(&quot;program,value,expected&quot;, [
+    (&#x27;startswith(&quot;é&quot;)&#x27;, &quot;élan&quot;, [True]),
+    (&#x27;endswith(&quot;an&quot;)&#x27;, &quot;élan&quot;, [True]),
+    (&#x27;ltrimstr(&quot;foo&quot;)&#x27;, &quot;foobar&quot;, [&quot;bar&quot;]),
+    (&#x27;rtrimstr(&quot;bar&quot;)&#x27;, &quot;foobar&quot;, [&quot;foo&quot;]),
+    (&#x27;trimstr(&quot;foo&quot;)&#x27;, &quot;foobarfoo&quot;, [&quot;bar&quot;]),
+    (&#x27;trim&#x27;, &quot; \u00a0abc\u3000 &quot;, [&quot;abc&quot;]),
+    (&#x27;ascii_downcase&#x27;, &quot;AéZ&quot;, [&quot;aéz&quot;]),
+    (&#x27;join(&quot;,&quot;)&#x27;, [&quot;a&quot;, 1, True, None, False], [&quot;a,1,true,,false&quot;]),
+    (&#x27;indices(&quot;o&quot;)&#x27;, &quot;🇬🇧oo&quot;, [[2, 3]]),
+    (&#x27;split(&quot;&quot;)&#x27;, &quot;é中&quot;, [[&quot;é&quot;, &quot;中&quot;]]),
+])
+def test_string_builtin(program, value, expected):
+    assert result(program, value) == expected
+
+
+def test_string_builtin_type_error_is_runtime_error():
+    with pytest.raises(RuntimeError):
+        result(&#x27;startswith(&quot;x&quot;)&#x27;, 1)
+
+
+def test_regex_match_reports_codepoint_offsets_and_named_captures():
+    matches = result(&#x27;match(&quot;(?&lt;word&gt;é+)&quot;)&#x27;, &quot;xéé&quot;)[0]
+    assert matches[&quot;offset&quot;] == 1
+    assert matches[&quot;length&quot;] == 2
+    assert matches[&quot;captures&quot;] == [{&quot;offset&quot;: 1, &quot;length&quot;: 2, &quot;string&quot;: &quot;éé&quot;, &quot;name&quot;: &quot;word&quot;}]
+
+
+def test_regex_global_scan_and_case_insensitive_test():
+    assert result(&#x27;scan(&quot;a+&quot;; &quot;gi&quot;)&#x27;, &quot;Aaa ba&quot;)[0] == &quot;Aaa&quot;
+    assert result(&#x27;test(&quot;foo&quot;; &quot;i&quot;)&#x27;, &quot;FOO&quot;) == [True]
+
+
+def test_regex_capture_and_substitution_use_named_captures():
+    assert result(&#x27;capture(&quot;(?&lt;a&gt;[a-z]+)-(?&lt;n&gt;[0-9]+)&quot;)&#x27;, &quot;xyz-14&quot;) == [{&quot;a&quot;: &quot;xyz&quot;, &quot;n&quot;: &quot;14&quot;}]
+    assert result(&#x27;gsub(&quot;(?&lt;x&gt;.)&quot;; &quot;+\\(.x)-&quot;)&#x27;, &quot;ab&quot;) == [&quot;+a-+b-&quot;]
+
+
+def test_regex_replacement_stream_preserves_multiple_outputs():
+    assert result(&#x27;gsub(&quot;p&quot;; &quot;a&quot;, &quot;b&quot;)&#x27;, &quot;p&quot;) == [&quot;a&quot;, &quot;b&quot;]
+
+
+def test_runtime_string_description_matches_jq_utf8_truncation_boundary():
+    assert result(&#x27;try -. catch .&#x27;, &quot;xxxx☆☆☆☆☆☆☆☆&quot;) == [
+        &#x27;string (&quot;xxxx☆☆☆☆☆☆...&quot;) cannot be negated&#x27;
+    ]
+</pre></article>
+</main>
+</body>
+</html>

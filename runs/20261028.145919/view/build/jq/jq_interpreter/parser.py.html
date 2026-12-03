@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/jq_interpreter/parser.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/jq_interpreter/parser.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/jq_interpreter/parser.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Recursive-descent parser and static validator for jq programs.&quot;&quot;&quot;
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .errors import CompileError
+from .lexer import Token, tokenize
+
+
+@dataclass(frozen=True, slots=True)
+class Node:
+    kind: str
+    value: Any = None
+    children: tuple[&quot;Node&quot;, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Program:
+    source: str
+    tokens: tuple[Token, ...]
+    tree: Node | None = None
+
+
+_OPS = {&quot;DEFINEDOR&quot;: (1, &quot;//&quot;), &quot;OR&quot;: (2, &quot;or&quot;), &quot;AND&quot;: (3, &quot;and&quot;),
+        &quot;EQ&quot;: (4, &quot;==&quot;), &quot;NEQ&quot;: (4, &quot;!=&quot;), &quot;&lt;&quot;: (4, &quot;&lt;&quot;), &quot;&gt;&quot;: (4, &quot;&gt;&quot;),
+        &quot;LESSEQ&quot;: (4, &quot;&lt;=&quot;), &quot;GREATEREQ&quot;: (4, &quot;&gt;=&quot;), &quot;+&quot;: (5, &quot;+&quot;),
+        &quot;-&quot;: (5, &quot;-&quot;), &quot;*&quot;: (6, &quot;*&quot;), &quot;/&quot;: (6, &quot;/&quot;), &quot;%&quot;: (6, &quot;%&quot;),
+        &quot;=&quot;: (0, &quot;=&quot;), &quot;SETPIPE&quot;: (0, &quot;|=&quot;), &quot;SETPLUS&quot;: (0, &quot;+=&quot;),
+        &quot;SETMINUS&quot;: (0, &quot;-=&quot;), &quot;SETMULT&quot;: (0, &quot;*=&quot;), &quot;SETDIV&quot;: (0, &quot;/=&quot;),
+        &quot;SETMOD&quot;: (0, &quot;%=&quot;), &quot;SETDEFINEDOR&quot;: (0, &quot;//=&quot;)}
+_KEYWORDS = {&quot;AS&quot;, &quot;DEF&quot;, &quot;MODULE&quot;, &quot;IMPORT&quot;, &quot;INCLUDE&quot;, &quot;IF&quot;, &quot;THEN&quot;, &quot;ELSE&quot;,
+             &quot;ELSE_IF&quot;, &quot;REDUCE&quot;, &quot;FOREACH&quot;, &quot;END&quot;, &quot;AND&quot;, &quot;OR&quot;, &quot;TRY&quot;, &quot;CATCH&quot;,
+             &quot;LABEL&quot;, &quot;BREAK&quot;}
+
+
+class _Parser:
+    def __init__(self, source: str, tokens: tuple[Token, ...]):
+        self.source, self.tokens, self.pos = source, tokens, 0
+        self.scopes: list[set[str]] = [set()]
+        self.labels: list[set[str]] = []
+        self.functions: dict[str, int] = {}
+        self.filter_params: list[set[str]] = []
+
+    def current(self) -&gt; Token | None:
+        return self.tokens[self.pos] if self.pos &lt; len(self.tokens) else None
+
+    def accept(self, kind: str) -&gt; Token | None:
+        if self.current() and self.current().kind == kind:
+            token = self.current(); self.pos += 1; return token
+        return None
+
+    def expect(self, kind: str, message: str | None = None) -&gt; Token:
+        token = self.accept(kind)
+        if token is None:
+            got = self.current(); place = &quot;end of input&quot; if got is None else f&quot;{got.kind!r} at {got.line}:{got.column}&quot;
+            raise CompileError(message or f&quot;expected {kind!r}, got {place}&quot;)
+        return token
+
+    def fail(self, message: str, token: Token | None = None) -&gt; CompileError:
+        token = token or self.current()
+        return CompileError(message if token is None else f&quot;{message} at {token.line}:{token.column}&quot;)
+
+    def bound(self, name: str) -&gt; bool:
+        return any(name in scope for scope in reversed(self.scopes))
+
+    def parse(self) -&gt; Node:
+        directives = []
+        while self.current() and self.current().kind in {&quot;MODULE&quot;, &quot;IMPORT&quot;, &quot;INCLUDE&quot;, &quot;DEF&quot;}:
+            directives.append(self.parse_function() if self.current().kind == &quot;DEF&quot; else self.parse_directive())
+        if self.current() is None: raise self.fail(&quot;program is empty&quot;)
+        query = self.query()
+        if self.current(): raise self.fail(&quot;unexpected token&quot;)
+        return Node(&quot;program&quot;, children=tuple(directives + [query]))
+
+    def parse_directive(self) -&gt; Node:
+        tok = self.current(); self.pos += 1
+        if tok.kind == &quot;MODULE&quot;:
+            metadata = self.query(); self.expect(&quot;;&quot;, &quot;module directive requires &#x27;;&#x27;&quot;)
+            if metadata.kind != &quot;object&quot;: raise self.fail(&quot;module metadata must be a constant object&quot;, tok)
+            return Node(&quot;module&quot;, children=(metadata,))
+        path = self.string()
+        if path.kind != &quot;string&quot; or len(path.children) != 1 or path.children[0].kind != &quot;literal&quot;:
+            raise self.fail(&quot;module path must be a constant string&quot;, tok)
+        if tok.kind == &quot;IMPORT&quot;:
+            self.expect(&quot;AS&quot;, &quot;import requires &#x27;as&#x27;&quot;); alias = self.expect(&quot;BINDING&quot;).value
+        else: alias = None
+        self.expect(&quot;;&quot;, &quot;import/include directive requires &#x27;;&#x27;&quot;)
+        return Node(tok.kind.lower(), alias, (path,))
+
+    def parse_function(self) -&gt; Node:
+        self.expect(&quot;DEF&quot;); name = self.expect(&quot;IDENT&quot;).value; params = []
+        if self.accept(&quot;(&quot;) and not self.accept(&quot;)&quot;):
+            while True:
+                tok = self.current()
+                if not tok or tok.kind not in {&quot;IDENT&quot;, &quot;BINDING&quot;}: raise self.fail(&quot;expected function parameter&quot;)
+                self.pos += 1; params.append((&quot;$&quot; if tok.kind == &quot;BINDING&quot; else &quot;&quot;) + tok.value)
+                if self.accept(&quot;)&quot;): break
+                self.expect(&quot;;&quot;, &quot;function parameters are separated by &#x27;;&#x27;&quot;)
+        self.expect(&quot;:&quot;, &quot;function definition requires &#x27;:&#x27;&quot;); self.functions[name] = len(params)
+        self.scopes.append({name.lstrip(&quot;$&quot;) for name in params})
+        self.filter_params.append({name for name in params if not name.startswith(&quot;$&quot;)})
+        body = self.query(); self.filter_params.pop(); self.scopes.pop()
+        self.expect(&quot;;&quot;, &quot;function definition requires &#x27;;&#x27;&quot;)
+        return Node(&quot;function&quot;, (name, tuple(params)), (body,))
+
+    def query(self) -&gt; Node:
+        if self.current() and self.current().kind == &quot;DEF&quot;:
+            definition = self.parse_function()
+            return Node(&quot;def&quot;, children=(definition, self.query()))
+        left = self.pipe_expr()
+        if self.accept(&quot;AS&quot;):
+            patterns = [self.pattern()]
+            while self.accept(&quot;ALTERNATION&quot;):
+                patterns.append(self.pattern())
+            pattern = patterns[0] if len(patterns) == 1 else Node(&quot;pattern_alt&quot;, children=tuple(patterns))
+            self.expect(&quot;|&quot;, &quot;binding requires &#x27;|&#x27;&quot;)
+            self.scopes.append(self.names(pattern)); right = self.query(); self.scopes.pop()
+            if left.kind == &quot;pipe&quot;:
+                left = Node(&quot;pipe&quot;, children=(left.children[0], Node(&quot;bind&quot;, children=(left.children[1], pattern, right))))
+                return left
+            return Node(&quot;bind&quot;, children=(left, pattern, right))
+        return left
+
+    def pipe_expr(self) -&gt; Node:
+        &quot;&quot;&quot;Parse pipes below comma expressions.
+
+        jq applies a pipe to the complete comma expression on its left, so
+        ``a,b | f`` means ``(a,b) | f``.  Keeping this level separate from
+        ``query`` also makes the same rule apply inside array constructors.
+        &quot;&quot;&quot;
+        left = self.comma_expr()
+        if self.accept(&quot;|&quot;):
+            return Node(&quot;pipe&quot;, children=(left, self.pipe_expr()))
+        return left
+
+    def comma_expr(self) -&gt; Node:
+        left = self.expr()
+        if self.accept(&quot;,&quot;):
+            if self.current() and self.current().kind == &quot;DEF&quot;:
+                definition = self.parse_function()
+                right = Node(&quot;def&quot;, children=(definition, self.query()))
+            else:
+                right = self.comma_expr()
+            return Node(&quot;comma&quot;, children=(left, right))
+        return left
+
+    def expr(self, minimum: int = 0) -&gt; Node:
+        left = self.term()
+        while self.current() and self.current().kind in _OPS and _OPS[self.current().kind][0] &gt;= minimum:
+            tok = self.current(); precedence, spelling = _OPS[tok.kind]; self.pos += 1
+            right = self.expr(precedence + (0 if precedence == 0 else 1)); left = Node(&quot;binary&quot;, spelling, (left, right))
+        return left
+
+    def term(self) -&gt; Node:
+        node = self.atom()
+        while True:
+            if node.kind == &quot;dot&quot; and self.current() and self.current().kind in {&quot;QQSTRING_START&quot;, &quot;FORMAT&quot;}:
+                node = Node(&quot;index&quot;, children=(node, self.string())); continue
+            if self.accept(&quot;?&quot;): node = Node(&quot;optional&quot;, children=(node,)); continue
+            if self.accept(&quot;[&quot;):
+                if self.accept(&quot;]&quot;): node = Node(&quot;each&quot;, children=(node,)); continue
+                first = Node(&quot;null&quot;) if self.accept(&quot;:&quot;) else self.query()
+                if first.kind == &quot;null&quot;:
+                    last = self.query(); self.expect(&quot;]&quot;)
+                    node = Node(&quot;slice&quot;, children=(node, first, last)); continue
+                if self.accept(&quot;:&quot;):
+                    last = Node(&quot;null&quot;) if self.accept(&quot;]&quot;) else self.query()
+                    if last.kind != &quot;null&quot;: self.expect(&quot;]&quot;)
+                    node = Node(&quot;slice&quot;, children=(node, first, last))
+                else: self.expect(&quot;]&quot;); node = Node(&quot;index&quot;, children=(node, first))
+                continue
+            if self.accept(&quot;.&quot;):
+                if self.accept(&quot;[&quot;):
+                    if self.accept(&quot;]&quot;): node = Node(&quot;each&quot;, children=(node,))
+                    else:
+                        value = self.query(); self.expect(&quot;]&quot;); node = Node(&quot;index&quot;, children=(node, value))
+                elif self.current() and self.current().kind in {&quot;QQSTRING_START&quot;, &quot;FORMAT&quot;}:
+                    node = Node(&quot;index&quot;, children=(node, self.string()))
+                else:
+                    raise self.fail(&quot;expected field name after &#x27;.&#x27;&quot;)
+                continue
+            field = self.accept(&quot;FIELD&quot;)
+            if field: node = Node(&quot;index&quot;, field.value, (node, Node(&quot;literal&quot;, field.value))); continue
+            break
+        return node
+
+    def atom(self) -&gt; Node:
+        tok = self.current()
+        if tok is None: raise self.fail(&quot;expected expression&quot;)
+        if tok.kind == &quot;-&quot;: self.pos += 1; return Node(&quot;negate&quot;, children=(self.term(),))
+        if tok.kind == &quot;LITERAL&quot;: self.pos += 1; return Node(&quot;literal&quot;, tok.value)
+        if tok.kind == &quot;FIELD&quot;: self.pos += 1; return Node(&quot;index&quot;, tok.value, (Node(&quot;dot&quot;), Node(&quot;literal&quot;, tok.value)))
+        if tok.kind == &quot;.&quot;: self.pos += 1; return Node(&quot;dot&quot;)
+        if tok.kind == &quot;REC&quot;: self.pos += 1; return Node(&quot;recurse&quot;)
+        if tok.kind == &quot;BINDING&quot;:
+            self.pos += 1
+            if tok.value == &quot;ENV&quot;: return Node(&quot;env_variable&quot;)
+            if not self.bound(tok.value): raise self.fail(f&quot;unknown variable ${tok.value}&quot;, tok)
+            return Node(&quot;variable&quot;, tok.value)
+        if tok.kind == &quot;LOC&quot;:
+            self.pos += 1
+            return Node(&quot;loc&quot;, (&quot;&lt;top-level&gt;&quot;, tok.line))
+        if tok.kind == &quot;FORMAT&quot;:
+            self.pos += 1
+            if self.current() and self.current().kind == &quot;QQSTRING_START&quot;:
+                formatted = self.string()
+                return Node(&quot;string&quot;, tok.value, formatted.children)
+            return Node(&quot;format&quot;, tok.value, (Node(&quot;dot&quot;),))
+        if tok.kind == &quot;QQSTRING_START&quot;: return self.string()
+        if tok.kind == &quot;IDENT&quot;:
+            self.pos += 1; name = tok.value
+            if name in {&quot;true&quot;, &quot;false&quot;, &quot;null&quot;}: return Node(&quot;literal&quot;, {&quot;true&quot;: True, &quot;false&quot;: False, &quot;null&quot;: None}[name])
+            if any(name in params for params in reversed(self.filter_params)):
+                return Node(&quot;filter_param&quot;, name)
+            args = []
+            if self.accept(&quot;(&quot;) and not self.accept(&quot;)&quot;):
+                while True:
+                    args.append(self.query())
+                    if self.accept(&quot;)&quot;): break
+                    self.expect(&quot;;&quot;, &quot;function arguments are separated by &#x27;;&#x27;&quot;)
+                if name in self.functions and self.functions[name] != len(args):
+                    raise self.fail(&quot;function arity mismatch&quot;, tok)
+            return Node(&quot;call&quot;, (name, len(args)), tuple(args))
+        if tok.kind == &quot;(&quot;: self.pos += 1; value = self.query(); self.expect(&quot;)&quot;); return value
+        if tok.kind == &quot;[&quot;:
+            self.pos += 1
+            if self.accept(&quot;]&quot;): return Node(&quot;array&quot;)
+            value = self.query(); self.expect(&quot;]&quot;); return Node(&quot;array&quot;, children=(value,))
+        if tok.kind == &quot;{&quot;: return self.object()
+        if tok.kind == &quot;IF&quot;: return self.if_expr()
+        if tok.kind in {&quot;TRY&quot;, &quot;REDUCE&quot;, &quot;FOREACH&quot;, &quot;LABEL&quot;, &quot;BREAK&quot;}: return self.control()
+        raise self.fail(&quot;expected expression&quot;, tok)
+
+    def string(self) -&gt; Node:
+        fmt = None
+        if self.accept(&quot;FORMAT&quot;): fmt = self.tokens[self.pos - 1].value
+        self.expect(&quot;QQSTRING_START&quot;); parts = []
+        while self.current() and self.current().kind != &quot;QQSTRING_END&quot;:
+            text = self.accept(&quot;QQSTRING_TEXT&quot;)
+            if text: parts.append(Node(&quot;literal&quot;, text.value)); continue
+            if self.accept(&quot;QQSTRING_INTERP_START&quot;):
+                parts.append(self.query()); self.expect(&quot;QQSTRING_INTERP_END&quot;); continue
+            raise self.fail(&quot;invalid string interpolation&quot;)
+        self.expect(&quot;QQSTRING_END&quot;); return Node(&quot;string&quot;, fmt, tuple(parts))
+
+    def object(self) -&gt; Node:
+        self.expect(&quot;{&quot;); pairs = []
+        if self.accept(&quot;}&quot;): return Node(&quot;object&quot;)
+        while True:
+            tok = self.current()
+            if not tok: raise self.fail(&quot;unterminated object&quot;)
+            if tok.kind == &quot;BINDING&quot;:
+                # `{ $x }` is shorthand for `{ x: $x }`: the dollar name is
+                # removed from the object key, while the value remains a
+                # variable lookup.
+                self.pos += 1; key = Node(&quot;literal&quot;, tok.value)
+                shorthand_value = Node(&quot;variable&quot;, tok.value)
+            elif tok.kind == &quot;LOC&quot;:
+                self.pos += 1; key = Node(&quot;literal&quot;, &quot;__loc__&quot;)
+            elif tok.kind in {&quot;IDENT&quot;} or tok.kind in _KEYWORDS:
+                self.pos += 1; key = Node(&quot;literal&quot;, tok.value)
+            elif tok.kind == &quot;QQSTRING_START&quot;: key = self.string()
+            elif tok.kind == &quot;(&quot;:
+                self.pos += 1; key = self.query(); self.expect(&quot;)&quot;)
+                if key.kind == &quot;literal&quot; and not isinstance(key.value, str): raise self.fail(&quot;constant object key must be a string&quot;, tok)
+            else: raise self.fail(&quot;invalid object key&quot;, tok)
+            # DictExpr in jq uses expression precedence; a comma here separates
+            # object entries rather than becoming a generator in the value.
+            if tok.kind == &quot;BINDING&quot; and self.current() and self.current().kind == &quot;:&quot;:
+                self.pos += 1
+                key = Node(&quot;variable&quot;, tok.value)
+                value = self.expr()
+            else:
+                value = self.expr() if self.accept(&quot;:&quot;) else (
+                    Node(&quot;loc&quot;, (&quot;&lt;top-level&gt;&quot;, tok.line)) if tok.kind == &quot;LOC&quot;
+                    else shorthand_value if tok.kind == &quot;BINDING&quot;
+                    else Node(&quot;index&quot;, children=(Node(&quot;dot&quot;), key))
+                )
+            while self.accept(&quot;|&quot;):
+                value = Node(&quot;pipe&quot;, children=(value, self.expr()))
+            pairs.append(Node(&quot;pair&quot;, children=(key, value)))
+            if self.accept(&quot;}&quot;): break
+            self.expect(&quot;,&quot;, &quot;object entries are separated by &#x27;,&#x27;&quot;)
+        return Node(&quot;object&quot;, children=tuple(pairs))
+
+    def pattern(self) -&gt; Node:
+        tok = self.current()
+        if tok and tok.kind == &quot;BINDING&quot;: self.pos += 1; return Node(&quot;pattern&quot;, tok.value)
+        if tok and tok.kind in {&quot;[&quot;, &quot;{&quot;}:
+            opener = tok.kind; closer = &quot;]&quot; if opener == &quot;[&quot; else &quot;}&quot;; self.pos += 1; items = []
+            if not self.accept(closer):
+                while True:
+                    if opener == &quot;{&quot; and self.current() and self.current().kind in ({&quot;IDENT&quot;, &quot;BINDING&quot;} | _KEYWORDS):
+                        key = self.current(); self.pos += 1
+                        key_name = (&quot;$&quot; if key.kind == &quot;BINDING&quot; else &quot;&quot;) + key.value
+                        if self.accept(&quot;:&quot;): items.append(Node(&quot;object_pattern&quot;, key_name, (self.pattern(),)))
+                        else:
+                            name = key.value.lstrip(&quot;$&quot;)
+                            items.append(Node(&quot;object_pattern&quot;, (&quot;$&quot; if key.kind == &quot;BINDING&quot; else &quot;&quot;) + name, (Node(&quot;pattern&quot;, name),)))
+                    elif opener == &quot;{&quot; and self.current() and self.current().kind == &quot;QQSTRING_START&quot;:
+                        key = self.string()
+                        if key.kind != &quot;string&quot; or len(key.children) != 1 or key.children[0].kind != &quot;literal&quot;:
+                            raise self.fail(&quot;object pattern key must be constant&quot;)
+                        key_name = key.children[0].value
+                        self.expect(&quot;:&quot;)
+                        items.append(Node(&quot;object_pattern&quot;, key_name, (self.pattern(),)))
+                    elif opener == &quot;{&quot; and self.current() and self.current().kind == &quot;(&quot;:
+                        self.pos += 1
+                        key = self.query()
+                        self.expect(&quot;)&quot;)
+                        if key.kind == &quot;literal&quot; and not isinstance(key.value, str):
+                            raise self.fail(&quot;object pattern key must be a string&quot;)
+                        self.expect(&quot;:&quot;)
+                        items.append(Node(&quot;computed_object_pattern&quot;, key, (self.pattern(),)))
+                    else: items.append(self.pattern())
+                    if self.accept(closer): break
+                    self.expect(&quot;,&quot;)
+            if not items:
+                raise self.fail(&quot;empty binding pattern&quot;, tok)
+            return Node(&quot;pattern_group&quot;, opener, tuple(items))
+        raise self.fail(&quot;expected binding pattern&quot;, tok)
+
+    def names(self, node: Node) -&gt; set[str]:
+        if node.kind == &quot;pattern&quot;: return {node.value}
+        if node.kind == &quot;object_pattern&quot;:
+            return {node.value.lstrip(&quot;$&quot;)} | self.names(node.children[0])
+        return {n for child in node.children for n in self.names(child)}
+
+    def if_expr(self) -&gt; Node:
+        self.expect(&quot;IF&quot;); values = [self.query()]; self.expect(&quot;THEN&quot;); values.append(self.query())
+        while self.accept(&quot;ELSE_IF&quot;): values.append(self.query()); self.expect(&quot;THEN&quot;); values.append(self.query())
+        if self.accept(&quot;ELSE&quot;): values.append(self.query())
+        else: values.append(Node(&quot;dot&quot;))
+        self.expect(&quot;END&quot;); return Node(&quot;if&quot;, children=tuple(values))
+
+    def control(self) -&gt; Node:
+        tok = self.current(); self.pos += 1
+        if tok.kind == &quot;BREAK&quot;:
+            name = self.expect(&quot;BINDING&quot;).value
+            if not any(name in labels for labels in self.labels): raise self.fail(f&quot;break to unknown label ${name}&quot;, tok)
+            return Node(&quot;break&quot;, name)
+        if tok.kind == &quot;LABEL&quot;:
+            name = self.expect(&quot;BINDING&quot;).value; self.expect(&quot;|&quot;); self.labels.append({name}); body = self.query(); self.labels.pop()
+            return Node(&quot;label&quot;, name, (body,))
+        if tok.kind == &quot;TRY&quot;:
+            # ``//`` binds outside an unparenthesized try body, so that
+            # ``try error // fallback`` can recover through the alternative.
+            body = self.expr(2); handler = self.expr(6) if self.accept(&quot;CATCH&quot;) else Node(&quot;backtrack&quot;)
+            return Node(&quot;try&quot;, children=(body, handler))
+        stream = self.expr(); self.expect(&quot;AS&quot;); pattern = self.pattern(); self.expect(&quot;(&quot;)
+        self.scopes.append(self.names(pattern))
+        initial = self.query(); self.expect(&quot;;&quot;); update = self.query(); extra = Node(&quot;null&quot;)
+        if self.accept(&quot;;&quot;): extra = self.query()
+        self.scopes.pop(); self.expect(&quot;)&quot;)
+        if tok.kind == &quot;FOREACH&quot; and extra.kind == &quot;null&quot;:
+            extra = Node(&quot;identity&quot;)
+        return Node(tok.kind.lower(), children=(stream, pattern, initial, update, extra))
+
+
+def parse(source: str) -&gt; Program:
+    &quot;&quot;&quot;Parse source into an AST, raising :class:`CompileError` on syntax or scope errors.&quot;&quot;&quot;
+    if not isinstance(source, str): raise CompileError(&quot;source must be text&quot;)
+    try:
+        tokens = tuple(tokenize(source)); tree = _Parser(source, tokens).parse()
+    except CompileError: raise
+    except (TypeError, ValueError, IndexError) as exc: raise CompileError(&quot;unable to parse source&quot;) from exc
+    return Program(source, tokens, tree)
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/VERIFICATION.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/VERIFICATION.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/VERIFICATION.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Terminal Conformance Verification</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Verify the completed interpreter with the supplied scoring script.</td></tr><tr><td>Depends On</td><td>FEATURE-ScopedConformance.md, FEATURE-Documentation.md</td></tr><tr><td>Consumes</td><td>scoped conformance integration, jq usage documentation</td></tr></tbody></table></div>
+<h2>Purpose and behavior</h2>
+<p>After all implementation and staging work has completed, execute the supplied scoring entry point from the application root. Its exit status is the full-suite verdict. This story adds no interpreter capability.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC complete-conformance ===<br>Intent: The supplied scoring script accepts the completed interpreter against the full corpus.<br>Suite: full<br>Requires: executable=sh; scope=test<br>Requires: executable=python3; scope=test</p>
+<p>import subprocess import sys</p>
+<p>result = subprocess.run( [&quot;sh&quot;, &quot;sources/full_test.sh&quot;], capture_output=True, text=True ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0, result.returncode === END AC complete-conformance ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Run the scoring script unchanged and do not modify any file under <code>sources/</code>.</li><li>This is the only story that invokes the full scoring script.</li></ul></article>
+</main>
+</body>
+</html>

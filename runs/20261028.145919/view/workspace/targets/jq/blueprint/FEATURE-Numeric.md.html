@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Numeric.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Numeric.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Numeric.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Numeric Builtins</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Implement jq math functions and non-decnum numeric behavior.</td></tr><tr><td>Depends On</td><td>FEATURE-Formats.md</td></tr><tr><td>Provides</td><td>jq numeric builtins</td></tr><tr><td>Consumes</td><td>jq format filters</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide the math functions and numeric edge cases exercised by the jq 1.8.2 corpus, following the manual&#x27;s non-decnum behavior.</p>
+<h2>Behavior</h2>
+<ul><li>Implement the corpus-required unary, binary, and ternary math functions with jq argument and generator semantics.</li><li>Use IEEE double-precision behavior for arithmetic and comparisons, including infinities, NaN, signed values, and jq&#x27;s serialization of special numeric values.</li><li>Return false for <code>have_decnum</code> and follow the corpus&#x27;s non-decnum branch for parsing, conversion, rounding, and serialization.</li><li>Raise runtime errors where the manual and corpus require them; preserve output already generated.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC numeric-corpus ===<br>Intent: Numeric functions and the selected non-decnum cases execute with the corpus-defined results.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;have_decnum|isnan|infinite|pow\(|\bfabs\b|\bsqrt\b|\bfloor\b&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC numeric-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use only the Python standard library; do not invoke a system jq or third-party jq implementation.</li><li>Do not alter staged source assets.</li></ul></article>
+</main>
+</body>
+</html>

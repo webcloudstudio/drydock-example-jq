@@ -1,0 +1,16 @@
+RESULT: FAILED
+
+FILES CHANGED:
+- jq_interpreter/builtins.py
+- jq_interpreter/command.py
+- jq_interpreter/evaluator.py
+
+SUMMARY:
+Fixed numeric precision, fractional indexing, recursive path handling, mapped-path diagnostics, serialization depth handling, and large-string limits. Project tests pass, but scoped conformance still has 7 deep cross-feature failures.
+
+BLOCKERS:
+- Remaining failures are deep `contains`, equality, comparison, and object-merge cases involving `reduce range(10001)`.
+
+FAILURE_SUMMARY: Seven deep conformance cases remain failing.
+
+FAILURE_DETAIL: `pytest -q` passes, and most regressions pass, but the scoped corpus reports failures at lines 2602, 2611, 2616, 2621, 2625, 2629, and 2633. Further repair is needed in deep-operation error propagation.

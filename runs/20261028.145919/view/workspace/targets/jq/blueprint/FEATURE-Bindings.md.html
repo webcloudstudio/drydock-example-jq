@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Bindings.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Bindings.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Bindings.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Bindings and Functions</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Provide lexical bindings, destructuring, and user-defined jq functions.</td></tr><tr><td>Depends On</td><td>FEATURE-Control.md</td></tr><tr><td>Provides</td><td>jq lexical bindings and functions</td></tr><tr><td>Consumes</td><td>jq conditional and error control</td></tr></tbody></table></div>
+<h2>Behavior</h2>
+<p>An <code>as</code> binding evaluates its source as a generator and runs the remaining expression once per result against the original input with lexical bindings in scope. Array and object patterns bind nested values, using null for missing elements or fields. Destructuring alternatives try subsequent patterns when binding or the downstream expression raises an error; variables absent from the successful pattern are null.</p>
+<p>Function definitions are lexically scoped by name and arity, support shadowing and recursion, and capture their defining environment. Filter arguments remain filters evaluated with their invocation input; value parameters bind each argument result at the call site. Preserve backtracking and ordered multiplicity across function calls and returns. Reject undefined symbols and invalid patterns at compile time.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC bindings-corpus ===<br>Intent: Bindings and function definitions execute the selected corpus cases with lexical scope and generator semantics.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list</p>
+<p>import os import re import sys</p>
+<p>sys.path.insert(0, &quot;sources&quot;) import run_conformance as harness</p>
+<p>SELECT = r&quot;^1 as \$x \| 2 as \$y|^1 as \$x \| \[\$x|^def f: \(1000,2000\); f$|^def a: 0; \. \| a$&quot; cases = harness.parse_corpus(harness.CORPUS.read_text(encoding=&quot;utf-8&quot;)) excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS)) selected = [case for case in cases if re.search(SELECT, case.program)] results = [ harness.Result(case, harness.SKIP) if case.line in excluded else harness.run_case(case, [os.path.abspath(&quot;jq&quot;)], harness.DEFAULT_TIMEOUT) for case in selected ] tally = {status: sum(result.status == status for result in results) for status in (harness.PASS, harness.FAIL, harness.ERROR, harness.SKIP)} for result in results: if result.status in (harness.FAIL, harness.ERROR): print(harness._render_failure(result)) print(f&quot;{tally[&#x27;pass&#x27;]} passed, {tally[&#x27;fail&#x27;]} failed, {tally[&#x27;error&#x27;]} errored&quot;) assert sum(tally.values()) &gt; 0 assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally === END AC bindings-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve lexical scope, lazy evaluation, and generator ordering.</li><li>Defer cases combining bindings with later capabilities to scoped integration.</li></ul></article>
+</main>
+</body>
+</html>

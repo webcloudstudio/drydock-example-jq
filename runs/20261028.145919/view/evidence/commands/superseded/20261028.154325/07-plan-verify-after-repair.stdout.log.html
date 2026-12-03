@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/commands/superseded/20261028.154325/07-plan-verify-after-repair.stdout.log</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/commands/superseded/20261028.154325/07-plan-verify-after-repair.stdout.log</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../evidence/commands/superseded/20261028.154325/07-plan-verify-after-repair.stdout.log">Raw file</a></div></header>
+<article class="doc"><pre>Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+plan verify: jq
+  15 criteria cannot run as written
+  ✗  FEATURE-Control.md [control-corpus]: line 7: sources/run_conformance.py --select &#x27;^\\[if (1,null,2|empty|1|null) then|^\\[if (true|false) then|^if false then 3&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^\\[if (1,null,2|empty|1|null) then|^\\[if (true|false) then|^if false then 3&#x27; --json&quot; is empty or not a plain flag literal
+  ✗  FEATURE-Conversion.md [conversion-conformance]: line 7: sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\\[\\.\\[\\] \\| length\\]|\\[\\.\\[\\] \\| try utf8bytelength catch \\.\\]|implode\\|explode|fromjson \\| isnan|tojson \\| fromjson)$&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^(?:utf8bytelength|\\[\\.\\[\\] \\| length\\]|\\[\\.\\[\\] \\| try utf8bytelength catch \\.\\]|implode\\|explode|fromjson \\| isnan|tojson \\| fromjson)$&#x27; --json&quot; is empty or not a plain flag literal
+  ✗  FEATURE-Dates.md [dates-corpus]: line 7: sources/run_conformance.py --select &#x27;\\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\\b&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;\\b(?:strftime|strflocaltime|strptime|mktime|gmtime)\\b&#x27; --json&quot; is empty or not a plain flag literal
+  ✗  FEATURE-Documentation.md [documented-corpus]: line 7: sources/run_conformance.py --select &#x27;^\\.$&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;^\\.$&#x27; --json&quot; is empty or not a plain flag literal
+  ✗  FEATURE-Formats.md [formats-corpus]: line 7: sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\\b&#x27; selects a subset of a staged corpus: Probe: &quot;JQ=./jq python3 sources/run_conformance.py --select &#x27;@(?:text|json|html|uri|urid|csv|tsv|sh|base64d?)\\b&#x27; --json&quot; is empty or not a plain flag literal
+  ✗  FEATURE-GeneratorControl.md [generator-control-conformance]: line 7: sources/run_conformance.py --select &#x27;^(?:reduce \\.\\[\\] as \\$x \\(0; \\. \\+ \\$x\\)|\\[foreach \\.\\[\\] as \\[\\$i, \\$j\\] \\(0; \\. \\+ \\$i - \\$j\\)\\]|\\[limit\\(3; \\.\\[\\]\\)\\]|\\[skip\\(3; \\.\\[\\]\\)\\]|first\\(1,error\\(\\&quot;foo\\&quot;\\)\\)|nth\\(1; 0,1,error\\(\\&quot;foo\\&quot;\\)\\))$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-GeneratorCore.md [core-corpus]: line 7: sources/run_conformance.py --select &#x27;^(true|false|null|1|-1|\\.|1,1|1,\\.)$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-InputDiagnostics.md [input-diagnostics-corpus]: line 7: sources/run_conformance.py --select &#x27;\\b(?:input|debug)\\b|\\$__loc__&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-Numeric.md [numeric-corpus]: line 7: sources/run_conformance.py --select &#x27;have_decnum|isnan|infinite|pow\\(|\\bfabs\\b|\\bsqrt\\b|\\bfloor\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-Operators.md [operators-corpus]: line 7: sources/run_conformance.py --select &#x27;^1\\+1$|^2-1$|^2-\\(-1\\)$|^25 % 7$|^49732 % 472$|^1 \\+ 2 \\* 2 \\+ 10 / 2$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-Paths.md [paths-corpus]: line 7: sources/run_conformance.py --select &#x27;^path\\(\\.foo\\[0,1\\]\\)$|^path\\(\\.\\)$|^pick\\(\\.a\\.b\\.c\\)$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-ScopedConformance.md [integration-programs]: line 7: sources/run_conformance.py --select &#x27;.+&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-SqlBuiltins.md [sql-builtins-corpus]: line 7: sources/run_conformance.py --select &#x27;\\b(INDEX|JOIN|IN|builtins)\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-Strings.md [string-conformance]: line 7: sources/run_conformance.py --select &#x27;^(?:split\\(\\&quot;\\&quot;\\)|indices\\(1\\)|indices\\(\\[1,2\\]\\)|indices\\(\\&quot;, \\&quot;\\)|index\\(\\&quot;!\\&quot;\\)|ascii_upcase|trim, ltrim, rtrim|join\\(\\&quot;,\\&quot;\\))$&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  ✗  FEATURE-Traversal.md [traversal-corpus]: line 7: sources/run_conformance.py --select &#x27;\\b(?:walk|tostream|fromstream|truncate_stream|recurse)\\b&#x27; selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+  Run: drydock plan repair jq
+Target - committed project workspace git store
+</pre></article>
+</main>
+</body>
+</html>

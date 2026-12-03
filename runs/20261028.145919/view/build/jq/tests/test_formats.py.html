@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_formats.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_formats.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_formats.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def result(program, value):
+    return list(evaluate(parse(program), value))
+
+
+@pytest.mark.parametrize(&quot;program,value,expected&quot;, [
+    (&quot;@text&quot;, {&quot;a&quot;: 1}, [&#x27;{&quot;a&quot;:1}&#x27;]),
+    (&quot;@json&quot;, &quot;é&quot;, [&#x27;&quot;é&quot;&#x27;]),
+    (&quot;@html&quot;, &quot;!()&lt;&gt;&amp;&#x27;\&quot;\t&quot;, [&quot;!()&amp;lt;&amp;gt;&amp;amp;&amp;apos;&amp;quot;\t&quot;]),
+    (&quot;@uri&quot;, &quot;μ&quot;, [&quot;%CE%BC&quot;]),
+    (&quot;@urid&quot;, &quot;%CE%BC&quot;, [&quot;μ&quot;]),
+    (&quot;@csv&quot;, [1, &quot;a\&quot;b&quot;, None], [&#x27;1,&quot;a&quot;&quot;b&quot;,&#x27;]),
+    (&quot;@tsv&quot;, [&quot;a\tb&quot;, &quot;c\n&quot;, None], [&quot;a\\tb\tc\\n\t&quot;]),
+    (&quot;@sh&quot;, [&quot;O&#x27;Hara&quot;, &quot;x&quot;], [&quot;&#x27;O&#x27;\\&#x27;&#x27;Hara&#x27; &#x27;x&#x27;&quot;]),
+    (&quot;@base64&quot;, &quot;foóbar\n&quot;, [&quot;Zm/Ds2Jhcgo=&quot;]),
+    (&quot;@base64d&quot;, &quot;Zm/Ds2Jhcgo=&quot;, [&quot;foóbar\n&quot;]),
+])
+def test_format_filters(program, value, expected):
+    assert result(program, value) == expected
+
+
+def test_formatted_string_keeps_literals_unescaped_and_escapes_interpolation():
+    assert result(&#x27;@uri &quot;https://example.test/?q=\\(.)&quot;&#x27;, &quot;what is jq?&quot;) == [
+        &quot;https://example.test/?q=what%20is%20jq%3F&quot;
+    ]
+
+
+def test_format_preserves_interpolation_generator_order():
+    assert result(&#x27;@html &quot;x\\(.[])&quot;&#x27;, [&quot;&lt;&quot;, &quot;&gt;&quot;, &quot;&amp;&quot;]) == [
+        &quot;x&amp;lt;&quot;, &quot;x&amp;gt;&quot;, &quot;x&amp;amp;&quot;
+    ]
+
+
+@pytest.mark.parametrize(&quot;program,value&quot;, [(&quot;@csv&quot;, &quot;x&quot;), (&quot;@tsv&quot;, {}), (&quot;@urid&quot;, &quot;%FF&quot;), (&quot;@base64d&quot;, &quot;!&quot;)])
+def test_format_rejects_invalid_input(program, value):
+    with pytest.raises(RuntimeError):
+        result(program, value)
+</pre></article>
+</main>
+</body>
+</html>

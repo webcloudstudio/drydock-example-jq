@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/evidence/block-19.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/evidence/block-19.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/evidence/block-19.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 19 · Service (block-19)</h1>
+<ul><li>block type: block</li><li>date: 2026-10-28</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 4807</li><li>execution id: 20261028.173858.070Z-08d9213e</li></ul>
+<h2>Stories built</h2>
+<ul><li>Implement recursive traversal and streaming utilities. (traversal) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-Traversal.md#traversal-corpus: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 654)</li><li>compass: COMPASS.md (SP 3420)</li><li>implements: FEATURE-Traversal.md (SP 547)</li><li>context: ARCHITECTURE_compact.md (SP 129)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>jq_interpreter/evaluator.py</li><li>tests/test_traversal.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: traversal-corpus (FEATURE-Traversal.md)</li></ul>
+<p>intent: Recursive walking and stream conversion execute their corpus cases with their required ordering. return code: 1 stdout: { &quot;candidate&quot;: [ &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot; ], &quot;corpus&quot;: &quot;jq.test&quot;, &quot;summary&quot;: { &quot;pass&quot;: 0, &quot;fail&quot;: 4, &quot;error&quot;: 0, &quot;skip&quot;: 0 }, &quot;cases&quot;: [ { &quot;line&quot;: 2416, &quot;program&quot;: &quot;walk(.)&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;{\&quot;x\&quot;:0}&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 2420, &quot;program&quot;: &quot;walk(1)&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;1&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 2425, &quot;program&quot;: &quot;[walk(.,1)]&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;[{\&quot;x\&quot;:0},1]&quot; ], &quot;actual&quot;: [] }, { &quot;line&quot;: 2430, &quot;program&quot;: &quot;walk(select(IN({}, []) | not))&quot;, &quot;status&quot;: &quot;fail&quot;, &quot;detail&quot;: &quot;output mismatch&quot;, &quot;expect_failure&quot;: false, &quot;expected&quot;: [ &quot;{\&quot;a\&quot;:1}&quot; ], &quot;actual&quot;: [] } ] } stderr: --- drydock: progress --- cases: pass=0 fail=4 error=0 skip=0 total=4 from=tally --- drydock: end progress --- --- drydock: values at failure --- tally = {&#x27;pass&#x27;: 0, &#x27;fail&#x27;: 4, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0} --- drydock: end values --- Traceback (most recent call last): File &quot;traversal-corpus.py&quot;, line 17, in &lt;module&gt; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^<br>AssertionError: {&#x27;pass&#x27;: 0, &#x27;fail&#x27;: 4, &#x27;error&#x27;: 0, &#x27;skip&#x27;: 0}</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: traversal-corpus (FEATURE-Traversal.md)</li></ul>
+<p>intent: Recursive walking and stream conversion execute their corpus cases with their required ordering. target interpreter: /mnt/c/Users/barlo/projects/drydock/.venv/bin/python provisioning: not required return code: 0 stdout: { &quot;candidate&quot;: [ &quot;/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq&quot; ], &quot;corpus&quot;: &quot;jq.test&quot;, &quot;summary&quot;: { &quot;pass&quot;: 4, &quot;fail&quot;: 0, &quot;error&quot;: 0, &quot;skip&quot;: 0 }, &quot;cases&quot;: [] }</p>
+<h2>Build summary</h2>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>jq_interpreter/evaluator.py</li><li>tests/test_traversal.py</li></ul>
+<p>SUMMARY: Implemented recursive traversal, post-order <code>walk</code>, stream conversion, truncation, reconstruction, and <code>IN</code> membership support.</p>
+<p>Checks passed:</p>
+<ul><li><code>pytest -q</code></li><li>Scoped traversal conformance: 4 passed, 0 failed, 0 errored</li></ul>
+<p>BLOCKERS:</p>
+<ul><li>None</li></ul></article>
+</main>
+</body>
+</html>

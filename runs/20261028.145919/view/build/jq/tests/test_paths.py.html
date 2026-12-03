@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/jq/tests/test_paths.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/jq/tests/test_paths.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/jq/tests/test_paths.py">Raw file</a></div></header>
+<article class="doc"><pre>import pytest
+
+from jq_interpreter.errors import RuntimeError
+from jq_interpreter.evaluator import evaluate
+from jq_interpreter.parser import parse
+
+
+def results(program, value):
+    return list(evaluate(parse(program), value))
+
+
+def test_path_tracks_composed_indexes_in_generator_order():
+    assert results(&quot;path(.foo[0,1])&quot;, {&quot;foo&quot;: [10, 20]}) == [[&quot;foo&quot;, 0], [&quot;foo&quot;, 1]]
+
+
+def test_path_root_and_paths_exclude_root():
+    value = [1, [[], {&quot;a&quot;: 2}]]
+    assert results(&quot;path(.)&quot;, value) == [[]]
+    assert results(&quot;paths&quot;, value) == [[0], [1], [1, 0], [1, 1], [1, 1, &quot;a&quot;]]
+
+
+def test_getpath_reads_existing_and_missing_locations():
+    value = {&quot;foo&quot;: [&quot;a&quot;, &quot;b&quot;]}
+    assert results(&#x27;getpath([&quot;foo&quot;,1])&#x27;, value) == [&quot;b&quot;]
+    assert results(&#x27;getpath([&quot;foo&quot;,9])&#x27;, value) == [None]
+
+
+def test_pick_reconstructs_the_selected_path_with_null_leaf():
+    assert results(&quot;pick(.a.b.c)&quot;, {&quot;a&quot;: {&quot;b&quot;: {&quot;c&quot;: None}}}) == [
+        {&quot;a&quot;: {&quot;b&quot;: {&quot;c&quot;: None}}}
+    ]
+
+
+@pytest.mark.parametrize(&quot;program&quot;, [&quot;getpath(1)&quot;, &quot;path(.foo | 1)&quot;])
+def test_path_apis_reject_invalid_accesses(program):
+    with pytest.raises(RuntimeError):
+        results(program, {&quot;foo&quot;: 1})
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261028.151146.598Z_jq_lineage_attribute_codex.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261028.151146.598Z_jq_lineage_attribute_codex.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261028.151146.598Z_jq_lineage_attribute_codex.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>&lt;requirement name=&quot;stage-scoring-instrument&quot; stories=&quot;corpus-staging,terminal-verification&quot;&gt;
+This is the scoring instrument. It is supplied, not authored: it is staged verbatim into the
+build directory, hash-verified against the import, and restored before grading. Its exit status
+is the acceptance verdict.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;pass-conformance-corpus&quot; stories=&quot;lexer,parser,core,constructors,operators,control,bindings,paths,assignment,loops,conversion,collection-builtins,strings,formats,numeric,dates,traversal,io,sql,cli,scoped-integration,terminal-verification&quot;&gt;
+Run the upstream jq conformance corpus against a candidate implementation.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;provide-candidate-command&quot; stories=&quot;cli,documentation&quot;&gt;
+JQ         command that runs the candidate. Required -- this harness is language-neutral
+               and deliberately has no default implementation language.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;reject-invalid-programs&quot; stories=&quot;lexer,parser,cli&quot;&gt;
+``expect_failure`` cases are the corpus&#x27;s ``%%FAIL`` blocks. Upstream compares their
+    diagnostic text; this runner requires only that the candidate reject the program.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;distinguish-error-exits&quot; stories=&quot;parser,control,cli&quot;&gt;
+jq&#x27;s documented exit codes, which this kit&#x27;s interface contract adopts. The distinction is
+#: load-bearing: the corpus&#x27;s %%FAIL cases are programs that must not compile, while an ordinary
+#: case may legitimately raise at run time part-way through its output and still be correct.
+&lt;/requirement&gt;
+&lt;requirement name=&quot;compare-json-values&quot; stories=&quot;operators,core&quot;&gt;
+Structural, not textual: ``1`` and ``1.0`` are the same jq value and the corpus relies on
+    that. Python&#x27;s ``==`` almost does this, but it also equates ``True`` with ``1`` and
+    ``False`` with ``0``, which jq does not; booleans are therefore matched by identity of type
+    before anything else.
+&lt;/requirement&gt;
+&lt;unattached story=&quot;foundation&quot;/&gt;
+&lt;/final&gt;</pre></article>
+</main>
+</body>
+</html>

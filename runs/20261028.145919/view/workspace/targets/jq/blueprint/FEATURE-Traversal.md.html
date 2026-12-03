@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/jq/blueprint/FEATURE-Traversal.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/jq/blueprint/FEATURE-Traversal.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/jq/blueprint/FEATURE-Traversal.md">Raw file</a></div></header>
+<article class="doc"><h1>FEATURE: Traversal and Streaming</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261028 V1</td></tr><tr><td>Description</td><td>Traverse jq values recursively and convert them to and from stream events.</td></tr><tr><td>Depends On</td><td>FEATURE-Dates.md, FEATURE-Assignment.md</td></tr><tr><td>Provides</td><td>jq traversal and streaming builtins</td></tr><tr><td>Consumes</td><td>jq date builtins, jq path mutation</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide recursive traversal and stream conversion filters using the generator and path contracts.</p>
+<h2>Behavior</h2>
+<ul><li><code>recurse</code> emits the input and recursively emits successive results in jq order, applying the optional condition to descendants. Preserve lazy backtracking.</li><li><code>walk</code> processes children before their containing array or object and then applies its filter, preserving jq&#x27;s handling of empty and multiple results.</li><li><code>tostream</code> emits path and leaf events and closing events in the order described by the manual. <code>fromstream</code> reconstructs values from events, and <code>truncate_stream</code> removes the requested leading path elements.</li><li>Handle empty structures and the corpus&#x27;s deep-value boundaries without losing output or changing errors.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC traversal-corpus ===<br>Intent: Recursive walking and stream conversion execute their corpus cases with their required ordering.<br>Suite: scoped<br>Requires: executable=python3; scope=test<br>Probe: --list<br>Probe Count: summary</p>
+<p>import json import os import subprocess import sys</p>
+<p>SELECT = r&quot;\b(?:walk|tostream|fromstream|truncate_stream|recurse)\b&quot; result = subprocess.run( [sys.executable, &quot;sources/run_conformance.py&quot;, &quot;--select&quot;, SELECT, &quot;--json&quot;], capture_output=True, text=True, env={**os.environ, &quot;JQ&quot;: os.path.abspath(&quot;jq&quot;)}, ) print(result.stdout) print(result.stderr, file=sys.stderr) report = json.loads(result.stdout) tally = report[&quot;summary&quot;] assert sum(tally.values()) &gt; 0, f&quot;selector matched no case: {SELECT}&quot; assert tally[&quot;fail&quot;] == 0 and tally[&quot;error&quot;] == 0, tally assert result.returncode == 0, result.returncode === END AC traversal-corpus ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve immutable value semantics and ordered generator behavior.</li><li>Do not alter staged source assets or use external jq implementations.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,184 @@
+{
+  "candidate": [
+    "/mnt/c/Users/barlo/projects/drydock/uat/jq/runs/20261028.145919/build/jq/jq"
+  ],
+  "corpus": "jq.test",
+  "summary": {
+    "pass": 536,
+    "fail": 1,
+    "error": 0,
+    "skip": 13
+  },
+  "cases": [
+    {
+      "line": 1900,
+      "program": "import \"a\" as foo; import \"b\" as bar; def fooa: foo::a; [fooa, bar::a, bar::b, foo::a]",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "[\"a\",\"b\",\"c\",\"a\"]"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1904,
+      "program": "import \"c\" as foo; [foo::a, foo::c]",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "[0,\"acmehbah\"]"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1908,
+      "program": "include \"c\"; [a, c]",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "[0,\"acmehbah\"]"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1912,
+      "program": "import \"data\" as $e; import \"data\" as $d; [$d[].this,$e[].that,$d::d[].this,$e::e[].that]|join(\";\")",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "\"is a test;is too;is a test;is too\""
+      ],
+      "actual": []
+    },
+    {
+      "line": 1917,
+      "program": "import \"data\" as $a; import \"data\" as $b; def f: {$a, $b}; f",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "{\"a\":[{\"this\":\"is a test\",\"that\":\"is too\"}],\"b\":[{\"this\":\"is a test\",\"that\":\"is too\"}]}"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1921,
+      "program": "include \"shadow1\"; e",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "2"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1925,
+      "program": "include \"shadow1\"; include \"shadow2\"; e",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "3"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1929,
+      "program": "import \"shadow1\" as f; import \"shadow2\" as f; import \"shadow1\" as e; [e::e, f::e]",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "[2,3]"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1969,
+      "program": "modulemeta",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "{\"whatever\":null,\"deps\":[{\"as\":\"foo\",\"is_data\":false,\"relpath\":\"a\"},{\"search\":\"./\",\"as\":\"d\",\"is_data\":false,\"relpath\":\"d\"},{\"search\":\"./\",\"as\":\"d2\",\"is_data\":false,\"relpath\":\"d\"},{\"search\":\"./../lib/jq\",\"as\":\"e\",\"is_data\":false,\"relpath\":\"e\"},{\"search\":\"./../lib/jq\",\"as\":\"f\",\"is_data\":false,\"relpath\":\"f\"},{\"as\":\"d\",\"is_data\":true,\"relpath\":\"data\"}],\"defs\":[\"a/0\",\"c/0\"]}"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1973,
+      "program": "modulemeta | .deps | length",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "6"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1977,
+      "program": "modulemeta | .defs | length",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "2"
+      ],
+      "actual": []
+    },
+    {
+      "line": 1982,
+      "program": "import \"syntaxerror\" as e; .",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": true,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "line": 1993,
+      "program": "import \"test_bind_order\" as check; check::check",
+      "status": "skip",
+      "detail": "declared in exclusions.txt",
+      "expect_failure": false,
+      "expected": [
+        "true"
+      ],
+      "actual": []
+    },
+    {
+      "line": 2267,
+      "program": "map(abs)",
+      "status": "fail",
+      "detail": "output mismatch",
+      "expect_failure": false,
+      "expected": [
+        "[1e-1, 1000000000000000002]"
+      ],
+      "actual": [
+        "[0.1,1000000000000000000]"
+      ]
+    }
+  ]
+}
+
+536 passed, 1 failed, 0 errored
+
+--- stderr ---
+
+--- drydock: progress ---
+cases: pass=536 fail=1 error=0 skip=13 total=550 from=tally
+--- drydock: end progress ---
+--- drydock: values at failure ---
+  tally = {'pass': 536, 'fail': 1, 'error': 0, 'skip': 13}
+--- drydock: end values ---
+Traceback (most recent call last):
+  File "integration-programs.py", line 19, in <module>
+    assert tally["fail"] == 0 and tally["error"] == 0, tally
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'pass': 536, 'fail': 1, 'error': 0, 'skip': 13}
