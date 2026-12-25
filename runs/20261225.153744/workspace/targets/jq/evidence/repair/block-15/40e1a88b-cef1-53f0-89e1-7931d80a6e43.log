@@ -1,0 +1,27 @@
+[env.JQI_PROBE, $ENV.JQI_PROBE] 0 ["probe-value","probe-value"]
+
+debug("m", .) | . + 1 0 3
+
+stderr 0 2
+
+[have_decnum, have_literal_numbers] 0 [false,false]
+
+$JQ_BUILD_CONFIGURATION | type 3
+
+--- stderr ---
+
+["DEBUG:","m"]
+["DEBUG:",2]
+
+2
+
+jq: error: function type/0 is not defined
+
+--- drydock: values at failure ---
+  result = CompletedProcess(args=['./jq', '-c', '$JQ_BUILD_CONFIGURATION | type'], returncode=3, stdout='', stderr='jq: error: function type/0 is not defined\n')
+--- drydock: end values ---
+Traceback (most recent call last):
+  File "40e1a88b-cef1-53f0-89e1-7931d80a6e43.py", line 24, in <module>
+    assert result.returncode == 0, result.returncode
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 3

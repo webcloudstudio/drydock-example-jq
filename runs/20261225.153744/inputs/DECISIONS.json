@@ -1,0 +1,643 @@
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Implementation package name",
+    "description": "The executable ./jq occupies the name jq at the application root, so the package needs a different name.",
+    "options": [
+      {
+        "value": "jqi",
+        "label": "Package jqi beside the jq executable"
+      },
+      {
+        "value": "single-file",
+        "label": "Put the whole interpreter in the jq file"
+      }
+    ],
+    "system_choice": "jqi"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Environment handling for the root executable",
+    "description": "The technology stack requires ./jq to select .venv and explain a missing environment, although the product has no third-party runtime dependency. Creating .venv needs no package installation.",
+    "options": [
+      {
+        "value": "require-venv",
+        "label": "Require .venv and exit 2 with instructions when it is missing"
+      },
+      {
+        "value": "fallback",
+        "label": "Fall back to python3 when .venv is missing"
+      }
+    ],
+    "system_choice": "require-venv"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-EvalCore.md",
+    "story": "EVAL-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Evaluation model",
+    "description": "Backtracking, early termination and path tracking must be fixed before any builtin is written.",
+    "options": [
+      {
+        "value": "generator-closures",
+        "label": "Compile the AST to lazy generator closures with a separate path mode"
+      },
+      {
+        "value": "bytecode-vm",
+        "label": "Bytecode virtual machine with explicit backtracking stacks"
+      }
+    ],
+    "system_choice": "generator-closures"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Deep recursion support",
+    "description": "Generator recursion consumes Python stack. Filter evaluation and deep data need separate protection.",
+    "options": [
+      {
+        "value": "big-stack-thread",
+        "label": "Evaluate in a large-stack thread with a raised recursion limit; traverse deep data with explicit stacks or counters"
+      },
+      {
+        "value": "trampoline",
+        "label": "Make the whole evaluator stackless"
+      }
+    ],
+    "system_choice": "big-stack-thread"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Functions.md",
+    "story": "EVAL-005",
+    "status": "recommended",
+    "archived": false,
+    "title": "Builtins defined in jq",
+    "description": "Builtins that upstream defines in jq can be kept as jq source in the package or rewritten in Python.",
+    "options": [
+      {
+        "value": "prelude",
+        "label": "Package-owned jq prelude adapted from builtin.jq, compiled on demand, with native code where needed"
+      },
+      {
+        "value": "native",
+        "label": "Rewrite every builtin in Python"
+      }
+    ],
+    "system_choice": "prelude"
+  },
+  {
+    "id": "Q-006",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Unsupported invocation",
+    "description": "No exit status is stated for arguments other than -c and a program.",
+    "options": [
+      {
+        "value": "exit-2",
+        "label": "One-line usage on stderr and exit 2"
+      },
+      {
+        "value": "exit-3",
+        "label": "Treat it as a compile error"
+      }
+    ],
+    "system_choice": "exit-2"
+  },
+  {
+    "id": "Q-007",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Failure on input or at run time",
+    "description": "The sources do not state what happens to later inputs after an uncaught error, or the status for malformed input or an internal failure.",
+    "options": [
+      {
+        "value": "stop-exit-5",
+        "label": "Stop at the first failure and exit 5"
+      },
+      {
+        "value": "continue-exit-5",
+        "label": "Continue with later inputs and exit 5 at the end"
+      }
+    ],
+    "system_choice": "stop-exit-5"
+  },
+  {
+    "id": "Q-008",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-JsonValues.md",
+    "story": "json-values",
+    "status": "recommended",
+    "archived": false,
+    "title": "JSON codec",
+    "description": "Literal preservation, depth limits and jq parse messages are needed from reading and writing JSON.",
+    "options": [
+      {
+        "value": "own-codec",
+        "label": "jq-specific iterative reader and writer"
+      },
+      {
+        "value": "stdlib-json",
+        "label": "Wrap the standard library json module"
+      }
+    ],
+    "system_choice": "own-codec"
+  },
+  {
+    "id": "Q-009",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Regex.md",
+    "story": "BLT-009",
+    "status": "recommended",
+    "archived": false,
+    "title": "Regular expression engine",
+    "description": "The manual names Oniguruma, but only the standard library is allowed. Constructs that re cannot express will differ.",
+    "options": [
+      {
+        "value": "translate-re",
+        "label": "Translate documented syntax and flags to re, emulating the longest-match flag"
+      },
+      {
+        "value": "own-engine",
+        "label": "Write a regular expression engine"
+      }
+    ],
+    "system_choice": "translate-re"
+  },
+  {
+    "id": "Q-010",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-Math.md",
+    "story": "BLT-007",
+    "status": "recommended",
+    "archived": false,
+    "title": "Unavailable math functions",
+    "description": "Some C math functions have no standard library equivalent.",
+    "options": [],
+    "system_choice": "Define each of them and raise a catchable runtime error when called, as the manual allows."
+  },
+  {
+    "id": "Q-011",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-StaticChecks.md",
+    "story": "LANG-003",
+    "status": "recommended",
+    "archived": false,
+    "title": "Module system boundary",
+    "description": "Module loading cases are excluded and no search path option exists.",
+    "options": [],
+    "system_choice": "Reject a syntactically valid import or include with exit 3, and make modulemeta raise a catchable error. Neither reads the filesystem."
+  },
+  {
+    "id": "Q-012",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Executable built after the core evaluator",
+    "description": "The analysis lists the command interface first, but the executable cannot run any program without the front end and core evaluator.",
+    "options": [],
+    "system_choice": "Build values, front end and core evaluator first and gate them in process; then deliver ./jq and gate later stories through the harness."
+  },
+  {
+    "id": "Q-013",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Case counts in the staging check",
+    "description": "INSTRUCTIONS.md says never to assert a case count, while COMPASS.md prescribes a staging check with counts.",
+    "options": [],
+    "system_choice": "Follow COMPASS.md, which has precedence, for the staging check only. No behavioral or terminal criterion asserts a total."
+  },
+  {
+    "id": "acceptance-FEATURE-Reductions.md-ctl002-fold-semantics-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Reductions.md",
+    "story": "CTL-002",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion ctl002-fold-semantics cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "build-feature-bindings.md-scope-of-a-failed-?//-alternative-when-its-pattern-yields-several-binding-sets",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Bindings.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Scope of a failed ?// alternative when its pattern yields several binding sets",
+    "description": "A computed key can yield several binding sets for one alternative. When matching or the body fails partway through, I abandon all remaining sets of that alternative and move to the next one. The spec says only 'moves to the next alternative', so I read it as the whole alternative. Is that acceptable, or should each binding set retry independently?",
+    "options": [],
+    "system_choice": "A computed key can yield several binding sets for one alternative. When matching or the body fails partway through, I abandon all remaining sets of that alternative and move to the next one. The spec says only 'moves to the next alternative', so I read it as the whole alternative. Is that acceptable, or should each binding set retry independently?"
+  },
+  {
+    "id": "build-feature-conditionals.md-path-mode-output-of-a-catch-handler",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conditionals.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Path-mode output of a catch handler",
+    "description": "In path mode, outputs produced by a try handler are yielded with path None, since the handler input is the error value (an ordinary value) rather than a path. The spec says the handler input is an ordinary value but does not state the path result explicitly. Acceptable, or should handler outputs carry a path?",
+    "options": [],
+    "system_choice": "In path mode, outputs produced by a try handler are yielded with path None, since the handler input is the error value (an ordinary value) rather than a path. The spec says the handler input is an ordinary value but does not state the path result explicitly. Acceptable, or should handler outputs carry a path?"
+  },
+  {
+    "id": "build-feature-construction.md-registration-of-binop-for-string-interpolation",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Construction.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Registration of BinOp for string interpolation",
+    "description": "The parser lowers interpolated strings to BinOp('+') chains, and the parser tests pin that shape. I registered a BinOp compiler in jqi/interp.py that compiles '+' only when both operands are statically known to yield strings (string literals, @text conversions, or such concatenations). All other BinOp forms still raise CompileError 'operator X is not supported yet'. Alternatives were to implement full '+' now (which overlaps the operators story) or to change the parser's lowering (which breaks existing parser tests). The operators story must extend or replace this BinOp registration and keep string concatenation in rightmost-outer order. Is that acceptable, or should it change on replan?",
+    "options": [],
+    "system_choice": "The parser lowers interpolated strings to BinOp('+') chains, and the parser tests pin that shape. I registered a BinOp compiler in jqi/interp.py that compiles '+' only when both operands are statically known to yield strings (string literals, @text conversions, or such concatenations). All other BinOp forms still raise CompileError 'operator X is not supported yet'. Alternatives were to implement full '+' now (which overlaps the operators story) or to change the parser's lowering (which breaks existing parser tests). The operators story must extend or replace this BinOp registration and keep string concatenation in rightmost-outer order. Is that acceptable, or should it change on replan?"
+  },
+  {
+    "id": "build-feature-conversion.md-fromjson-on-a-non-string-input",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conversion.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "fromjson on a non-string input",
+    "description": "The spec says only that a non-string input is an error. I raise '<type> (<value>) only strings can be parsed', following jq's type_error wording. Is that acceptable, or should it match another message?",
+    "options": [],
+    "system_choice": "The spec says only that a non-string input is an error. I raise '<type> (<value>) only strings can be parsed', following jq's type_error wording. Is that acceptable, or should it match another message?"
+  },
+  {
+    "id": "build-feature-conversion.md-tonumber-accepts-nan-and-infinity-text",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conversion.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "tonumber accepts nan and infinity text",
+    "description": "parse_number accepts the NaN and Infinity spellings, so tonumber on 'nan' yields NaN, as in jq 1.8. The spec's 'numeric text' wording does not settle this. Should it reject those spellings instead?",
+    "options": [],
+    "system_choice": "parse_number accepts the NaN and Infinity spellings, so tonumber on 'nan' yields NaN, as in jq 1.8. The spec's 'numeric text' wording does not settle this. Should it reject those spellings instead?"
+  },
+  {
+    "id": "build-feature-evalcore.md-array-by-array-index-with-no-match-or-empty-key",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-EvalCore.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Array-by-array index with no match or empty key",
+    "description": "Returns [] (not null), matching the corpus `indices` cases. An empty key also returns [].",
+    "options": [],
+    "system_choice": "Returns [] (not null), matching the corpus `indices` cases. An empty key also returns []."
+  },
+  {
+    "id": "build-feature-evalcore.md-recursive-descent-on-a-non-path-value-in-path-mode",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-EvalCore.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Recursive descent on a non-path value in path mode",
+    "description": "`..` yields only the input with path None, because its child iteration is `.[]?` and the suppressed error ends it. Revisit if a later story needs children of non-path values.",
+    "options": [],
+    "system_choice": "`..` yields only the input with path None, because its child iteration is `.[]?` and the suppressed error ends it. Revisit if a later story needs children of non-path values."
+  },
+  {
+    "id": "build-feature-evalcore.md-scope-of-`?`-suppression",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-EvalCore.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Scope of `?` suppression",
+    "description": "Suppressed only the failure of the access itself (the key applied to one target value), not errors raised while evaluating the key or target expression. The spec's wording 'suppress the error of that access only' supports this. Real jq wraps the whole term, so it also suppresses upstream errors. Is the literal reading acceptable, or should upstream errors be suppressed too?",
+    "options": [],
+    "system_choice": "Suppressed only the failure of the access itself (the key applied to one target value), not errors raised while evaluating the key or target expression. The spec's wording 'suppress the error of that access only' supports this. Real jq wraps the whole term, so it also suppresses upstream errors. Is the literal reading acceptable, or should upstream errors be suppressed too?"
+  },
+  {
+    "id": "build-feature-formats.md-@html-apostrophe-escape",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Formats.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "@html apostrophe escape",
+    "description": "Implemented ' as &apos; per the spec table and the corpus case at jq.test:72-80. Upstream jq uses &#39;. Kept the spec's and corpus's form.",
+    "options": [],
+    "system_choice": "Implemented ' as &apos; per the spec table and the corpus case at jq.test:72-80. Upstream jq uses &#39;. Kept the spec's and corpus's form."
+  },
+  {
+    "id": "build-feature-formats.md-@text-and-string-interpolation-number-form",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Formats.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "@text and string interpolation number form",
+    "description": "@text now follows tostring (literals not kept), so \"\\(1.0)\" yields 1 rather than 1.0. The spec says text is the same as tostring. Confirm this is the intended change for interpolation as well.",
+    "options": [],
+    "system_choice": "@text now follows tostring (literals not kept), so \"\\(1.0)\" yields 1 rather than 1.0. The spec says text is the same as tostring. Confirm this is the intended change for interpolation as well."
+  },
+  {
+    "id": "build-feature-functions.md-runaway-recursion-through-nested-loop-nodes-is-slow-to-exit",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Functions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Runaway recursion through nested-loop nodes is slow to exit",
+    "description": "Only the recursion-path nodes (pipe, as-binding, $name scopes, select) use explicit next() loops. Binary, and/or, index, iterate and slice nodes still use for loops, so a runaway through them takes minutes before exit 5. Converting them is a follow-up that touches earlier stories' code.",
+    "options": [],
+    "system_choice": "Only the recursion-path nodes (pipe, as-binding, $name scopes, select) use explicit next() loops. Binary, and/or, index, iterate and slice nodes still use for loops, so a runaway through them takes minutes before exit 5. Converting them is a follow-up that touches earlier stories' code."
+  },
+  {
+    "id": "build-feature-functions.md-select/1-is-native",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Functions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "select/1 is native",
+    "description": "The spec allows a native select until FEATURE-Conditionals.md delivers if. I registered select/1 with register_builtin. The prelude holds map only, so select will move to jq source when if exists.",
+    "options": [],
+    "system_choice": "The spec allows a native select until FEATURE-Conditionals.md delivers if. I registered select/1 with register_builtin. The prelude holds map only, so select will move to jq source when if exists."
+  },
+  {
+    "id": "build-feature-functions.md-tail-calls-are-not-eliminated",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Functions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Tail calls are not eliminated",
+    "description": "Options were trampolining tail calls or letting the stack grow up to the recursion limit. I chose the latter: recursion at depth 10000 completes, depth 20000 completes, and depth 40000 exits 5 with a diagnostic. The spec says tail calls 'should not grow the stack without bound'. Is a bounded tail-call depth acceptable, or should trampolining be planned?",
+    "options": [],
+    "system_choice": "Options were trampolining tail calls or letting the stack grow up to the recursion limit. I chose the latter: recursion at depth 10000 completes, depth 20000 completes, and depth 40000 exits 5 with a diagnostic. The spec says tail calls 'should not grow the stack without bound'. Is a bounded tail-call depth acceptable, or should trampolining be planned?"
+  },
+  {
+    "id": "build-feature-generatorcontrol.md-memory-of-until,-while-and-recurse-at-100000-levels",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-GeneratorControl.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Memory of until, while and recurse at 100000 levels",
+    "description": "Python stack depth is constant, but each pending level keeps a suspended iterator alive, so 100000 levels use about 180-220 MB of heap. Acceptable for the acceptance cases; a flatter representation would need a different design.",
+    "options": [],
+    "system_choice": "Python stack depth is constant, but each pending level keeps a suspended iterator alive, so 100000 levels use about 180-220 MB of heap. Acceptable for the acceptance cases; a flatter representation would need a different design."
+  },
+  {
+    "id": "build-feature-generatorcontrol.md-repeat(f)-semantics",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-GeneratorControl.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "repeat(f) semantics",
+    "description": "Implemented repeat as builtin.jq defines it (outputs of f on the same input, repeated), not as the manual's ., (f|_repeat). The acceptance case [limit(3; repeat(. * 2))] on 1 expects [2,2,2], which only this definition gives.",
+    "options": [],
+    "system_choice": "Implemented repeat as builtin.jq defines it (outputs of f on the same input, repeated), not as the manual's ., (f|_repeat). The acceptance case [limit(3; repeat(. * 2))] on 1 expects [2,2,2], which only this definition gives."
+  },
+  {
+    "id": "build-feature-jsonvalues.md-nan/infinity-forms-in-parse_number",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-JsonValues.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "NaN/Infinity forms in parse_number",
+    "description": "parse_number accepts nan/inf/infinity (any case, optional sign) as well as numeric syntax, so the reader and parse_number agree. The spec names only numeric forms. Restrict it to numeric syntax if the later tonumber story needs that.",
+    "options": [],
+    "system_choice": "parse_number accepts nan/inf/infinity (any case, optional sign) as well as numeric syntax, so the reader and parse_number agree. The spec names only numeric forms. Restrict it to numeric syntax if the later tonumber story needs that."
+  },
+  {
+    "id": "build-feature-jsonvalues.md-negative-zero-formatting",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-JsonValues.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Negative zero formatting",
+    "description": "format_number(-0.0) returns \"-0\", matching jq 1.8 output. The spec does not state this case. Change it to \"0\" if the corpus disagrees on replan.",
+    "options": [],
+    "system_choice": "format_number(-0.0) returns \"-0\", matching jq 1.8 output. The spec does not state this case. Change it to \"0\" if the corpus disagrees on replan."
+  },
+  {
+    "id": "build-feature-lexer.md-unterminated-string-literal",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Lexer.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Unterminated string literal",
+    "description": "The lexer does not raise on an unterminated string. It emits QQSTRING_TEXT for the remaining text and then EOF, which matches flex's behaviour, and leaves rejection to the parser. Acceptable, or should the lexer raise CompileError here?",
+    "options": [],
+    "system_choice": "The lexer does not raise on an unterminated string. It emits QQSTRING_TEXT for the remaining text and then EOF, which matches flex's behaviour, and leaves rejection to the parser. Acceptable, or should the lexer raise CompileError here?"
+  },
+  {
+    "id": "build-feature-operators.md-nan-ordering-against-nan",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Operators.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "NaN ordering against NaN",
+    "description": "compare() returns negative for NaN against NaN, matching jq, so nan < nan is true and compare is not antisymmetric for NaN pairs. The alternative was treating NaN as equal to NaN in ordering. Is jq-compatible behavior acceptable, or should NaN pairs compare equal?",
+    "options": [],
+    "system_choice": "compare() returns negative for NaN against NaN, matching jq, so nan < nan is true and compare is not antisymmetric for NaN pairs. The alternative was treating NaN as equal to NaN in ordering. Is jq-compatible behavior acceptable, or should NaN pairs compare equal?"
+  },
+  {
+    "id": "build-feature-operators.md-repeating-the-empty-string-versus-a-negative-or-nan-count",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Operators.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Repeating the empty string versus a negative or NaN count",
+    "description": "The empty string repeated is always '' regardless of size, but a negative or NaN count still yields null, since the count rule was applied before the empty-string case. Is that the intended ordering?",
+    "options": [],
+    "system_choice": "The empty string repeated is always '' regardless of size, but a negative or NaN count still yields null, since the count rule was applied before the empty-string case. Is that the intended ordering?"
+  },
+  {
+    "id": "build-feature-operators.md-repetition-size-limit-boundary",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Operators.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Repetition size limit boundary",
+    "description": "Treated a result of exactly 2147483647 bytes as too long (>=), reading 'would reach' literally. If the limit should be exclusive, change the comparison in jqi/ops.py _repeat.",
+    "options": [],
+    "system_choice": "Treated a result of exactly 2147483647 bytes as too long (>=), reading 'would reach' literally. If the limit should be exclusive, change the comparison in jqi/ops.py _repeat."
+  },
+  {
+    "id": "build-feature-parser.md-constant-object-key-check",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Parser.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Constant object-key check",
+    "description": "parser.y rejects non-string constant keys at parse time, so I reject literal non-string keys in object and pattern keys. Keys that only fold to a constant, such as (1+2), are left to static checks, since the parser does no folding. Acceptable?",
+    "options": [],
+    "system_choice": "parser.y rejects non-string constant keys at parse time, so I reject literal non-string keys in object and pattern keys. Keys that only fold to a constant, such as (1+2), are left to static checks, since the parser does no folding. Acceptable?"
+  },
+  {
+    "id": "build-feature-parser.md-definition-only-programs",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Parser.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Definition-only programs",
+    "description": "Options were: (a) body=None and drop the definitions, or (b) keep them as a Def chain with rest=None as body. I implemented (a) because the spec says body is None when there are only definitions. The cost is that a definitions-only program keeps no AST for static checks. Is that acceptable, or should the definitions be retained on replan?",
+    "options": [],
+    "system_choice": "Options were: (a) body=None and drop the definitions, or (b) keep them as a Def chain with rest=None as body. I implemented (a) because the spec says body is None when there are only definitions. The cost is that a definitions-only program keeps no AST for static checks. Is that acceptable, or should the definitions be retained on replan?"
+  },
+  {
+    "id": "build-feature-reductions.md-path-mode-of-reduce-and-foreach",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Reductions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Path mode of reduce and foreach",
+    "description": "The spec does not cover path mode. Fold results are computed values, so paths() yields (None, value), the same as other computed values. Is that acceptable?",
+    "options": [],
+    "system_choice": "The spec does not cover path mode. Fold results are computed values, so paths() yields (None, value), the same as other computed values. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-staticchecks.md-comparison-folding-and-nan-ordering",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-StaticChecks.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Comparison folding and NaN ordering",
+    "description": "The spec says folding covers comparisons but does not define them for arbitrary constants. I fold comparisons of any two constants using jq's type order, with NaN ordered below every number and NaN equal to nothing. Neither choice changes any accept/reject outcome in this block. Is that acceptable?",
+    "options": [],
+    "system_choice": "The spec says folding covers comparisons but does not define them for arbitrary constants. I fold comparisons of any two constants using jq's type order, with NaN ordered below every number and NaN equal to nothing. Neither choice changes any accept/reject outcome in this block. Is that acceptable?"
+  },
+  {
+    "id": "build-skip-architecture.md-6be481da-06e8-5161-a3da-b8af4f4387cf",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance skipped: 6be481da-06e8-5161-a3da-b8af4f4387cf",
+    "description": "excluded check: PREBUILD_PASSES empty-tree",
+    "options": [],
+    "system_choice": "Leave 6be481da-06e8-5161-a3da-b8af4f4387cf untested until its acceptance setup is repaired; do not treat it as passed."
+  }
+]

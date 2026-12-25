@@ -1,0 +1,41 @@
+{
+  "candidate": [
+    "/home/barlo/projects/drydock/uat/jq/runs/20261225.153744/build/.drydock-candidates/d451c882-6267-4e9d-afba-1d9c01537700/bd347da0-e938-455d-8c58-e1ef0b6aa211/application/jq"
+  ],
+  "corpus": "jq.test",
+  "summary": {
+    "pass": 12,
+    "fail": 0,
+    "error": 1,
+    "skip": 0
+  },
+  "cases": [
+    {
+      "line": 1895,
+      "program": "last(range(365 * 67)|(\"1970-03-01T01:02:03Z\"|strptime(\"%Y-%m-%dT%H:%M:%SZ\")|mktime) + (86400 * .)|strftime(\"%Y-%m-%dT%H:%M:%SZ\")|strptime(\"%Y-%m-%dT%H:%M:%SZ\"))",
+      "status": "error",
+      "detail": "timed out after 10s",
+      "expect_failure": false,
+      "expected": [
+        "[2037,1,11,1,2,3,3,41]"
+      ],
+      "actual": []
+    }
+  ]
+}
+
+12 passed, 0 failed, 1 errored
+
+--- stderr ---
+
+--- drydock: progress ---
+cases: pass=12 fail=0 error=1 skip=0 total=13 from=tally
+--- drydock: end progress ---
+--- drydock: values at failure ---
+  tally = {'pass': 12, 'fail': 0, 'error': 1, 'skip': 0}
+--- drydock: end values ---
+Traceback (most recent call last):
+  File "ed9e90e5-bfa6-522a-8941-c96e2857e33c.py", line 20, in <module>
+    assert tally["fail"] == 0 and tally["error"] == 0, tally
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'pass': 12, 'fail': 0, 'error': 1, 'skip': 0}

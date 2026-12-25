@@ -1,0 +1,425 @@
+Drydock 1.0.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Build: jq
+scope: entire project
+frontier: foundation
+git: baseline application 1fbdf52a33ef
+git: baseline jq 8e8dd96a7e37
+
+BLOCK block-1  name="Block 1 · Foundational"  calls_max=7
+  story=foundation  "Establish the Python project root, environment, package skeleton and staged conformance asset interface."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=400e4bd0fe4c target=77922bf911b0
+    result=ok  rc=0  execution=20261225.161952.844Z-4b43d325
+    status  1/2 checks passed
+      story=foundation  1/2 checks passed
+        check=bb5d41cd-98eb-5902-a034-d748781c0264  PASS
+        check=6be481da-06e8-5161-a3da-b8af4f4387cf  UNVERIFIED
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=unchanged target=41341983be98
+
+  DONE  story=foundation  state=closed/implemented  execution=20261225.161952.844Z-4b43d325  elapsed=53.1s
+git: block-1 | python.md, ARCHITECTURE.md | step_completed | app=unchanged target=aafabfe3a128
+
+BLOCK block-2  name="Block 2 · Service"  calls_max=7
+  story=json-values  "Provide the jq value model, the JSON reader and writer, number formatting and the runtime error type."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-2 | FEATURE-JsonValues.md | call=1 | app=31a04cd43b73 target=8ca73c9dbd39
+    result=ok  rc=0  execution=20261225.162051.515Z-a08b64bf
+    status  10/10 checks passed
+      story=json-values  10/10 checks passed
+        check=a2caf3db-5d25-55d1-859b-ddfc71aca7c8  PASS
+        check=63f44b6e-cb9f-5f06-82f8-dfae61392d5c  PASS
+        check=a55c9b11-b8cc-5c72-85fa-a50886f48e56  PASS
+        check=aa4127b1-4dc3-5a2b-bf3c-05420c2ae422  PASS
+        check=1552fe50-a52a-59f0-b3cc-6f076d5ad7bc  PASS
+        check=5a87d0b9-5bc0-5414-ab9f-b3d8c3650b89  PASS
+        check=5844a6aa-8801-5cc5-a0e4-c2c06447f2c5  PASS
+        check=6d41a93a-0b8b-5b37-aa05-992008d2dfd2  PASS
+        check=e240dba9-4819-5836-9657-c62c62f287e1  PASS
+        check=744446d8-8889-5630-982d-b6feed6775bc  PASS
+git: block-2 | FEATURE-JsonValues.md | call=1 | app=unchanged target=13e71a59654e
+
+  DONE  story=json-values  state=closed/implemented  execution=20261225.162051.515Z-a08b64bf  elapsed=3m44s
+git: block-2 | FEATURE-JsonValues.md | step_completed | app=unchanged target=0eb17db54e4b
+
+BLOCK block-3  name="Block 3 · Service"  calls_max=7
+  story=LANG-001  "Tokenize jq programs, including comments, strings, escapes and interpolation."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-3 | FEATURE-Lexer.md | call=1 | app=0214c3530382 target=ef3fbaef7223
+    result=ok  rc=0  execution=20261225.162433.504Z-0b11b0a9
+    status  6/6 checks passed
+      story=LANG-001  6/6 checks passed
+        check=3e3a63f2-1320-5ce4-80a9-0532539932d9  PASS
+        check=51f46f61-727f-5f94-971c-234cf5f1095f  PASS
+        check=8a4a6534-f74f-5139-a419-0691f8107a0a  PASS
+        check=6ebcd494-2334-5533-91e0-f6d4301f85db  PASS
+        check=672c9ecb-3bf6-57dc-a783-099eb61ccc74  PASS
+        check=31729812-f350-56b9-8baf-8476c2479092  PASS
+git: block-3 | FEATURE-Lexer.md | call=1 | app=unchanged target=e22d31e364b9
+
+  DONE  story=LANG-001  state=closed/implemented  execution=20261225.162433.504Z-0b11b0a9  elapsed=3m13s
+git: block-3 | FEATURE-Lexer.md | step_completed | app=unchanged target=9e6281e183ea
+
+BLOCK block-4  name="Block 4 · Service"  calls_max=7
+  story=LANG-002  "Parse every jq syntactic form into an AST with the grammar's precedence."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-4 | FEATURE-Parser.md | call=1 | app=fda87096aabc target=fb7a2cb5a6ed
+    result=ok  rc=0  execution=20261225.162748.579Z-bce37bf1
+    status  8/8 checks passed
+      story=LANG-002  8/8 checks passed
+        check=ac18e99c-c43d-55cc-a1f5-83a9982d34c5  PASS
+        check=8fd8adfe-6025-5904-b54e-78ad1afd55b6  PASS
+        check=825deeca-b128-5cfe-a517-36ba7f2ead7d  PASS
+        check=059e4f01-bc92-53a8-b0d1-7da9e5577e65  PASS
+        check=7bd7d153-d690-5299-ab69-9a03b6818041  PASS
+        check=3d97b2cb-15c4-5595-87f5-962117b30ef7  PASS
+        check=198bd63a-b86c-5506-8562-96cc638af458  PASS
+        check=2c618bfa-a640-572f-b63b-e5d090a414d1  PASS
+git: block-4 | FEATURE-Parser.md | call=1 | app=unchanged target=ae6379c61e8c
+
+  DONE  story=LANG-002  state=closed/implemented  execution=20261225.162748.579Z-bce37bf1  elapsed=5m04s
+git: block-4 | FEATURE-Parser.md | step_completed | app=unchanged target=c780ab3dc4e1
+
+BLOCK block-5  name="Block 5 · Service"  calls_max=7
+  story=LANG-003  "Reject statically invalid programs, including module metadata and import grammar rules."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-5 | FEATURE-StaticChecks.md | call=1 | app=0ce0039c1b8e target=85427ad68253
+    result=ok  rc=0  execution=20261225.163251.482Z-22aa12b1
+    status  4/4 checks passed
+      story=LANG-003  4/4 checks passed
+        check=5990891f-110a-537f-8253-8722e5c4752f  PASS
+        check=ae525c7d-cd2b-5d37-909f-26dc138b9b48  PASS
+        check=f01d48cb-24e3-5970-9663-5cf5a8d65adc  PASS
+        check=c68aa0d5-a951-5f3a-a137-bcae698e4eab  PASS
+git: block-5 | FEATURE-StaticChecks.md | call=1 | app=unchanged target=c863502acc85
+
+  DONE  story=LANG-003  state=closed/implemented  execution=20261225.163251.482Z-22aa12b1  elapsed=3m15s
+git: block-5 | FEATURE-StaticChecks.md | step_completed | app=unchanged target=b813d78d7716
+
+BLOCK block-6  name="Block 6 · Service"  calls_max=7
+  story=EVAL-001  "Evaluate the generator core: identity, literals, pipe, comma, empty, indexing, slicing, iteration and recursive descent."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-6 | FEATURE-EvalCore.md | call=1 | app=3a22316ddd45 target=5a9881ce809b
+    result=ok  rc=0  execution=20261225.163608.330Z-0c00fdc1
+    status  5/5 checks passed
+      story=EVAL-001  5/5 checks passed
+        check=df39994a-0d3f-5d7e-a241-f11e0e66066d  PASS
+        check=f07487cd-e057-5f62-aa24-d1baef3e03fb  PASS
+        check=50f6eaf0-ffd8-5ffd-840c-5a6f57cca701  PASS
+        check=05b0a76b-315c-500b-8acc-b10e185cb500  PASS
+        check=7d133f2c-1d19-5971-88b3-ad08cd7b9bad  PASS
+git: block-6 | FEATURE-EvalCore.md | call=1 | app=unchanged target=c482055ab2a7
+
+  DONE  story=EVAL-001  state=closed/implemented  execution=20261225.163608.330Z-0c00fdc1  elapsed=5m17s
+git: block-6 | FEATURE-EvalCore.md | step_completed | app=unchanged target=b2e18b78ba1e
+
+BLOCK block-7  name="Block 7 · Service"  calls_max=7
+  story=CLI-001  "Deliver the executable ./jq with JSON stdin, compact output lines and the jq exit codes."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-7 | FEATURE-CommandInterface.md | call=1 | app=a024ea075e9c target=376c285b0766
+    result=ok  rc=0  execution=20261225.164133.605Z-94c48d02
+    status  6/6 checks passed
+      story=CLI-001  6/6 checks passed
+        check=7d5ab16f-d5d0-5151-bb1a-cdee5340f6d9  PASS
+        check=3f1ab5d2-c9b0-5346-b952-59433312d14d  PASS
+        check=6917302e-d7c5-59d3-b70d-a5976ccc9e53  PASS
+        check=d3c434b0-f45e-597d-9535-7f5d28aaf557  PASS
+        check=b425dc43-a3a4-5657-b337-74a92bbeed6e  PASS
+        check=0a616cdd-3f4d-5e09-888c-56f4dfa1424e  PASS  cases=37/37 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-7 | FEATURE-CommandInterface.md | call=1 | app=unchanged target=2f197ed19564
+
+  DONE  story=CLI-001  state=closed/implemented  execution=20261225.164133.605Z-94c48d02  elapsed=3m05s
+git: block-7 | FEATURE-CommandInterface.md | step_completed | app=unchanged target=a6390e9602c1
+
+BLOCK block-8  name="Block 8 · Service"  calls_max=7
+  story=EVAL-002  "Construct arrays, objects and interpolated strings with correct cartesian products."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-8 | FEATURE-Construction.md | call=1 | app=044bf27a6cbe target=4f6567afd0b7
+    result=ok  rc=0  execution=20261225.164437.700Z-e0479a38
+    status  4/4 checks passed
+      story=EVAL-002  4/4 checks passed
+        check=f1cad8ad-00a8-5032-8300-71e23fc934e6  PASS
+        check=e856caf7-844b-5ca7-bfe9-cd411a27514f  PASS
+        check=e55388d4-b702-5eba-a626-f56f6b852eb0  PASS
+        check=b0c23371-2eff-55c8-b441-2e36f4aa9b2c  PASS  cases=20/20 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-8 | FEATURE-Construction.md | call=1 | app=unchanged target=25d6ed80f824
+
+  DONE  story=EVAL-002  state=closed/implemented  execution=20261225.164437.700Z-e0479a38  elapsed=2m49s
+git: block-8 | FEATURE-Construction.md | step_completed | app=unchanged target=5cb0c82317af
+
+BLOCK block-9  name="Block 9 · Service"  calls_max=7
+  story=EVAL-003  "Implement arithmetic, comparison, boolean, negation and alternative operators."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-9 | FEATURE-Operators.md | call=1 | app=de03fc9fd449 target=a5a8b5df2367
+    result=ok  rc=0  execution=20261225.164733.129Z-b5ba7cc8
+    status  5/5 checks passed
+      story=EVAL-003  5/5 checks passed
+        check=547a7bba-38ca-5dd7-80e9-39ca8e6fcec4  PASS
+        check=1e23402d-9821-581f-ad58-3a32b86f89f7  PASS
+        check=289237e4-2258-5763-a427-cc93974f3bd1  PASS
+        check=ba0dd4ee-126b-593d-b0a2-c5c262c868bd  PASS
+        check=f68d02af-7b4d-588c-92e9-97fb251d65ff  PASS  cases=49/49 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-9 | FEATURE-Operators.md | call=1 | app=unchanged target=eaa18ba750c2
+
+  DONE  story=EVAL-003  state=closed/implemented  execution=20261225.164733.129Z-b5ba7cc8  elapsed=5m06s
+git: block-9 | FEATURE-Operators.md | step_completed | app=unchanged target=c5f1a71d5c09
+
+BLOCK block-10  name="Block 10 · Service"  calls_max=7
+  story=EVAL-004  "Bind variables and destructuring patterns, including the ?// alternative."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-10 | FEATURE-Bindings.md | call=1 | app=709c1538480b target=9cf3bb8c3570
+    result=ok  rc=0  execution=20261225.165236.166Z-2b48919f
+    status  4/4 checks passed
+      story=EVAL-004  4/4 checks passed
+        check=54c6bf7b-18a6-582a-892a-800b3a8dcb23  PASS
+        check=a513ad99-40fb-5351-b4d4-019024016104  PASS
+        check=ec6cc5ea-4649-514c-9664-31abb8532fa5  PASS
+        check=181a6914-900e-57bc-9e7b-6f66831c0597  PASS  cases=34/34 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-10 | FEATURE-Bindings.md | call=1 | app=unchanged target=8c876afb146c
+
+  DONE  story=EVAL-004  state=closed/implemented  execution=20261225.165236.166Z-2b48919f  elapsed=3m54s
+git: block-10 | FEATURE-Bindings.md | step_completed | app=unchanged target=ed4f4469782e
+
+BLOCK block-11  name="Block 11 · Service"  calls_max=7
+  story=EVAL-005  "Define user functions with closures, recursion and the jq-source builtin prelude, starting with map and select."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-11 | FEATURE-Functions.md | call=1 | app=8d98bf7988f3 target=d8d82c638828
+    result=ok  rc=0  execution=20261225.165628.891Z-3e421f7d
+    status  4/4 checks passed
+      story=EVAL-005  4/4 checks passed
+        check=1a7d74cc-9bc4-5ba5-9801-00a6b121f93b  PASS
+        check=347cb8be-b975-58fe-847f-e664cf766f51  PASS
+        check=5b4f2f73-53a9-52bd-af46-53490ac78946  PASS
+        check=d6af3d5d-5b9c-5ca0-9154-6d7a23d54d04  PASS
+git: block-11 | FEATURE-Functions.md | call=1 | app=unchanged target=246bfb3f5648
+
+  DONE  story=EVAL-005  state=closed/implemented  execution=20261225.165628.891Z-3e421f7d  elapsed=24m21s
+git: block-11 | FEATURE-Functions.md | step_completed | app=unchanged target=bfb141a9d811
+
+BLOCK block-12  name="Block 12 · Service"  calls_max=7
+  story=CTL-001  "Implement conditionals, error, try/catch and the ? operator."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-12 | FEATURE-Conditionals.md | call=1 | app=875946bfda76 target=19d193eba0a8
+    result=ok  rc=0  execution=20261225.172046.244Z-a9f3662d
+    status  2/2 checks passed
+      story=CTL-001  2/2 checks passed
+        check=24582db9-ef1d-580c-a828-cd1f3a049478  PASS
+        check=dade6eb7-07e3-5a11-91c3-db8134fd7d41  PASS
+git: block-12 | FEATURE-Conditionals.md | call=1 | app=unchanged target=8550ab1b51cf
+
+  DONE  story=CTL-001  state=closed/implemented  execution=20261225.172046.244Z-a9f3662d  elapsed=3m06s
+git: block-12 | FEATURE-Conditionals.md | step_completed | app=unchanged target=719374b19e88
+
+BLOCK block-13  name="Block 13 · Service"  calls_max=7
+  story=CTL-002  "Implement reduce and foreach over generator sources and patterns."
+  story=BLT-006  "Convert between values, JSON text, strings, numbers and booleans."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-13 | FEATURE-Reductions.md, FEATURE-Conversion.md | call=1 | app=373e885a3e5c target=035d1ee2feb3
+    result=ok  rc=0  execution=20261225.172400.844Z-b59df059
+    status  5/5 checks passed
+      story=CTL-002  3/3 checks passed
+        check=c01265f9-3bff-5fb5-ada9-12ad55b09442  PASS
+        check=3c61bfc9-337f-587c-b3be-4a10288cfb1b  PASS
+        check=bcae7a88-3868-59db-97a2-ebf7922217a2  PASS  cases=15/15 passed
+      story=BLT-006  2/2 checks passed
+        check=a0d28cc4-3a92-5dfe-8b26-5124232e2bea  PASS  cases=9/9 passed
+        check=21bb0d9a-b80c-5421-a597-f88f002cb4e2  PASS
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-13 | FEATURE-Reductions.md, FEATURE-Conversion.md | call=1 | app=unchanged target=a52275b4cbf6
+
+  DONE  story=CTL-002  state=closed/implemented  execution=20261225.172400.844Z-b59df059  elapsed=4m41s
+git: block-13 | FEATURE-Reductions.md, FEATURE-Conversion.md | step_completed | app=unchanged target=3ff5c866ddf2
+
+BLOCK block-14  name="Block 14 · Service"  calls_max=7
+  story=CTL-003  "Implement label/break and the generator control builtins."
+  story=BLT-005  "Provide the @ format filters and formatted string interpolation."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-14 | FEATURE-GeneratorControl.md, FEATURE-Formats.md | call=1 | app=558376b64656 target=075964cadf80
+    result=ok  rc=0  execution=20261225.172853.526Z-bbfed755
+    status  7/7 checks passed
+      story=BLT-005  3/3 checks passed
+        check=69cdd237-c5ce-52bc-bed1-b8adc105c463  PASS  cases=6/6 passed
+        check=9752b334-7abc-517e-b02c-0b95931600c4  PASS
+        check=265440e9-5e9b-57be-bc12-7d2cfcdc7057  PASS
+      story=CTL-003  4/4 checks passed
+        check=9d4210a3-3ee8-5642-9e70-8fec5c6a44bd  PASS
+        check=1d57b57f-f996-5ea9-9c36-ab3f9ef7c957  PASS
+        check=bca1a749-ef3f-57db-b9de-1f34b098f81f  PASS
+        check=1c4302f2-f24b-5d59-966f-5f40e3900667  PASS  cases=42/42 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-14 | FEATURE-GeneratorControl.md, FEATURE-Formats.md | call=1 | app=unchanged target=c83b60a03a1a
+
+  DONE  story=CTL-003  state=closed/implemented  execution=20261225.172853.526Z-bbfed755  elapsed=10m10s
+git: block-14 | FEATURE-GeneratorControl.md, FEATURE-Formats.md | step_completed | app=unchanged target=79eaad3eedd2
+
+BLOCK block-15  name="Block 15 · Service"  calls_max=7
+  story=PATH-001  "Implement path expressions and the path builtins."
+  story=BLT-008  "Provide date and time builtins in UTC and local time."
+  story=BLT-012  "Provide input, diagnostics, halting, environment and build predicate builtins."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=1 | app=0404f1ab2bf8 target=42a80c25c96c
+    result=ok  rc=0  execution=20261225.173909.247Z-81077a76
+    status  8/10 checks passed
+      story=BLT-008  2/3 checks passed
+        check=ed9e90e5-bfa6-522a-8941-c96e2857e33c  FAIL  cases=12/13 passed
+        check=3a4beb9c-ea5b-58c5-8ca2-b6ac9bdf46c0  PASS
+        check=28ec9f45-a8ea-52cc-9aff-e0ebf89a009e  PASS
+      story=BLT-012  3/4 checks passed
+        check=686d6ed9-18be-52ec-ace4-ecffc432bc94  PASS  cases=11/11 passed
+        check=4c2d8a37-df24-5bdc-aae1-d8bc0d324ccf  PASS
+        check=a0fc3947-ca44-5cb7-83b5-10d5515751eb  PASS
+        check=40e1a88b-cef1-53f0-89e1-7931d80a6e43  FAIL
+      story=PATH-001  3/3 checks passed
+        check=1330da06-59a4-5181-af52-1ba6a7ea82d8  PASS
+        check=b2ea830f-8078-592a-9371-57949a08716c  PASS
+        check=9c9fdff1-54c3-587f-8bc2-d55f8ab20266  PASS
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=1 | app=unchanged target=df96c75f7aba
+
+  [call 2/7]  kind=repair(1/6)  llm=claude/haiku
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=2 | app=33be9bdfd670 target=a729469d7032
+    result=ok  rc=0  execution=20261225.175229.437Z-065cb8f4  upgraded=prompt_limit haiku->sonnet (285,583 > 98% of 100,000)
+    status  9/10 checks passed
+      story=BLT-008  3/3 checks passed
+        check=ed9e90e5-bfa6-522a-8941-c96e2857e33c  PASS  cases=13/13 passed  change=+1
+        check=3a4beb9c-ea5b-58c5-8ca2-b6ac9bdf46c0  PASS
+        check=28ec9f45-a8ea-52cc-9aff-e0ebf89a009e  PASS
+      story=BLT-012  3/4 checks passed
+        check=686d6ed9-18be-52ec-ace4-ecffc432bc94  PASS  cases=11/11 passed  change=+0
+        check=4c2d8a37-df24-5bdc-aae1-d8bc0d324ccf  PASS
+        check=a0fc3947-ca44-5cb7-83b5-10d5515751eb  PASS
+        check=40e1a88b-cef1-53f0-89e1-7931d80a6e43  FAIL
+      story=PATH-001  3/3 checks passed
+        check=1330da06-59a4-5181-af52-1ba6a7ea82d8  PASS
+        check=b2ea830f-8078-592a-9371-57949a08716c  PASS
+        check=9c9fdff1-54c3-587f-8bc2-d55f8ab20266  PASS
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=2 | app=unchanged target=72f4ddccf647
+
+  [call 3/7]  kind=repair(2/6)  llm=claude/haiku
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=3 | app=61dbcb0be7aa target=104b2e8ade9d
+    result=ok  rc=0  execution=20261225.175858.630Z-0d5efcd3  upgraded=prompt_limit haiku->sonnet (406,472 > 98% of 100,000)
+    status  9/10 checks passed
+      story=BLT-008  3/3 checks passed
+        check=ed9e90e5-bfa6-522a-8941-c96e2857e33c  PASS  cases=13/13 passed  change=+0
+        check=3a4beb9c-ea5b-58c5-8ca2-b6ac9bdf46c0  PASS
+        check=28ec9f45-a8ea-52cc-9aff-e0ebf89a009e  PASS
+      story=BLT-012  3/4 checks passed
+        check=686d6ed9-18be-52ec-ace4-ecffc432bc94  PASS  cases=11/11 passed  change=+0
+        check=4c2d8a37-df24-5bdc-aae1-d8bc0d324ccf  PASS
+        check=a0fc3947-ca44-5cb7-83b5-10d5515751eb  PASS
+        check=40e1a88b-cef1-53f0-89e1-7931d80a6e43  FAIL
+      story=PATH-001  3/3 checks passed
+        check=1330da06-59a4-5181-af52-1ba6a7ea82d8  PASS
+        check=b2ea830f-8078-592a-9371-57949a08716c  PASS
+        check=9c9fdff1-54c3-587f-8bc2-d55f8ab20266  PASS
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=3 | app=unchanged target=436db17a8079
+
+  [call 4/7]  kind=repair(3/6)  llm=claude/haiku
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=4 | app=33df2ad8fe32 target=56ce41243834
+    result=ok  rc=0  execution=20261225.180039.255Z-1a271025  upgraded=prompt_limit haiku->sonnet (208,037 > 98% of 100,000)
+    status  9/10 checks passed
+      story=BLT-008  3/3 checks passed
+        check=ed9e90e5-bfa6-522a-8941-c96e2857e33c  PASS  cases=13/13 passed  change=+0
+        check=3a4beb9c-ea5b-58c5-8ca2-b6ac9bdf46c0  PASS
+        check=28ec9f45-a8ea-52cc-9aff-e0ebf89a009e  PASS
+      story=BLT-012  3/4 checks passed
+        check=686d6ed9-18be-52ec-ace4-ecffc432bc94  PASS  cases=11/11 passed  change=+0
+        check=4c2d8a37-df24-5bdc-aae1-d8bc0d324ccf  PASS
+        check=a0fc3947-ca44-5cb7-83b5-10d5515751eb  PASS
+        check=40e1a88b-cef1-53f0-89e1-7931d80a6e43  FAIL
+      story=PATH-001  3/3 checks passed
+        check=1330da06-59a4-5181-af52-1ba6a7ea82d8  PASS
+        check=b2ea830f-8078-592a-9371-57949a08716c  PASS
+        check=9c9fdff1-54c3-587f-8bc2-d55f8ab20266  PASS
+      Case counts are per check; scopes may overlap and are not additive.
+  STOP: no acceptance improvement in 2 consecutive repair attempts
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | call=4 | app=unchanged target=63a688df9a76
+
+  FAILED  block=block-15  state=closed/failed  execution=20261225.180039.255Z-1a271025  elapsed=23m13s
+git: block-15 | FEATURE-Paths.md, FEATURE-Dates.md, FEATURE-RuntimeIO.md | step_completed | app=9b12670383f2 target=c8ee3cc977fc
+cleanup: removed 1 temporary build working copy
+
+result: 16 built, 3 failed, 0 unchanged
+elapsed: 1 hour 42 minutes 3 seconds
+time: agent 93m46s (18 calls) · checks 7m17s (52 runs, 279 checks) · other 1m01s
+
+========================================================================
+BUILD FAILED: jq  (1 step)
+========================================================================
+
+  Failure
+    Provenance
+      Target: jq
+      Block: Block 15 · Service [block-15]
+      Story: Provide input, diagnostics, halting, environment and build predicate builtins. [BLT-012]
+    Cause: programmatic acceptance failed: 40e1a88b-cef1-53f0-89e1-7931d80a6e43
+    stopped early: 4 of 7 calls · deterministic acceptance score did not improve on 2 consecutive calls
+    acceptance: 9/10 passing · baseline 0/10 · improved
+    ed9e90e5-bfa6-522a-8941-c96e2857e33c: 13 passed, 0 failed · change +13 passed, -13 failed
+    686d6ed9-18be-52ec-ace4-ecffc432bc94: 11 passed, 0 failed · change +9 passed, -9 failed
+    Acceptance checks:
+      AC FAILED  40e1a88b-cef1-53f0-89e1-7931d80a6e43  assert result.returncode == 0, result.returncode
+        Intent: The environment is visible through env and $ENV, the diagnostic builtins pass values through, and the build facts and modulemeta behave as planned.
+        Source: FEATURE-RuntimeIO.md
+    Recovery
+      Run: drydock build jq
+        to continue the build. This story resumes where it left off and is
+        retried against the checks it failed.
+    agent blockers:
+      - `40e1a88b-cef1-53f0-89e1-7931d80a6e43` (BLT-012) needs
+      `type/0` from FEATURE-CollectionBuiltins. This block covers
+      only paths, dates and runtime IO.
+    execution: 20261225.180039.255Z-1a271025
+    evidence: /home/barlo/projects/drydock/uat/jq/runs/20261225.153744/workspace/targets/jq/evidence/block-15.md
+
+  Next
+    Run: drydock build jq
+      to continue the build. This story resumes where it left off and is
+      retried against the checks it failed.
+========================================================================
+
+========================================================================
+POST-LLM FAILURE  ·  build  ·  programmatic acceptance failed: 40e1a88b-cef1-53f0-89e1-7931d80a6e43
+========================================================================
+
+  Block "Block 15 · Service" [block-15] failed its acceptance
+  criteria.
+    Story "Provide input, diagnostics, halting, environment and build predicate builtins." [BLT-012] does not meet its own acceptance criteria:
+      - AC 40e1a88b-cef1-53f0-89e1-7931d80a6e43 — The environment is visible through env and $ENV, the diagnostic builtins pass values through, and the build facts and modulemeta behave as planned.
+          assertion: assert result.returncode == 0, result.returncode → AssertionError: 3
+          raised at: 40e1a88b-cef1-53f0-89e1-7931d80a6e43.py:24
+          process exit code: 1
+          error: AssertionError: 3
+          values at failure:
+  … (17 more lines truncated)
+
+  Recovery
+    Run: drydock build jq
+      to continue the build. This story resumes where it left off and is retried against the checks it failed.
+
+========================================================================
+Run Failed - Next Steps
+  Target   jq
+  Failed   BLT-012 — closed/failed: programmatic acceptance failed: 40e1a88b-cef1-53f0-89e1-7931d80a6e43
+  Next     DRYDOCK_WORKSPACE=/home/barlo/projects/drydock/uat/jq/runs/20261225.153744/workspace drydock diagnose jq --no-apply
+Target - committed project workspace git store

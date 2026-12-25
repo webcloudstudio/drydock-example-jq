@@ -1,0 +1,762 @@
+=== BEGIN ARTIFACT FEATURE-Functions.md ===
+# FEATURE: Functions
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | User-defined jq functions with closures and recursion, plus the on-demand jq-source builtin prelude, starting with map and select. |
+| Depends On  | FEATURE-Bindings.md |
+| Provides    | jqi.builtins prelude, jq user functions |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `def` in every form the grammar allows. Provide the mechanism that later stories use to add builtins written in jq.
+
+## Definitions and scope
+
+- A function is identified by name and arity. `f/0`, `f/1` and `f/2` are separate functions.
+- Scope is lexical. A body sees the variables, labels and functions visible where it is defined, plus itself and its parameters.
+- A redefinition affects only references that follow it. Earlier bodies keep the definition they saw.
+- A `def` may appear wherever the grammar allows a query, and is visible only to the rest of that query.
+- A user definition overrides a builtin of the same name and arity for later references.
+- A wrong arity or an undefined name stays a compile error (exit `3`), as FEATURE-StaticChecks.md defines.
+
+## Parameters
+
+- A filter parameter `f` is a closure over the caller's environment. It is re-evaluated at each use, against the input at that use. Its outputs keep generator order.
+- A `$name` parameter is shorthand for `name as $name |` around the body. The parameter is usable both as `$name` and as the filter `name`.
+- Several `$name` parameters produce a cartesian product. The first parameter is the outermost loop.
+- Arguments are passed without evaluating them at the call site, except through the `$name` shorthand.
+
+## Recursion
+
+- A function may call itself. Each call gets its own bindings.
+- Backtracking through a call resumes inside the callee with the bindings of that call.
+- A call in tail position whose step has a single output should not grow the stack without bound.
+- Recursion at least 10000 calls deep completes.
+- Runaway recursion ends with a diagnostic on stderr and exit `5`. It never shows a Python traceback and never crashes the process.
+
+## Path mode
+
+A function call and a filter argument are transparent to path mode. Path tracking continues through the callee, so path builtins added later work through user functions.
+
+## Builtin prelude
+
+- The `jqi` package holds a prelude of definitions written in jq, adapted from `sources/builtin.jq`. The package owns this text. The product never reads `sources/` at run time.
+- Only definitions that a program references, directly or through another prelude definition, are parsed and compiled. Startup stays fast as the prelude grows.
+- Names inside a prelude body resolve against builtins and other prelude definitions, never against user definitions.
+- Later stories add definitions to the same prelude.
+- This story adds `map(f)` as `[.[] | f]` and `select(f)`, which yields its input once for each truthy output of `f`.
+- `if` is delivered by FEATURE-Conditionals.md. At this story, `select` must work using only what already exists, for example as a native builtin registered with `jqi.interp.register_builtin`.
+
+## Corpus coverage
+
+The scoped criterion selects the `def` cases that need no later capability, and the `map(. == 1)` case. The `def fac` case needs conditionals and belongs to FEATURE-Conditionals.md. The `def` cases that use assignment belong to the assignment story.
+
+## Questions
+
+- The corpus criteria carry Drydock's planning-time selector sizing declaration, which the Blueprint contract requires. COMPASS.md forbids the listing mode in criteria and build commands. Choice: keep the declaration as planning metadata only. No criterion body or build command uses that mode.
+- The sources state no behavior for runaway recursion. Choice: diagnostic and exit `5`, matching every other run-time failure.
+
+## Programmatic Acceptance
+
+=== AC eval005-closures-and-scope ===
+Intent: Filter parameters are re-evaluated closures over the caller, $name parameters form a cartesian product, and redefinition is lexical.
+Each program isolates one of these rules with small numbers.
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("def twice(f): f | f; 5 | twice(. * 2)", [20]),
+    ("def apply(f): 100 as $x | f; 7 as $x | apply($x)", [7]),
+    ("def pair($a; $b): [$a, $b]; pair(1, 2; 3, 4)", [[1, 3], [1, 4], [2, 3], [2, 4]]),
+    ("def f: 1; def g: f; def f: 2; [g, f]", [[1, 2]]),
+]
+for program, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC eval005-closures-and-scope ===
+
+=== AC eval005-prelude-resolution ===
+Intent: map and select work, a user definition overrides a builtin, and a user definition never changes what a prelude body means.
+Redefining empty must not make select(false) produce output.
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("map(select(. >= 2))", [1, 5, 3, 0, 7], [[5, 3, 7]]),
+    ("def map(f): 7; map(.)", [1], [7]),
+    ("def empty: 5; [select(false)]", None, [[]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC eval005-prelude-resolution ===
+
+=== AC eval005-recursion-limits ===
+Intent: A 10000-deep tail recursion completes, runaway recursion fails as a run-time error, and a wrong arity fails at compile time.
+
+import json
+import subprocess
+import sys
+
+deep = "def down: select(. <= 0), (select(. > 0) | . - 1 | down); down"
+result = subprocess.run(["./jq", "-c", deep], input="10000\n", capture_output=True, text=True, timeout=60)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [0]
+
+runaway = subprocess.run(["./jq", "-c", "def f: 1 + f; f"], input="null\n", capture_output=True, text=True, timeout=60)
+print(runaway.returncode, runaway.stderr[-2000:], file=sys.stderr)
+assert runaway.returncode == 5, runaway.returncode
+
+arity = subprocess.run(["./jq", "-c", "def f(x): x; f"], input="null\n", capture_output=True, text=True, timeout=30)
+print(arity.returncode, arity.stderr, file=sys.stderr)
+assert arity.returncode == 3, arity.returncode
+=== END AC eval005-recursion-limits ===
+
+=== AC eval005-corpus-functions ===
+Intent: The corpus function-definition cases that need no later capability, and the map equality case, pass.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^def f: \. \+ 1; def g:|^def f: \(1000,2000\); f$|^def f\(a;b;c;d;e;f\):|^def f: 1; def g: f, def f: 2;|^def a: 0; \. \| a$|^def f\(a;b;c;d;e;f;g;h;i;j\):|^def f\(x\): x \| x;|^def f: \.\+1; def g: f;|^def id\(x\):x;|^def x\(a;b\): a as|^\[\[20,10\]\[1,0\] as \$x \| def f:|^map\(\. == 1\)$'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC eval005-corpus-functions ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never leak a Python `RecursionError` or traceback.
+- Never let a user definition change the meaning of a prelude body.
+- Do not evaluate a filter argument once and reuse its result.
+- Use only the Python standard library. Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Conditionals.md ===
+# FEATURE: Conditionals
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | if/elif/else, error, try/catch and the optional operator with jq generator semantics. |
+| Depends On  | FEATURE-Functions.md |
+| Provides    | jq conditionals and error handling |
+| Phase       | 1 |
+
+## Purpose
+
+Add branching and run-time error handling to the generator evaluator.
+
+## Conditionals
+
+- `if c then a elif d then b else e end` evaluates `c` against the input. It runs the branch once for each output of `c`, in order.
+- Only `false` and `null` are falsy.
+- Each branch receives the original input of the `if`.
+- A missing `else` is identity.
+- A condition with no output produces no output.
+
+## Errors
+
+- `error` raises its input value. `error(msg)` is `msg | error`.
+- Any jq value can be raised: string, number, boolean, null, array or object.
+- A caught null error reaches the handler as `null`.
+- An uncaught error writes a diagnostic to stderr and exits `5`. Outputs already written are kept.
+
+## try, catch and `?`
+
+- `try E catch H` yields the outputs of `E` until `E` raises. It then stops `E`, keeps the earlier outputs, and runs `H` with the error value as input. `E` is not resumed.
+- `try E` without `catch` behaves as `catch empty`. `E?` is `try E`.
+- Only errors raised while producing the outputs of `E` are caught. An error raised by a filter downstream of the `try` passes through it, even though `E` is still suspended.
+- Errors raised inside `H` are not caught by the same `try`.
+- Run-time errors raised by operators and indexing are catchable, and the handler receives the message string.
+- `try` never catches a label break or a halt. Later stories that add these signals must keep them distinct from errors.
+
+## Evaluation modes
+
+`if`, `try` and `?` work in both value mode and path mode. In path mode the condition and the handler input are ordinary values, and the chosen branch keeps the path. FEATURE-Paths.md exercises this through `path`.
+
+## Prelude
+
+`sources/builtin.jq` definitions that use `if` may now be written in jq. `select` may stay as delivered.
+
+## Corpus coverage
+
+The scoped criterion covers conditional, try/catch and error cases that need no later capability, including `def fac` and the operator error messages caught with `try`. Cases using assignment, conversion builtins, `$__loc__` or generator-control builtins belong to the stories that deliver those.
+
+## Questions
+
+- The sources do not state the exit status for an uncaught `error(null)`. Choice: treat it like any other uncaught error and exit `5`.
+
+## Programmatic Acceptance
+
+=== AC ctl001-try-boundaries ===
+Intent: try keeps earlier outputs, stops its body at the first error and hands the error value to the handler.
+An error raised downstream of the try is not caught, so one output is written and the run exits 5.
+
+import json
+import subprocess
+import sys
+
+payload = {"a": [1, None]}
+cases = [
+    ("[try (1, error(2), 3) catch (. + 10)]", None, [[1, 12]]),
+    ("[(1, error(2), 3)?]", None, [[1]]),
+    ("try error(.) catch .", payload, [payload]),
+    ("[if 1, false then 2 end]", 9, [[2, 9]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+
+outside = "try (1, 2) catch 7 | if . == 2 then error(.) else . end"
+result = subprocess.run(["./jq", "-c", outside], input="null\n", capture_output=True, text=True, timeout=30)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 5, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [1]
+=== END AC ctl001-try-boundaries ===
+
+=== AC ctl001-corpus-conditionals ===
+Intent: The corpus conditional, try/catch and error cases that need no later capability pass.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^\[\.\[\] \| if \.(foo|baz) then|^\[if (1|empty|null|true|false|error)|^\[-if true|^\{x: if true|^if true then \[\.\] else|^\[\.\[\]\|try if|^\[\.\[\]\|\(\.a, \.a\)\?\]$|^\[\[\.\[\]\|\[\.a,\.a\]\]\?\]$|^try error\(0\) // 1$|^1, try error\(2\), 3$|^1 \+ try 2 catch 3|^\[-try \.\]$|^try -\.\? catch|^\{x: try 1,|^\.\[\] \| try error catch \.$|^map\(try \.a\[\]|^try \["OK", \(\.\[\] \| error\)\]|^"foo" \| try |^\.\[\]\|\(try |^try \(\["hi","ho"\]|^try \(try error catch|^try \(\(try error catch|^def fac:|^try \(1/|^try \(0/0\)|^try \(1%|^try -\. catch|^try \(\.-\.\)|^try \(\. \* 1000000000\)|^try \("foobar" \| \.\[1\.5\]\)'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC ctl001-corpus-conditionals ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never catch an error raised downstream of a `try`.
+- Never let `try` or `?` catch a label break or a halt.
+- Preserve outputs produced before an error.
+- Keep run-time errors (exit `5`) distinct from compile errors (exit `3`).
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Reductions.md ===
+# FEATURE: Reductions
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | reduce and foreach over lazy generator sources with destructuring patterns. |
+| Depends On  | FEATURE-Conditionals.md |
+| Provides    | jq reduce and foreach |
+| Phase       | 1 |
+
+## Purpose
+
+Implement the two folding forms of `sources/parser.y`:
+
+- `reduce SOURCE as PATTERNS (INIT; UPDATE)`
+- `foreach SOURCE as PATTERNS (INIT; UPDATE)`
+- `foreach SOURCE as PATTERNS (INIT; UPDATE; EXTRACT)`
+
+## Common rules
+
+- The whole fold runs once for each output of `INIT`, in order. No `INIT` output means no result.
+- `SOURCE` and `INIT` are evaluated against the input of the construct.
+- `SOURCE` is consumed lazily, one item at a time, so an error, `break` or `limit` can stop it.
+- Each item is bound with the pattern rules of FEATURE-Bindings.md, including object and array patterns and `?//`.
+- `UPDATE` receives the current state as its input, with the pattern variables in scope.
+- Both loops are iterative. Stack use does not grow with the number of items.
+
+## reduce
+
+- The state becomes the last output of `UPDATE` for the item.
+- If `UPDATE` produces no output for an item, the state becomes `null`.
+- After the source ends, `reduce` yields the final state once. An empty source yields the `INIT` value.
+
+## foreach
+
+- Every output of `UPDATE` becomes the state in turn, and `EXTRACT` runs on it with the pattern variables in scope.
+- Each `EXTRACT` output is yielded as soon as it is produced.
+- The state carried to the next item is the last `UPDATE` output, or `null` if there was none.
+- A missing `EXTRACT` is identity.
+
+## Corpus coverage
+
+The scoped criterion covers the fold cases whose source is built from the input or literals. Fold cases that use `range`, `label` or `break` belong to FEATURE-GeneratorControl.md. Those that need assignment or depth limits belong to the stories that deliver them.
+
+## Questions
+
+- The sources do not state the state after an `UPDATE` with no output. Choice: `null`, which is the behavior of jq's compiled form of these loops.
+
+## Programmatic Acceptance
+
+=== AC ctl002-fold-semantics ===
+Intent: reduce keeps the last update output, foreach yields every update output, and each INIT output runs its own fold.
+The multi-output update makes the two forms observably different.
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("reduce (1, 2, 3) as $x (0; . + $x, . + $x * 10)", [60]),
+    ("[foreach (1, 2) as $x (0; . + $x, . + $x * 10)]", [[1, 10, 12, 30]]),
+    ("reduce (1, 2) as $x (0, 100; . + $x)", [3, 103]),
+]
+for program, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC ctl002-fold-semantics ===
+
+=== AC ctl002-lazy-and-iterative ===
+Intent: foreach yields results before a later source error, and a fold over 100000 items completes.
+
+import json
+import subprocess
+import sys
+
+program = "foreach (1, 2, error(3)) as $x (0; . + $x)"
+result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 5, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [1, 3]
+
+items = list(range(100000))
+result = subprocess.run(["./jq", "-c", "reduce .[] as $x (0; . + $x)"], input=json.dumps(items), capture_output=True, text=True, timeout=30)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [sum(items)]
+=== END AC ctl002-lazy-and-iterative ===
+
+=== AC ctl002-corpus-folds ===
+Intent: The corpus reduce and foreach cases that need no later capability pass, including destructuring sources.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^(\[ ?-?)?(reduce|foreach) (\.|-\.|\[\[)'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC ctl002-corpus-folds ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never materialize the whole source before folding.
+- Never recurse once per source item.
+- Preserve generator order and multiplicity.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-GeneratorControl.md ===
+# FEATURE: Generator Control
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | label/break and the builtins that bound, generate and repeat streams. |
+| Depends On  | FEATURE-Reductions.md |
+| Provides    | jq generator control builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Add early termination and the generator builtins that depend on it.
+
+## label and break
+
+- Each evaluation of `label $name | body` creates a unique break signal.
+- `break $name` refers to the lexically visible label, including from inside a filter argument or a nested function.
+- The signal unwinds only to its own label, which then produces no further output. Outputs already produced are kept.
+- `try`, `catch` and `?` never catch it.
+
+## Builtins
+
+Follow `sources/builtin.jq`. Definitions may live in the jqi prelude or be native. Native code is allowed where it is needed for stack or speed limits.
+
+| Builtin | Behavior |
+|---|---|
+| `limit($n; g)` | First `$n` outputs of `g`. `0` yields nothing and does not run `g`. Negative raises `limit doesn't support negative count`. |
+| `skip($n; g)` | Outputs of `g` after the first `$n`. Negative raises `skip doesn't support negative count`. |
+| `first(g)` | First output of `g`, or nothing. |
+| `last(g)` | Last output of `g`, or nothing when `g` is empty. |
+| `nth($n; g)` | Output number `$n` from zero, or nothing. Negative raises `nth doesn't support negative indices`. |
+| `first`, `last`, `nth($n)` | `.[0]`, `.[-1]`, `.[$n]`. |
+| `isempty(g)` | `true` when `g` has no output, else `false`. |
+| `range($n)`, `range($a; $b)`, `range($a; $b; $step)` | Numbers from the start, excluding the end. A zero step yields nothing. A non-numeric bound raises `Range bounds must be numeric`. |
+| `while(cond; update)` | `.` and successive updates while `cond` holds. |
+| `until(cond; next)` | Applies `next` until `cond` holds, then yields. |
+| `repeat(f)` | Outputs of `f` on the same input, again and again, until an error or break. |
+| `recurse`, `recurse(f)`, `recurse(f; cond)` | `.` then the recursive results of `f`. `recurse` is `recurse(.[]?)`. |
+
+- A value argument with several outputs produces a cartesian product, with the earlier argument as the outer loop.
+- No builtin reads past what it needs. `first(1, error("x"))` yields `1` and succeeds.
+- `while`, `until`, `repeat`, `recurse` and `range` use constant stack depth for single-output steps and long ranges.
+- `recurse` stays transparent to path mode.
+
+## Range and core indexing
+
+`range` output feeds slicing and indexing. A non-integer slice start rounds down, a non-integer end rounds up, and a non-integer read index truncates.
+
+## Corpus coverage
+
+The scoped criterion covers label, range, limit, skip, first, last, nth, isempty, while and until cases, and the float-slice cases that needed `range`. The corpus has no direct case for `repeat` or `recurse`, so finite examples from the manual cover them. Cases that also need assignment, math, date, SQL-style or collection builtins belong to those stories.
+
+## Questions
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC ctl003-labels ===
+Intent: A break passes through try and unwinds to its lexical label, even when another label of the same name is inside it.
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("[label $out | try (1, break $out, 2) catch 9]", [[1]]),
+    ("def g(f): label $x | f, 3; [label $x | g(break $x), 4]", [[]]),
+]
+for program, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC ctl003-labels ===
+
+=== AC ctl003-repeat-recurse-and-selectors ===
+Intent: repeat and recurse follow the manual examples, and empty streams make first, last and nth yield nothing.
+
+import json
+import subprocess
+import sys
+
+tree = {"a": 0, "b": [1]}
+cases = [
+    ("[limit(3; repeat(. * 2))]", 1, [[2, 2, 2]]),
+    ("[repeat(. * 2, error)?]", 1, [[2]]),
+    ("recurse(. * .; . < 20)", 2, [2, 4, 16]),
+    ("[recurse]", tree, [[tree, tree["a"], tree["b"], tree["b"][0]]]),
+    ("[first(empty), last(empty), nth(5; empty)]", None, [[]]),
+    ("[first, last, nth(1)]", [10, 20, 30], [[10, 30, 20]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC ctl003-repeat-recurse-and-selectors ===
+
+=== AC ctl003-long-streams ===
+Intent: range, until, while, repeat and recurse run 100000 single-output steps without exhausting the stack.
+
+import json
+import subprocess
+import sys
+
+steps = 100000
+cases = [
+    (f"last(range({steps}))", steps - 1),
+    (f"0 | until(. >= {steps}; . + 1)", steps),
+    (f"last(0 | while(. < {steps}; . + 1))", steps - 1),
+    (f"last(limit({steps}; repeat(1)))", 1),
+    (f"last(0 | recurse(if . < {steps} then . + 1 else empty end))", steps),
+]
+for program, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr[-2000:], file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == [expected], (program, observed)
+=== END AC ctl003-long-streams ===
+
+=== AC ctl003-corpus-generators ===
+Intent: The corpus label, range, limit, skip, nth, isempty, while and until cases that need no later capability pass.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^\[\(label \$here|^\. as \$foo \| break \$foo$|^\[label \$out \| foreach|^\[ label \$if \||^\[range\((0|3,5)|^\[range\(10\)\] \| \.\[1\.[257]:|^\[\[range\(10\)\] \| \.\[1\.1,1\.5,1\.7\]\]$|^\[while\(|^\[\.\[\]\|\[\.,1\]\|until\(|^\[foreach range\(5\)|^\[limit\(|^try (limit|skip)\(-1;|^\[skip\(|^nth\(1;|^\[first\(range|^\[nth\(|^first\(1,error|^first\(\.\?,\.\?\)$|^isempty\(|^"x" \* range\(0; 12; 2\)'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC ctl003-corpus-generators ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never let `try` catch a label break.
+- Never read more of a generator than the result requires.
+- Never materialize a range or repeated stream before yielding.
+- Preserve generator order and multiplicity.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Paths.md ===
+# FEATURE: Paths
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Path expressions and the path, paths, getpath, setpath, delpaths, del and pick builtins. |
+| Depends On  | FEATURE-GeneratorControl.md |
+| Provides    | jq path builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Run filters in path mode and provide the builtins that read, write and delete by path. Assignment is built on this feature by a later story.
+
+## Path mode
+
+- A path is an array of object keys (strings), array indices (numbers) and slice objects with `start` and `end`.
+- `path(f)` runs `f` in path mode against the input and yields one path per output of `f`, in order.
+- These keep the path: identity, field and index access, slicing, iteration, recursive descent, `recurse`, `getpath`, pipe, comma, conditionals, `try` and `?`, `label`, variable binding, function calls and filter arguments.
+- Index expressions, conditions, binding sources and error values are evaluated in value mode. `path` may be nested inside them.
+- Any computed value is marked as not a path.
+
+## Invalid path expressions
+
+The errors are catchable. Values are rendered as compact JSON, truncated the same way as in operator error messages.
+
+| Attempt on a non-path value | Message |
+|---|---|
+| Returned from `path` | `Invalid path expression with result <value>` |
+| Indexed | `Invalid path expression near attempt to access element <key> of <value>` |
+| Iterated | `Invalid path expression near attempt to iterate through <value>` |
+
+## Builtins
+
+| Builtin | Behavior |
+|---|---|
+| `path(f)` | As above. |
+| `paths` | Every path in the input except the empty path, in recursive-descent order. |
+| `paths(f)` | As `paths`, keeping paths whose value makes `f` truthy. |
+| `getpath(p)` | Value at `p`, or `null` when absent. Works inside path mode. One result per output of `p`. |
+| `setpath(p; v)` | Copy of the input with `v` at `p`. Creates missing objects and arrays and pads arrays with `null`. |
+| `delpaths(ps)` | Copy of the input with every listed path removed. |
+| `del(f)` | `delpaths([path(f)])`. |
+| `pick(f)` | New value holding only the paths of `f`, per `sources/builtin.jq`. |
+
+- `length` is delivered by a later story. `paths` must not depend on it: compare the path with `[]`, or implement it natively.
+- `delpaths` resolves all paths against the original value, so an earlier deletion never shifts a later one. Duplicates delete once. The empty path yields `null`. Out-of-range paths are ignored.
+- A non-array argument to `delpaths` raises `Paths must be specified as an array`.
+- Values are immutable. No builtin changes its input in place.
+
+## setpath errors
+
+| Condition | Message |
+|---|---|
+| Negative index before the start of the array | `Out of bounds negative array index` |
+| Oversized index | `Array index too large` |
+| NaN index | `Cannot set array element at NaN index` |
+| Slice update on a string | `Cannot update string slices` |
+| Array used as an index into an array | `Cannot update field at array index of array` |
+| Index type does not fit the container | `Cannot index <type> with <key>`, as in core indexing |
+
+The NaN rule is implemented here and observed once `nan` exists.
+
+## Corpus coverage
+
+The scoped criterion covers the path builtin cases that need no later capability. `del(.[nan])` belongs to the math story, depth-limit cases to the depth-limit story, and path cases written with assignment to the assignment story.
+
+## Questions
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC path001-path-mode ===
+Intent: Paths survive recursion, conditionals, bindings, getpath and functions, and the path builtins read and delete correctly.
+Deleting two indices together shows that deletions do not shift each other.
+
+import json
+import subprocess
+import sys
+
+tree = {"a": [{"b": 1}]}
+cases = [
+    ("[path(..)]", tree, [[[], ["a"], ["a", 0], ["a", 0, "b"]]]),
+    ('[path(if .a then .b else .c end, (.d as $x | .e), getpath(["f", 0]))]', None, [[["c"], ["e"], ["f", 0]]]),
+    ("def f: .g; [path(f)]", None, [[["g"]]]),
+    ("[paths(. == 1)]", [1, [[], {"a": 2}, 1]], [[[0], [1, 2]]]),
+    ("delpaths([[0], [1]])", [10, 20, 30], [[30]]),
+    ('setpath(["a", 1]; 7)', None, [{"a": [None, 7]}]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC path001-path-mode ===
+
+=== AC path001-errors ===
+Intent: A computed value is not a path, and impossible setpath requests are run-time errors rather than crashes.
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("path(1)", None),
+    ("setpath([-2]; 0)", [0]),
+    ("setpath([999999999]; 0)", None),
+    ('setpath([{"start": 1, "end": 2}]; "z")', "foobar"),
+]
+for program, value in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 5, (program, result.returncode)
+=== END AC path001-errors ===
+
+=== AC path001-corpus-paths ===
+Intent: The corpus path, getpath, setpath, delpaths, del and pick cases that need no later capability pass.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^path\(|^try path\(|^\[paths\]$|^\["foo",1\] as \$p|^map\((getpath|delpaths)\(|^delpaths\(\[\[-200\]\]\)$|^try delpaths\(0\)|^del\(\.\)|^del\(\.\[1\]|^del\(\.\[2:4\]|^setpath\(\[-1\]; 1\)$|^pick\(|^try pick\(last\)|^try \["ok", setpath\(\[1\]; 1\)\]|^try \["OK", setpath\(\[\[1\]\]; 1\)\]'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC path001-corpus-paths ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never mutate an input value in place.
+- Never delete listed paths one at a time against a shifting value.
+- Never treat a computed value as a path.
+- Path errors are catchable run-time errors, not compile errors.
+=== END ARTIFACT ===

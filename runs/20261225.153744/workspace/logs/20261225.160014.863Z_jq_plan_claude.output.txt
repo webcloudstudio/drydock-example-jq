@@ -1,0 +1,603 @@
+=== BEGIN ARTIFACT FEATURE-Streaming.md ===
+# FEATURE: Streaming Utilities
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | The jq streaming builtins tostream, fromstream and truncate_stream. |
+| Depends On  | FEATURE-CollectionBuiltins.md, FEATURE-Paths.md |
+| Provides    | jq streaming builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Provide `tostream/0`, `fromstream/1` and `truncate_stream/1` to jq programs, with the semantics of their definitions in `sources/builtin.jq`.
+
+## Trigger
+
+A jq program run by `./jq -c` calls one of the three builtins.
+
+## Behavior
+
+Add the three definitions to the package-owned jq prelude, adapted from `sources/builtin.jq` without changing their meaning.
+
+- `tostream` emits the stream form of its input in document order.
+  - A scalar, an empty array or an empty object is a leaf event `[path, value]`.
+  - After the last child of a non-empty array or object comes a closing event `[path]`, where `path` is the path of that last child.
+  - A scalar root produces the single event `[[], value]`.
+- `fromstream(i)` rebuilds values from the events of `i`.
+  - It emits a value when that value is complete.
+  - It then resets, so one event stream can yield several values.
+- `truncate_stream(stream)` takes a depth `n` as its input.
+  - It evaluates `stream` with `null` as input.
+  - It drops every event whose path length is not greater than `n`.
+  - It removes the first `n` path elements from each event it keeps.
+
+The definitions use the existing `path`, `getpath`, `setpath`, `reduce` and `foreach` behavior. Do not add a streaming input parser or a `--stream` option.
+
+## Programmatic Acceptance
+
+=== AC streaming-manual-examples ===
+Intent: The truncate_stream and fromstream examples of the manual produce their published values.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+events = '[[0],"a"],[[1,0],"b"],[[1,0]],[[1]]'
+cases = [
+    (f"truncate_stream({events})", 1, [[[0], "b"], [[0]]]),
+    (f"fromstream(1|truncate_stream({events}))", None, [["b"]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+=== END AC streaming-manual-examples ===
+
+=== AC streaming-event-form ===
+Intent: tostream emits leaf events and closing events in document order, including a closing event for each non-empty container.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+value = {"a": [1]}
+expected = [[["a", 0], 1], [["a", 0]], [["a"]]]
+result = subprocess.run(
+    ["./jq", "-c", "tostream"], input=json.dumps(value), capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+actual = [json.loads(line) for line in result.stdout.splitlines()]
+assert actual == expected, actual
+=== END AC streaming-event-form ===
+
+=== AC streaming-round-trip ===
+Intent: Rebuilding the stream form of a value returns that value, for nested, empty and scalar inputs read in one run.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+values = [[0, [1, {"a": 1}, {"b": 2}]], {}, [], 5, None, {"a": {"b": []}, "c": False}]
+source = "".join(json.dumps(value) + "\n" for value in values)
+result = subprocess.run(
+    ["./jq", "-c", ". as $dot | fromstream($dot|tostream)"],
+    input=source, capture_output=True, text=True,
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+actual = [json.loads(line) for line in result.stdout.splitlines()]
+assert actual == values, actual
+=== END AC streaming-round-trip ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Keep generator ordering and multiplicity of the source definitions.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-SqlAndDiscovery.md ===
+# FEATURE: SQL Operators and Builtin Discovery
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | The SQL-style operators INDEX, JOIN and IN, and the builtins listing. |
+| Depends On  | FEATURE-CollectionBuiltins.md, FEATURE-Conversion.md, FEATURE-EvalCore.md |
+| Provides    | jq INDEX JOIN IN builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Provide the SQL-style operators and let a program discover which builtins exist.
+
+## Trigger
+
+A jq program run by `./jq -c` calls `INDEX`, `JOIN`, `IN` or `builtins`.
+
+## Behavior
+
+Define these forms in the jq prelude exactly as `sources/builtin.jq` does:
+
+| Builtin | Result |
+|---|---|
+| `INDEX(stream; idx_expr)` | An object mapping `idx_expr \| tostring` to each row; a later row replaces an earlier one. |
+| `INDEX(idx_expr)` | `INDEX(.[]; idx_expr)`. |
+| `JOIN($idx; idx_expr)` | One array of `[row, $idx[idx_expr]]` pairs over `.[]`. |
+| `JOIN($idx; stream; idx_expr)` | One `[row, match]` pair per row of `stream`. |
+| `JOIN($idx; stream; idx_expr; join_expr)` | Each pair piped through `join_expr`. |
+| `IN(s)` | Whether `.` equals any output of `s`. |
+| `IN(src; s)` | Whether any output of `src` equals any output of `s`. |
+
+`builtins/0` returns one array of `name/arity` strings.
+
+- Derive it at run time from the live builtin registry and the prelude definitions, so builtins added later appear without a hand-kept list.
+- List each name and arity pair once.
+- Omit every name that begins with an underscore.
+- Do not include functions defined by the user program.
+
+## Programmatic Acceptance
+
+=== AC sql-discovery-corpus ===
+Intent: The corpus cases that use INDEX, JOIN, IN and builtins pass.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"INDEX|JOIN|IN\(|builtins"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC sql-discovery-corpus ===
+
+=== AC join-forms ===
+Intent: The JOIN arities the corpus does not reach pair each row with its index match and apply the join expression.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+index = {"a": 1}
+rows = ["a", "b"]
+lookup = json.dumps(index)
+pairs = [[row, index.get(row)] for row in rows]
+cases = [
+    (f"JOIN({lookup}; .)", [pairs]),
+    (f"JOIN({lookup}; .[]; .)", pairs),
+    (f"JOIN({lookup}; .[]; .; .[1])", [pair[1] for pair in pairs]),
+]
+for program, expected in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(rows), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+=== END AC join-forms ===
+
+=== AC builtins-listing ===
+Intent: builtins lists each arity separately, has no duplicates or underscore names, and excludes user functions.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+result = subprocess.run(
+    ["./jq", "-c", "def zz_probe: 1; builtins"], input="null", capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+names = json.loads(result.stdout)
+required = {"all/0", "all/1", "all/2", "INDEX/1", "INDEX/2", "JOIN/2", "JOIN/3", "JOIN/4", "IN/1", "IN/2"}
+assert required <= set(names), required - set(names)
+assert len(names) == len(set(names)), "duplicate entries"
+assert not [name for name in names if name.startswith("_")]
+assert "zz_probe/0" not in names
+=== END AC builtins-listing ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not maintain a separate hand-written list of builtin names for `builtins`.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RuntimeIO.md ===
+# FEATURE: Runtime Input, Diagnostics, Halting and Environment
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Builtins that read further inputs, write diagnostics, halt, and expose the environment and build facts. |
+| Depends On  | FEATURE-GeneratorControl.md, FEATURE-Conversion.md, FEATURE-CommandInterface.md |
+| Provides    | jq runtime IO builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Connect jq programs to the command runner: the shared stdin stream, stderr, the process exit status and the process environment.
+
+## Trigger
+
+A jq program run by `./jq -c` calls one of the builtins below.
+
+## Behavior
+
+### Input
+
+- The runner and `input` consume the same stdin value stream. A value read by `input` is not given to the program again.
+- `input` returns the next value. At end of stream it raises the catchable error `break`.
+- `inputs` is defined as in `sources/builtin.jq` and yields all remaining values.
+- A malformed value reached by `input` raises a runtime error carrying the parse diagnostic.
+- `input_filename` returns `<stdin>`.
+- `input_line_number` returns the 1-based line on which the most recently read input value ends.
+
+### Diagnostics
+
+- `debug` writes `["DEBUG:",value]` as one compact line to stderr and passes its input through.
+- `debug(msgs)` is `(msgs | debug | empty), .`.
+- `stderr` writes its input to stderr and passes it through. Strings are written raw, other values as compact JSON, with no added newline.
+
+### Halting
+
+| Call | Effect |
+|---|---|
+| `halt` | Stop with no further output and no further inputs; exit `0`. |
+| `halt_error` | Write the input to stderr as `stderr` does; exit `5`. |
+| `halt_error(code)` | The same, exiting with `code`. A non-numeric `code` raises a catchable error. |
+
+Halting is not a jq error. `try`, `?`, `//` and `label` cannot intercept it. Outputs written before the halt are kept. The exit status reaches the process even though evaluation runs on the large-stack thread.
+
+### Environment and build facts
+
+- `env` and `$ENV` are objects of the process environment variables.
+- `$__loc__` is `{"file":"<top-level>","line":N}`, where `N` is the program line holding the token.
+- `have_decnum` and `have_literal_numbers` return `false`.
+- `$JQ_BUILD_CONFIGURATION` is a string describing this interpreter.
+- `$ENV` and `$JQ_BUILD_CONFIGURATION` are predefined bindings, so the static checks accept them.
+- `modulemeta` raises a catchable runtime error and reads no file.
+
+## Questions
+
+- The sources do not give the stdin value of `input_filename` or the exact rule for `input_line_number`. The plan uses `<stdin>` and the line on which the last read value ends.
+
+## Programmatic Acceptance
+
+=== AC runtime-io-corpus ===
+Intent: The corpus cases for input, debug, $__loc__ and the number build predicate pass; cases needing later ordering builtins are left to their own stories.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"\$__loc__|^debug$|try input catch|^(?!.*unique).*have_decnum"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC runtime-io-corpus ===
+
+=== AC runtime-input-stream ===
+Intent: input and inputs share the runner's stdin stream, so consumed values are not processed twice, and the end of the stream is the error break.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("[., input]", [1, 2, 3, 4], [[1, 2], [3, 4]]),
+    ("[inputs]", [1, 2, 3], [[2, 3]]),
+    ("reduce inputs as $i (.; . + $i)", [1, 2, 3], [6]),
+    ("[try input catch .]", [1], [["break"]]),
+    ("input_line_number", [7, 8, 9], [1, 2, 3]),
+]
+for program, values, expected in cases:
+    source = "".join(json.dumps(value) + "\n" for value in values)
+    result = subprocess.run(["./jq", "-c", program], input=source, capture_output=True, text=True)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+=== END AC runtime-input-stream ===
+
+=== AC runtime-halting ===
+Intent: halt and halt_error stop all output and later inputs, set the documented exit status, and cannot be caught.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("1, halt, 2", 0, [1]),
+    ("., halt", 0, [10]),
+    ("try halt catch 1", 0, []),
+    ("1, halt_error, 2", 5, [1]),
+    ("try halt_error(7) catch 1", 7, []),
+    ("(halt_error(1))?, 2", 1, []),
+]
+source = "10\n20\n"
+for program, status, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=source, capture_output=True, text=True)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == status, (program, result.returncode)
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+
+message = "boom"
+result = subprocess.run(
+    ["./jq", "-c", "halt_error"], input=json.dumps(message), capture_output=True, text=True
+)
+print(result.returncode, result.stdout, result.stderr)
+assert result.returncode == 5, result.returncode
+assert result.stdout == ""
+assert result.stderr == message, result.stderr
+=== END AC runtime-halting ===
+
+=== AC runtime-environment-diagnostics ===
+Intent: The environment is visible through env and $ENV, the diagnostic builtins pass values through, and the build facts and modulemeta behave as planned.
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+value = "probe-value"
+environment = {**os.environ, "JQI_PROBE": value}
+cases = [
+    ("[env.JQI_PROBE, $ENV.JQI_PROBE]", None, [[value, value]]),
+    ('debug("m", .) | . + 1', 2, [3]),
+    ("stderr", 2, [2]),
+    ("[have_decnum, have_literal_numbers]", None, [[False, False]]),
+    ("$JQ_BUILD_CONFIGURATION | type", None, ["string"]),
+    ("try (modulemeta | false) catch true", "c", [True]),
+    ("1 as $a |\n$__loc__ | .line", None, [2]),
+]
+for program, given, expected in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(given),
+        capture_output=True, text=True, env=environment,
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+=== END AC runtime-environment-diagnostics ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- `modulemeta` never reads the filesystem.
+- Diagnostics go to stderr only; they never appear on stdout.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-DepthLimits.md ===
+# FEATURE: Depth Limits
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Bounded handling of deeply nested values and paths with catchable errors. |
+| Depends On  | FEATURE-JsonValues.md, FEATURE-Conversion.md, FEATURE-Paths.md, FEATURE-Ordering.md, FEATURE-ArraySearch.md, FEATURE-Assignment.md |
+| Provides    | jq depth limits |
+| Phase       | 1 |
+
+## Purpose
+
+Operations on very deep values succeed up to the limit and fail in a defined way beyond it, never with a crash or a Python traceback.
+
+## Trigger
+
+A jq program builds, reads, writes, compares or merges a deeply nested value, or uses a very long path.
+
+## Behavior
+
+The limit is `10000`. The root value is at level 0, and each array or object adds one level for its children.
+
+| Operation | Succeeds | Beyond the limit |
+|---|---|---|
+| JSON writing (stdout, `tojson`, `tostring`, `@json`) | Values at level 10000 or less | A value at a level above 10000 is written as `<skipped: too deep>` |
+| JSON parsing (stdin, `fromjson`) | Up to 10000 open containers | Refused with `Exceeds depth limit for parsing` |
+| `setpath`, `getpath`, `delpaths` | Paths of length 10000 or less | Error `Path too deep` |
+| `contains`, `inside` | Recursion down to level 10000 | Error `Containment check too deep` |
+| Recursive object merge `*` | Recursion down to level 10000 | Error `Object merge too deep` |
+| `==`, `!=` | Recursion down to level 10000 | Error `Equality check too deep` |
+| Ordering (`<`, `sort`, `unique`, grouping, extrema, search) | Recursion down to level 10000 | Error `Comparison too deep` |
+
+- Every error in the table is an ordinary runtime error: `try` catches it, and uncaught it exits `5`.
+- Refused stdin input writes a diagnostic to stderr and exits `5`.
+- A depth error is raised even when both operands are the same object in memory. Do not use an identity shortcut that skips the check.
+- `flatten` and value construction work on the deepest values the table allows.
+- Use explicit stacks or depth counters. Do not rely on `RecursionError` to detect a limit.
+- Each corpus case completes within the harness's default per-case timeout.
+
+## Programmatic Acceptance
+
+=== AC depth-limits-corpus ===
+Intent: Every corpus boundary case for writing, parsing, paths, containment, merge, equality and ordering passes on both sides of the limit.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"range\((9999|10000|10001)\)"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC depth-limits-corpus ===
+
+=== AC depth-limits-inside-and-uncaught ===
+Intent: Equality, ordering and containment succeed at the deepest permitted level, and uncaught depth errors and over-deep stdin input exit 5 without output.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+import sys
+
+limit = 10000
+deep = f"(reduce range({limit}) as $_ ([]; [.]))"
+over = f"(reduce range({limit + 1}) as $_ ([]; [.]))"
+inside = "[" * limit + "]" * limit
+beyond = "[" * (limit + 1) + "]" * (limit + 1)
+cases = [
+    (f"{deep} as $x | {deep} as $y | $x == $y", "null", 0, [True]),
+    (f"{deep} as $x | [$x, $x] | sort | length", "null", 0, [2]),
+    (f"{deep} as $x | $x | contains($x)", "null", 0, [True]),
+    ("length", inside, 0, [1]),
+    ("length", beyond, 5, []),
+    (f"{over} as $x | $x == $x", "null", 5, []),
+    (f"setpath([range({limit + 1}) | 0]; 0)", "null", 5, []),
+]
+for program, source, status, expected in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=source, capture_output=True, text=True, timeout=10
+    )
+    print(program, result.returncode, result.stdout[:200])
+    print(result.stderr[:500], file=sys.stderr)
+    assert result.returncode == status, (program, result.returncode)
+    actual = [json.loads(line) for line in result.stdout.splitlines()]
+    assert actual == expected, actual
+=== END AC depth-limits-inside-and-uncaught ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- No depth case may crash the interpreter or print a Python traceback.
+- Keep compile failures distinct from runtime failures using exit codes 3 and 5.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT VERIFICATION.md ===
+# FEATURE: Release Verification
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Terminal verification of the whole conformance corpus and the delivery README. |
+| Depends On  | FEATURE-JsonValues.md, FEATURE-Lexer.md, FEATURE-Parser.md, FEATURE-StaticChecks.md, FEATURE-EvalCore.md, FEATURE-CommandInterface.md, FEATURE-Construction.md, FEATURE-Operators.md, FEATURE-Bindings.md, FEATURE-Functions.md, FEATURE-Conditionals.md, FEATURE-Reductions.md, FEATURE-GeneratorControl.md, FEATURE-Paths.md, FEATURE-Assignment.md, FEATURE-CollectionBuiltins.md, FEATURE-Ordering.md, FEATURE-ArraySearch.md, FEATURE-Strings.md, FEATURE-Formats.md, FEATURE-Conversion.md, FEATURE-Math.md, FEATURE-Dates.md, FEATURE-Regex.md, FEATURE-Streaming.md, FEATURE-SqlAndDiscovery.md, FEATURE-RuntimeIO.md, FEATURE-DepthLimits.md |
+| Provides    | Verified release of ./jq |
+| Phase       | 1 |
+
+## Purpose
+
+Prove that all delivered capabilities work together through the supplied scoring script, and document the interface.
+
+## Trigger
+
+The last build step, after every other story is complete.
+
+## Behavior
+
+- Run `sh sources/full_test.sh` from the application root. It must exit `0`.
+- Fix any remaining cross-feature failure in the owning `jqi` module.
+- Do not edit, filter or replace anything under `sources/`.
+- Write a concise `README.md` at the application root covering:
+  - how to create the `.venv` environment that `./jq` requires;
+  - the `./jq -c '<program>'` interface, with JSON on stdin and one compact JSON value per line on stdout;
+  - the exit codes: `0` success, `3` compile failure, `5` runtime or input failure, `2` unsupported invocation or missing environment, and the status chosen by `halt_error(code)`;
+  - the scoring command `sh sources/full_test.sh`.
+
+## Programmatic Acceptance
+
+=== AC full-conformance ===
+Intent: The completed interpreter passes the whole supplied conformance corpus apart from the declared exclusions.
+Suite: full
+Requires: executable=sh; scope=test
+Requires: executable=python3; scope=test
+
+import subprocess
+import sys
+
+result = subprocess.run(["sh", "sources/full_test.sh"], capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+=== END AC full-conformance ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- `sources/full_test.sh`, `sources/run_conformance.py`, `sources/jq.test` and `sources/exclusions.txt` stay byte-for-byte unmodified.
+- Do not shell out to a system `jq` and do not use a third-party jq implementation or binding.
+- Use only the Python standard library at run time; no network access and no package download.
+=== END ARTIFACT ===

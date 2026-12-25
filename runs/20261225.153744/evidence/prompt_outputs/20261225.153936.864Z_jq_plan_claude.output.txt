@@ -1,0 +1,686 @@
+=== BEGIN ARTIFACT TOPOLOGY.md ===
+## Declarations
+
+## story foundation
+summary:      Establish the Python project root, environment, package skeleton and staged conformance asset interface.
+type:         foundational
+kind:         test harness
+phase:        1
+implements:   ARCHITECTURE.md
+stack:        python.md, common.md
+provides:     jqi package, conformance harness interface
+acceptance:   yes
+instructions: |
+  Create the project root with pyproject.toml, a committed uv.lock, a .venv made by uv venv, and an importable package named jqi. A package directory cannot be named jq because the root executable owns that name.
+  Declare no third-party runtime dependency. pytest is a development dependency only, and no acceptance criterion requires it.
+  Copy the Rigging check_environment.py into the application for the root executable to call before it starts the interpreter.
+  Record the module ownership and stage boundaries: values and JSON codec, lexer, parser, static checks, generator evaluator, builtin library with its jq prelude, and command runner. Stdin, stdout, stderr, the process environment and the clock are reached only by their owning modules. There is no database, configuration file or network access.
+  The files under sources/ are read only. The interpreter never reads them at run time.
+  The staging criterion is the in-process one in COMPASS.md: import run_conformance from sources/, parse the corpus and apply the exclusions with the parsers it exposes. It does not launch the harness and claims nothing about the interpreter.
+
+## story json-values
+summary:      Provide the jq value model, the JSON reader and writer, number formatting and the runtime error type.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-JsonValues.md
+stack:        python.md
+provides:     jqi.values, jqi.jsonio.parse_stream, jqi.jsonio.dumps
+consumes:     jqi package
+depends:      foundation
+acceptance:   yes
+instructions: |
+  Represent null, booleans, numbers, strings, arrays and insertion-ordered objects. Values are immutable to filters. Booleans are never equal to numbers.
+  Numbers are IEEE754 doubles. A number read from input or program text also keeps its literal text. An unmodified literal is written as that literal, including one beyond double range. Any arithmetic result drops the literal.
+  Text conversion used by tostring, tojson and error messages formats from the double: shortest round-trip digits, integral values without a trailing .0, large integers padded with zeros rather than expanded to exact binary digits, and infinities as the signed maximum double. NaN is written as null. Output writing follows the same rules except that unmodified literals are preserved.
+  Write a jq-specific JSON reader and writer with an explicit stack, not recursion. The reader handles a stream of whitespace-separated values, ignores a leading byte order mark, and accepts NaN, -NaN and Infinity forms while rejecting payload forms such as NaN1. Its error messages carry line and column as the corpus shows.
+  Provide the type name, the truncated value description used inside error messages (cut long dumps with an ellipsis without splitting a code point), and one JqError exception that carries any jq value.
+  This story runs before the executable exists, so its criteria call the Python interface.
+
+## story LANG-001
+summary:      Tokenize jq programs, including comments, strings, escapes and interpolation.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Lexer.md
+covers:       LANG-001
+stack:        python.md
+provides:     jqi.lexer.tokenize
+consumes:     jqi.values, jqi.jsonio.parse_stream
+depends:      json-values
+acceptance:   yes
+instructions: |
+  Follow sources/lexer.l exactly: longest match, keywords versus identifiers, module-qualified names, FIELD, BINDING, FORMAT and LITERAL tokens, and the multi-character operators including ?// and //=.
+  Keep a state stack for parentheses, brackets, braces, strings and interpolation. A closing delimiter that does not match the open state is an invalid character. Interpolation may nest.
+  A comment runs to end of line and continues onto the next line when it ends in an odd number of backslashes.
+  String escapes are decoded with JSON rules, and an invalid escape is a compile error. Tokens carry source positions so that line numbers are available to later stages.
+  Criteria call the Python interface.
+
+## story LANG-002
+summary:      Parse every jq syntactic form into an AST with the grammar's precedence.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Parser.md
+covers:       LANG-002
+stack:        python.md
+provides:     jqi.parser.parse
+consumes:     jqi.lexer.tokenize
+depends:      LANG-001
+acceptance:   yes
+instructions: |
+  Follow sources/parser.y for precedence and associativity: pipe is right associative and lowest, then comma, then // (right associative), the non-associative assignment operators, or, and, the non-associative comparisons, additive, and multiplicative.
+  A def, an as binding and a label extend as far right as possible. Object values accept only pipes of non-comma expressions. Cover every Term suffix form, optional ? markers, slices, string keys, keywords as object keys and pattern keys, destructuring patterns with ?//, reduce, foreach with two or three clauses, if/elif/else, try/catch, format strings, $__loc__ with its line number, module, import and include.
+  Lower unary minus and string interpolation as the grammar does, so that a format applies to interpolations but not to literal text.
+  A syntax error raises one compile error type that the command runner maps to exit 3. Criteria call the Python interface.
+
+## story LANG-003
+summary:      Reject statically invalid programs, including module metadata and import grammar rules.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-StaticChecks.md
+covers:       LANG-003
+stack:        python.md
+provides:     jqi.checks.check
+consumes:     jqi.parser.parse
+depends:      LANG-002
+acceptance:   yes
+instructions: |
+  Resolve names lexically and reject an undefined function by name and arity, an undefined variable, and a break whose label is not visible. The set of known builtins and global variables is passed in by the caller, so later stories extend it without editing this stage.
+  Fold constant expressions far enough to reject a constant non-string object key in construction and in patterns, non-constant or non-object module and import metadata, and a non-constant import path. A constant division by zero stays a runtime error, not a compile error.
+  A syntactically valid import or include is rejected with a compile error. No module or data file is ever opened.
+  Criteria call the Python interface. The corpus compile-failure cases are gated once the executable exists.
+
+## story EVAL-001
+summary:      Evaluate the generator core: identity, literals, pipe, comma, empty, indexing, slicing, iteration and recursive descent.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-EvalCore.md
+covers:       EVAL-001
+stack:        python.md
+provides:     jqi.interp.compile_program, jqi.interp.register_builtin
+consumes:     jqi.values, jqi.checks.check, jqi.parser.parse
+depends:      LANG-003
+acceptance:   yes
+instructions: |
+  Compile the AST into closures that are Python generators: each takes an input and a lexical environment and lazily yields zero or more outputs in order. Laziness is mandatory, so that a consumer that stops early never evaluates later outputs or raises their errors.
+  Define now the second evaluation mode used by path expressions, in which each node yields a value together with its path or a marker that it is not a path. Every node added later implements both modes.
+  Runtime failures raise JqError. Label breaks and halts are separate control signals that error handling never catches.
+  Indexing and slicing follow jq: null propagation, negative indices, fractional slice bounds rounded outward, NaN handling, codepoint string slices, and the exact error messages in the corpus. In E[K] the key expression is evaluated against the original input and is the outer loop.
+  Provide a builtin registry keyed by name and arity that compile_program passes to the static checks, a runtime context that carries the input source and output sinks, and a way for later stories to add node evaluators without rewriting the core.
+  Criteria call compile_program in process.
+
+## story CLI-001
+summary:      Deliver the executable ./jq with JSON stdin, compact output lines and the jq exit codes.
+type:         service
+kind:         integration
+phase:        1
+implements:   FEATURE-CommandInterface.md
+covers:       CLI-001
+accepts:      st-001
+stack:        python.md
+provides:     ./jq -c
+consumes:     jqi.interp.compile_program, jqi.jsonio.parse_stream, jqi.jsonio.dumps, jqi.checks.check, conformance harness interface
+depends:      EVAL-001
+acceptance:   yes
+instructions: |
+  Deliver an executable Python file named jq at the application root. It selects .venv/bin/python before running and, when the environment is missing, explains on stderr how to create it and exits 2. Verify it with an unrelated Python on PATH.
+  Compile once, before reading input. A compile error writes a diagnostic to stderr and exits 3. Then run the program over each stdin value in order, writing each output as one compact JSON line and flushing so that partial output survives a later failure.
+  An uncaught runtime error, malformed input or an unexpected internal failure writes a diagnostic to stderr and exits 5 and stops processing. No Python traceback is shown. Empty input produces no output and exits 0. halt and halt_error carry their own exit status through the runner.
+  Any invocation other than -c followed by a program writes a one-line usage message and exits 2.
+  The runner shares its remaining-input iterator with the runtime context for input and inputs. Run the evaluator in a thread with a large stack and a raised recursion limit so that deep recursion completes.
+  Keep startup fast: import only what is needed, because the harness starts one process per case.
+  Gate with the harness using a selector that covers simple literal, access, iteration and compile-failure cases that need only the delivered core and front end.
+
+## story EVAL-002
+summary:      Construct arrays, objects and interpolated strings with correct cartesian products.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Construction.md
+covers:       EVAL-002
+stack:        python.md
+provides:     jq construction filters
+consumes:     ./jq -c, jqi.interp.compile_program
+depends:      CLI-001
+acceptance:   yes
+instructions: |
+  Array construction collects every output of its query. Object construction yields one object per combination, with earlier pairs as the outer loops, and supports shorthand identifier, string, variable, keyword and $__loc__ keys. A non-string computed key is a runtime error.
+  Plain string interpolation converts non-strings with the value writer. With several multi-output interpolations the rightmost is the outer loop, matching the grammar's lowering to addition.
+  Both normal and path modes are defined. Criteria use only constructs already delivered, and cases needing operators or builtins belong to later slices.
+
+## story EVAL-003
+summary:      Implement arithmetic, comparison, boolean, negation and alternative operators.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Operators.md
+covers:       EVAL-003
+stack:        python.md
+provides:     jqi.ops.compare, jqi.ops.equal, jqi.ops.binary
+consumes:     ./jq -c, jqi.interp.register_builtin
+depends:      EVAL-002
+acceptance:   yes
+instructions: |
+  For arithmetic and comparison the right operand is the outer loop: (1,2)+(10,20) yields 11,12,21,22. For and/or the left operand is the outer loop, with short circuit.
+  Implement the type-specific meanings of + - * / % including null identity, array difference, string repetition and its size limit, string splitting, recursive object merge, modulo on truncated integers with NaN and infinity behavior, and division by zero errors, using the corpus messages.
+  Provide one total order (null, false, true, numbers, strings, arrays, objects by sorted keys then values) and one structural equality. Later ordering and containment stories reuse them.
+  The // operator streams every left output that is not false or null, and evaluates the right side only when there were none. not is a builtin.
+
+## story EVAL-004
+summary:      Bind variables and destructuring patterns, including the ?// alternative.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Bindings.md
+covers:       EVAL-004
+stack:        python.md
+provides:     jq pattern binding
+consumes:     ./jq -c, jqi.interp.compile_program
+depends:      EVAL-003
+acceptance:   yes
+instructions: |
+  E as P | body runs the body with the original input once per output of E, with lexical immutable bindings. Array patterns bind by position, object patterns by constant or computed keys, and $name: pattern binds both the value and its parts.
+  With ?// every variable named in any alternative is visible and starts as null. A match failure or an error raised by the body moves to the next alternative, and errors from the last alternative propagate. Outputs already produced are kept.
+  One pattern matcher serves as, reduce and foreach. In path mode the source is evaluated by value and the body keeps path tracking.
+
+## story EVAL-005
+summary:      Define user functions with closures, recursion and the jq-source builtin prelude, starting with map and select.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Functions.md
+covers:       EVAL-005
+stack:        python.md
+provides:     jqi.builtins prelude, jq user functions
+consumes:     ./jq -c, jqi.interp.register_builtin
+depends:      EVAL-004
+acceptance:   yes
+instructions: |
+  Functions are identified by name and arity and are lexically scoped. A redefinition affects only later references, and a function may call itself. Filter parameters are closures over the caller's environment, re-evaluated at each use. A $name parameter is shorthand for binding the argument's outputs with as.
+  Recursion must not leak a Python RecursionError or traceback. Calls in tail position should not grow the stack without bound for single-output steps.
+  Provide a prelude of builtins written in jq, adapted from sources/builtin.jq and held inside the jqi package. Later stories add definitions to it. Compile only the definitions a program references so that startup stays fast. Prelude definitions resolve against builtins, never against user definitions, and user definitions override builtins.
+  This story adds map and select to prove the prelude mechanism.
+
+## story CTL-001
+summary:      Implement conditionals, error, try/catch and the ? operator.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Conditionals.md
+covers:       CTL-001
+stack:        python.md
+provides:     jq conditionals and error handling
+consumes:     ./jq -c, jqi.builtins prelude
+depends:      EVAL-005
+acceptance:   yes
+instructions: |
+  An if runs a branch once for each output of its condition, using jq truthiness. A missing else is identity.
+  try catches only errors raised while producing its body's outputs, never errors from filters downstream of the try. It stops the body at the first error, keeps earlier outputs, and runs the handler with the error value. It never catches label breaks or halts. E? is try E.
+  error/0 and error/1 raise any jq value, and a null error value behaves as jq defines it in sources/builtin.jq and the corpus. Both evaluation modes are supported.
+
+## story CTL-002
+summary:      Implement reduce and foreach over generator sources and patterns.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Reductions.md
+covers:       CTL-002
+stack:        python.md
+provides:     jq reduce and foreach
+consumes:     ./jq -c, jq pattern binding
+depends:      CTL-001
+acceptance:   yes
+instructions: |
+  Follow the reduce and foreach forms in sources/parser.y and the manual. Run the whole fold once per output of the initial expression.
+  reduce feeds each source item through update, keeps the last update output as state, and yields the final state. foreach yields the extract of every update output as it is produced, with identity as the default extract.
+  The source is consumed lazily so that break and limit can stop it. Both loops are iterative, not recursive per item, and support destructuring patterns.
+
+## story CTL-003
+summary:      Implement label/break and the generator control builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-GeneratorControl.md
+covers:       CTL-003
+stack:        python.md
+provides:     jq generator control builtins
+consumes:     ./jq -c, jqi.builtins prelude, jq reduce and foreach
+depends:      CTL-002
+acceptance:   yes
+instructions: |
+  Each evaluation of a label creates a unique break signal that unwinds only to that label and cannot be caught by try.
+  Add limit, skip, first, last, nth, isempty, range with one to three arguments, while, until, repeat and recurse with zero to two arguments, following sources/builtin.jq. Value arguments that yield several values produce cartesian products.
+  These must not read past what they need: first(1,error("x")) succeeds. while, until, repeat, recurse and range run in constant stack depth for single-output steps and long ranges.
+
+## story PATH-001
+summary:      Implement path expressions and the path builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Paths.md
+covers:       PATH-001
+stack:        python.md
+provides:     jq path builtins
+consumes:     ./jq -c, jq generator control builtins
+depends:      CTL-003
+acceptance:   yes
+instructions: |
+  path(f) runs f in path mode. Indexing, slicing, iteration, recursion, getpath, pipe, comma, conditionals, try, bindings and functions keep the path. Any computed value is marked as not a path. Indexing or iterating such a value, or returning it from path, raises the invalid path expression errors with the corpus wording.
+  Add path, paths, getpath, setpath, delpaths, del and pick. setpath creates missing containers and reports the corpus errors for negative, oversized and NaN indices and for slice updates on strings. delpaths removes all listed paths relative to the original value, so earlier deletions never shift later ones.
+
+## story PATH-002
+summary:      Implement plain, update and arithmetic assignment plus map_values.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Assignment.md
+covers:       PATH-002
+stack:        python.md
+provides:     jq assignment operators
+consumes:     ./jq -c, jq path builtins, jqi.ops.binary
+depends:      PATH-001
+acceptance:   yes
+instructions: |
+  a = b evaluates b against the original input and, for each output, sets every path of a to it. a |= f applies f to the value at each path, uses only the first output, and deletes the paths that produced none, all deletions applied together after the updates.
+  The forms += -= *= /= %= and //= evaluate the right side against the original input once per output, then update. Invalid left sides raise path errors.
+  Implement the update natively or in ordinary jq. The private $$$$ syntax in sources/builtin.jq is not part of the language. Add map_values as .[] |= f.
+
+## story BLT-001
+summary:      Provide type, selector, object and collection builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CollectionBuiltins.md
+covers:       BLT-001
+stack:        python.md
+provides:     jq collection builtins
+consumes:     ./jq -c, jq assignment operators, jqi.builtins prelude
+depends:      PATH-002
+acceptance:   yes
+instructions: |
+  Add type, the type selector filters, length, utf8bytelength, abs, keys, keys_unsorted, has, in, to_entries, from_entries, with_entries, add with zero and one argument, any and all with zero to two arguments, and walk, following sources/builtin.jq and the manual.
+  any and all short-circuit. Error messages match the corpus. Selectors that depend on number predicates are completed by the numeric story.
+
+## story BLT-002
+summary:      Provide sorting, grouping, uniqueness, extrema and binary search.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Ordering.md
+covers:       BLT-002
+stack:        python.md
+provides:     jq ordering builtins
+consumes:     ./jq -c, jq collection builtins, jqi.ops.compare
+depends:      BLT-001
+acceptance:   yes
+instructions: |
+  Add sort, sort_by, group_by, unique, unique_by, min, max, min_by, max_by and bsearch over the shared total order. Sorting is stable. The keys of the _by forms are the array of all outputs of the filter.
+  min takes the first of equal minima and max the last of equal maxima. bsearch returns the index or -1 minus the insertion point, and rejects non-arrays.
+
+## story BLT-006
+summary:      Convert between values, JSON text, strings, numbers and booleans.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Conversion.md
+covers:       BLT-006
+stack:        python.md
+provides:     jq conversion builtins
+consumes:     ./jq -c, jqi.jsonio.dumps, jqi.jsonio.parse_stream, jq conditionals and error handling
+depends:      CTL-001
+acceptance:   yes
+instructions: |
+  Add tojson, fromjson, tostring, tonumber and toboolean. They use the shared reader, writer and number formatting. tonumber accepts only a complete numeric text, with no surrounding whitespace or embedded NUL. toboolean accepts only true and false. Errors carry the corpus messages.
+
+## story BLT-004
+summary:      Provide string splitting, joining, trimming, affix, case and codepoint builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Strings.md
+covers:       BLT-004
+stack:        python.md
+provides:     jq string builtins
+consumes:     ./jq -c, jq conversion builtins, jq collection builtins
+depends:      BLT-001, BLT-006
+acceptance:   yes
+instructions: |
+  Add split with one argument, join, startswith, endswith, ltrimstr, rtrimstr, trimstr, trim, ltrim, rtrim, ascii_downcase, ascii_upcase, explode and implode. All work on code points.
+  Trim uses the Unicode White_Space set listed by the corpus, not an approximation. implode replaces surrogate and out-of-range code points with U+FFFD and truncates fractions. Error messages match the corpus.
+
+## story BLT-003
+summary:      Provide array shaping, containment and index search builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-ArraySearch.md
+covers:       BLT-003
+stack:        python.md
+provides:     jq array and search builtins
+consumes:     ./jq -c, jq ordering builtins
+depends:      BLT-002
+acceptance:   yes
+instructions: |
+  Add flatten with and without depth, reverse, transpose, combinations with zero and one argument, contains, inside, indices, index, rindex and _strindices.
+  Containment is recursive for strings, arrays and objects and reports a type mismatch as an error. Index results are code point offsets and include overlapping matches.
+
+## story BLT-005
+summary:      Provide the @ format filters and formatted string interpolation.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Formats.md
+covers:       BLT-005
+stack:        python.md
+provides:     jq format filters
+consumes:     ./jq -c, jq conversion builtins
+depends:      BLT-006
+acceptance:   yes
+instructions: |
+  Add @text, @json, @html, @uri, @urid, @csv, @tsv, @sh, @base64 and @base64d, and format/1 as the grammar's lowering uses it. In a format string only the interpolated results are escaped. An unknown format or an unsupported input type is a catchable error.
+
+## story BLT-007
+summary:      Provide math functions and number predicates.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Math.md
+covers:       BLT-007
+stack:        python.md
+provides:     jq math builtins
+consumes:     ./jq -c, jq conversion builtins, jq collection builtins
+depends:      BLT-001, BLT-006
+acceptance:   yes
+instructions: |
+  Add infinite, nan, isinfinite, isnan, isnormal, isfinite, the normals and finites selectors, and the one, two and three argument math functions named in the manual, using the Python math module with C behavior at domain edges and overflow.
+  A function the standard library cannot provide is still defined and raises a catchable error. Verify the corpus number formatting, literal preservation and large-integer conversion cases against the double behavior with have_decnum false.
+
+## story BLT-008
+summary:      Provide date and time builtins in UTC and local time.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Dates.md
+covers:       BLT-008
+stack:        python.md
+provides:     jq date builtins
+consumes:     ./jq -c, jq generator control builtins
+depends:      CTL-003
+acceptance:   yes
+instructions: |
+  Add now, gmtime, localtime, mktime, strftime, strflocaltime, strptime, fromdate, todate, fromdateiso8601 and todateiso8601. Broken-down time is year, zero-based month, day, hour, minute, second with any fraction, weekday from Sunday, and zero-based day of year. Short input arrays are filled with zeros.
+  English day and month names are independent of the host locale, and UTC functions are independent of the host timezone. Invalid inputs raise the corpus messages.
+
+## story BLT-009
+summary:      Provide the regular expression builtins over the Python re module.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Regex.md
+covers:       BLT-009
+stack:        python.md
+provides:     jq regex builtins
+consumes:     ./jq -c, jq string builtins, jq reduce and foreach, jq collection builtins
+depends:      BLT-004, CTL-003
+acceptance:   yes
+instructions: |
+  Implement a native _match_impl and define test, match, capture, scan, split with two arguments, splits, sub and gsub over it as sources/builtin.jq does.
+  Translate the documented Oniguruma syntax, notably named groups, to re. Map flags g i x n s m p and l as the manual defines them: m lets dot match newline, and l picks the longest match at each start. Offsets and lengths count code points, and unmatched groups report offset -1 and a null string.
+  Invalid expressions and flags raise catchable errors. The corpus has little regex coverage, so gate on finite manual examples run through ./jq.
+
+## story BLT-010
+summary:      Provide tostream, fromstream and truncate_stream.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Streaming.md
+covers:       BLT-010
+stack:        python.md
+provides:     jq streaming builtins
+consumes:     ./jq -c, jq path builtins, jq collection builtins
+depends:      BLT-001
+acceptance:   yes
+instructions: |
+  Define the three builtins as sources/builtin.jq does, including the closing [path] events of the stream form. Gate on the finite manual examples and a round trip that compares the rebuilt value with its input.
+
+## story BLT-011
+summary:      Provide the SQL-style operators and builtin discovery.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-SqlAndDiscovery.md
+covers:       BLT-011
+stack:        python.md
+provides:     jq INDEX JOIN IN builtins
+consumes:     ./jq -c, jq collection builtins, jq conversion builtins, jqi.interp.register_builtin
+depends:      BLT-001, BLT-006
+acceptance:   yes
+instructions: |
+  Define INDEX, JOIN and IN as sources/builtin.jq does. builtins returns name/arity strings derived from the live registry and prelude, so later additions appear without a hand-kept list, and it omits names beginning with an underscore.
+
+## story BLT-012
+summary:      Provide input, diagnostics, halting, environment and build predicate builtins.
+type:         service
+kind:         integration
+phase:        1
+implements:   FEATURE-RuntimeIO.md
+covers:       BLT-012
+stack:        python.md
+provides:     jq runtime IO builtins
+consumes:     ./jq -c, jq generator control builtins, jq conversion builtins
+depends:      CTL-003, BLT-006
+acceptance:   yes
+instructions: |
+  Add input, inputs, input_filename, input_line_number, debug with zero and one argument, stderr, halt, halt_error with zero and one argument, env, $ENV, $__loc__, have_decnum, have_literal_numbers, $JQ_BUILD_CONFIGURATION and modulemeta.
+  input takes the next value from the runner's shared stdin stream and raises the error "break" at end. halt and halt_error cannot be caught. Both predicates return false. modulemeta raises a catchable error and reads no file.
+
+## story LIM-001
+summary:      Bound operations on deeply nested values and paths with catchable errors.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-DepthLimits.md
+covers:       LIM-001
+stack:        python.md
+provides:     jq depth limits
+consumes:     ./jq -c, jq conversion builtins, jq path builtins, jq ordering builtins, jq array and search builtins, jq assignment operators
+depends:      BLT-003, BLT-006
+acceptance:   yes
+instructions: |
+  Apply the depth limit of 10000 exactly where the corpus draws each boundary: JSON writing emits the "<skipped: too deep>" marker, fromjson refuses with its parsing depth error, and setpath, getpath, delpaths, containment, object merge, equality and ordering raise their specific catchable errors.
+  The cases just inside each limit must succeed, including flatten, without crashing and within the harness timeout. Use explicit stacks or depth counters rather than relying on Python recursion failure.
+
+## story CONF-001
+summary:      Verify the whole conformance corpus and document the delivered interface.
+type:         feature
+kind:         integration
+phase:        1
+implements:   VERIFICATION.md
+covers:       CONF-001
+accepts:      st-001
+stack:        python.md, common.md
+consumes:     ./jq -c, conformance harness interface
+depends:      foundation, json-values, LANG-001, LANG-002, LANG-003, EVAL-001, CLI-001, EVAL-002, EVAL-003, EVAL-004, EVAL-005, CTL-001, CTL-002, CTL-003, PATH-001, PATH-002, BLT-001, BLT-002, BLT-003, BLT-004, BLT-005, BLT-006, BLT-007, BLT-008, BLT-009, BLT-010, BLT-011, BLT-012, LIM-001
+acceptance:   yes
+instructions: |
+  This is the terminal story. Its one criterion declares Suite: full, runs sh sources/full_test.sh from the application root, prints the captured stdout and stderr, and asserts only that the exit status is 0.
+  Fix remaining cross-feature failures in the owning jqi modules. Never edit anything under sources/.
+  Write a concise README.md that covers environment creation, the ./jq -c interface over stdin, the exit codes and the scoring command.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT DECISIONS.json ===
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "title": "Implementation package name",
+    "description": "The executable ./jq occupies the name jq at the application root, so the package needs a different name.",
+    "options": [
+      { "value": "jqi", "label": "Package jqi beside the jq executable" },
+      { "value": "single-file", "label": "Put the whole interpreter in the jq file" }
+    ],
+    "system_choice": "jqi"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "title": "Environment handling for the root executable",
+    "description": "The technology stack requires ./jq to select .venv and explain a missing environment, although the product has no third-party runtime dependency. Creating .venv needs no package installation.",
+    "options": [
+      { "value": "require-venv", "label": "Require .venv and exit 2 with instructions when it is missing" },
+      { "value": "fallback", "label": "Fall back to python3 when .venv is missing" }
+    ],
+    "system_choice": "require-venv"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-EvalCore.md",
+    "story": "EVAL-001",
+    "title": "Evaluation model",
+    "description": "Backtracking, early termination and path tracking must be fixed before any builtin is written.",
+    "options": [
+      { "value": "generator-closures", "label": "Compile the AST to lazy generator closures with a separate path mode" },
+      { "value": "bytecode-vm", "label": "Bytecode virtual machine with explicit backtracking stacks" }
+    ],
+    "system_choice": "generator-closures"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "title": "Deep recursion support",
+    "description": "Generator recursion consumes Python stack. Filter evaluation and deep data need separate protection.",
+    "options": [
+      { "value": "big-stack-thread", "label": "Evaluate in a large-stack thread with a raised recursion limit; traverse deep data with explicit stacks or counters" },
+      { "value": "trampoline", "label": "Make the whole evaluator stackless" }
+    ],
+    "system_choice": "big-stack-thread"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-Functions.md",
+    "story": "EVAL-005",
+    "title": "Builtins defined in jq",
+    "description": "Builtins that upstream defines in jq can be kept as jq source in the package or rewritten in Python.",
+    "options": [
+      { "value": "prelude", "label": "Package-owned jq prelude adapted from builtin.jq, compiled on demand, with native code where needed" },
+      { "value": "native", "label": "Rewrite every builtin in Python" }
+    ],
+    "system_choice": "prelude"
+  },
+  {
+    "id": "Q-006",
+    "type": "choice",
+    "severity": "low",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "title": "Unsupported invocation",
+    "description": "No exit status is stated for arguments other than -c and a program.",
+    "options": [
+      { "value": "exit-2", "label": "One-line usage on stderr and exit 2" },
+      { "value": "exit-3", "label": "Treat it as a compile error" }
+    ],
+    "system_choice": "exit-2"
+  },
+  {
+    "id": "Q-007",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "title": "Failure on input or at run time",
+    "description": "The sources do not state what happens to later inputs after an uncaught error, or the status for malformed input or an internal failure.",
+    "options": [
+      { "value": "stop-exit-5", "label": "Stop at the first failure and exit 5" },
+      { "value": "continue-exit-5", "label": "Continue with later inputs and exit 5 at the end" }
+    ],
+    "system_choice": "stop-exit-5"
+  },
+  {
+    "id": "Q-008",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-JsonValues.md",
+    "story": "json-values",
+    "title": "JSON codec",
+    "description": "Literal preservation, depth limits and jq parse messages are needed from reading and writing JSON.",
+    "options": [
+      { "value": "own-codec", "label": "jq-specific iterative reader and writer" },
+      { "value": "stdlib-json", "label": "Wrap the standard library json module" }
+    ],
+    "system_choice": "own-codec"
+  },
+  {
+    "id": "Q-009",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-Regex.md",
+    "story": "BLT-009",
+    "title": "Regular expression engine",
+    "description": "The manual names Oniguruma, but only the standard library is allowed. Constructs that re cannot express will differ.",
+    "options": [
+      { "value": "translate-re", "label": "Translate documented syntax and flags to re, emulating the longest-match flag" },
+      { "value": "own-engine", "label": "Write a regular expression engine" }
+    ],
+    "system_choice": "translate-re"
+  },
+  {
+    "id": "Q-010",
+    "type": "text",
+    "severity": "low",
+    "blueprint": "FEATURE-Math.md",
+    "story": "BLT-007",
+    "title": "Unavailable math functions",
+    "description": "Some C math functions have no standard library equivalent.",
+    "options": [],
+    "system_choice": "Define each of them and raise a catchable runtime error when called, as the manual allows."
+  },
+  {
+    "id": "Q-011",
+    "type": "text",
+    "severity": "low",
+    "blueprint": "FEATURE-StaticChecks.md",
+    "story": "LANG-003",
+    "title": "Module system boundary",
+    "description": "Module loading cases are excluded and no search path option exists.",
+    "options": [],
+    "system_choice": "Reject a syntactically valid import or include with exit 3, and make modulemeta raise a catchable error. Neither reads the filesystem."
+  },
+  {
+    "id": "Q-012",
+    "type": "text",
+    "severity": "low",
+    "blueprint": "FEATURE-CommandInterface.md",
+    "story": "CLI-001",
+    "title": "Executable built after the core evaluator",
+    "description": "The analysis lists the command interface first, but the executable cannot run any program without the front end and core evaluator.",
+    "options": [],
+    "system_choice": "Build values, front end and core evaluator first and gate them in process; then deliver ./jq and gate later stories through the harness."
+  },
+  {
+    "id": "Q-013",
+    "type": "text",
+    "severity": "low",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "title": "Case counts in the staging check",
+    "description": "INSTRUCTIONS.md says never to assert a case count, while COMPASS.md prescribes a staging check with counts.",
+    "options": [],
+    "system_choice": "Follow COMPASS.md, which has precedence, for the staging check only. No behavioral or terminal criterion asserts a total."
+  }
+]
+=== END ARTIFACT ===

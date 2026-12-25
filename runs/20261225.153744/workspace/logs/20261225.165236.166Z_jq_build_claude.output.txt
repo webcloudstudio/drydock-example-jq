@@ -1,0 +1,32 @@
+I'll start by checking the build directory's current state and the existing application files.The existing interpreter is in place. Next I'll read the core modules that the bindings work touches.The parser already produces `Bind` nodes with `?//` alternatives, but `interp.py` has no evaluator for `Bind`. Next I'll check how the static checks and the other modules handle patterns and variables.Key findings so far: `interp.py` has no evaluator for `Var`, `Bind`, `Reduce`, or `Foreach`, so `$name` doesn't work at all yet. Before designing the change, I'll check the test conventions and the current test baseline.Baseline is green: 766 tests pass. Before I decide where the new code goes, I'll check how earlier blocks wired their modules and what the conformance selector currently matches.Block 8 and block 9 both extended `interp.py` directly, so I'll follow that pattern. The plan:
+
+- Register `Var` and `Bind` evaluators in `interp.py`.
+- Put one shared pattern matcher behind them. It takes the outer environment for computed keys separately from the accumulating environment, so keys see only the outer scope as `checks.py` requires.
+- Implement `?//` so the body's outputs are pulled outside the `try`. That keeps consumer errors from being mistaken for body failures.
+
+I'll start with the module docstring and the evaluators.Next I'll add the compilers and register the two new node kinds.The `_pattern_names` docstring is inaccurate, so I'll fix it before running anything.Now I'll run the three declared binding acceptance checks and the conformance slice, using scratch scripts kept outside the project.All three declared binding checks pass. Next is the conformance slice, using the exact `--select` form from the criterion.The conformance slice passes: 34 selected cases, 0 failed, 0 errored. Before I write the project tests, I'll check the trickier behaviours (scope of computed keys, multiple key outputs, consumer and error boundaries, path mode) against the CLI, so I'm verifying the semantics and not just the code.Every result matches jq's documented semantics. The `error/0` and `[]` pattern results are correct for this stage (`error` isn't built yet, and empty array patterns are a syntax error). Next I'll write the project tests beside the code, mirroring the declared acceptance checks and adding finer coverage.Before running the file I re-checked my expected values by hand and found several I got wrong: the `| $x` after a parenthesised bind, the `(1, [2]) as ...` case, the sole-pattern `?//` case, and the per-source-output test. I also left an unused `note` builtin and a weak assertion with `or` clauses. I'll correct those now.Now I'll run the new test file on its own, then the full suite.One existing test now fails. I'll read it to see whether it depended on `Var` being unregistered.That test used `1 as $x | $x` as its example of an unregistered node kind. That premise is no longer true once bindings are registered. The test's intent is that an unregistered node kind is a compile error, so I'll point it at `reduce`, which is still unregistered, rather than deleting the check.Next, the full suite again, plus the three declared checks and the conformance slice, all re-run against the final code.Bindings are implemented and every declared check passes. The full suite is 823 passed (766 before, plus 57 new), with 0 failed.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- jqi/interp.py
+- tests/test_bindings.py
+- tests/test_interp.py
+
+SUMMARY:
+- **Evaluators:** `$name` (`_VarEval`) and `E as P1 ?// P2 | body` (`_BindEval`) are registered in `interp.py`. Both modes work: in path mode the source is read by value and the body keeps path tracking.
+- **Shared matcher:** one matcher covers array patterns (missing elements bind null), object patterns (`{$a}`, `{$a: P}`, `{name: P}`, keyword and string keys) and computed keys. Keys see only the scope enclosing the pattern, and several key outputs give one binding set each, in order. `reduce` and `foreach` are not registered in this block; they can reuse the matcher later.
+- **`?//`:** every name in any alternative starts as null. An alternative that fails to match or whose body raises a `JqError` is abandoned, and outputs already produced are kept. Only the last alternative's error propagates. The body's outputs are pulled outside the `try`, so an error raised by the consumer is never treated as a failed alternative. `Break` and `Halt` pass through.
+- **Declared checks:** the three `bindings-*` acceptance checks pass as written. I ran them as scratch scripts copied verbatim from the spec, outside the project. The conformance slice passes: 34 selected cases, 0 failed, 0 errored.
+- **Tests:** `tests/test_bindings.py` has 57 tests. They cover shadowing, source ordering, array and object patterns, `?//` edge cases, path mode, laziness, and CLI exit codes. I checked the expected values against the jq CLI before encoding them.
+- **Existing test changed:** `test_unregistered_node_kind_is_a_compile_error` used `1 as $x | $x` as its unregistered-node example. Bindings are now registered, so that premise no longer held. I changed its example to `reduce ...`, which is still unregistered, and kept the test's intent.
+
+Decisions (choices I made where the spec left room):
+- When an alternative fails partway through, I abandon all of its remaining binding sets, not just the current one. This is my reading of "moves to the next alternative."
+- Path-mode bound variables yield a non-path value, the same as literals.
+
+BLOCKERS: none.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Bindings.md","severity":"Low","subject":"Scope of a failed ?// alternative when its pattern yields several binding sets","decision":"A computed key can yield several binding sets for one alternative. When matching or the body fails partway through, I abandon all remaining sets of that alternative and move to the next one. The spec says only 'moves to the next alternative', so I read it as the whole alternative. Is that acceptable, or should each binding set retry independently?"}]
+</blueprint-decisions>

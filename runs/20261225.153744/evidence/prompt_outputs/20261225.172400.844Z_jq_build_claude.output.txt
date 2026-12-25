@@ -1,0 +1,36 @@
+I'll start by looking at the build directory and the current state of the application.The interpreter already exists. Next I'll check whether reduce/foreach and the conversion builtins are already present, and look at the current conformance state.Parser already produces `Reduce`/`Foreach` nodes, but the interpreter doesn't evaluate them yet, and the conversion builtins are absent. I'll read the interpreter's dispatch and pattern code next, and check the test layout.Next I'll read the static checks for Reduce/Foreach, the jsonio and values APIs I need for the conversion builtins, and the existing test style.I have the picture of the code. Before writing anything, I'll record the baseline: the existing test suite, and the two acceptance selectors against the current code.Baseline: 936 unit tests pass; the reduce/foreach selector has 15 failing cases and the conversion selector has 9. Now I'll read the corpus cases those selectors cover.The corpus confirms the semantics, including one subtle case: `foreach .[] / .[]` depends on binary operators evaluating the right operand as the outer loop, which the existing `BinOp` code should already do. Before editing, I'll confirm the Label/break and reduce-related parser paths work, and check the JSON reader error text the `fromjson` case needs.The reader's error text matches the corpus, and `parse_number` behaves as the spec requires. `label`/`break` belongs to a later story, so my laziness tests will use `error` rather than `break`. Now the edits: fold evaluators first, placed before the `_IDENTITY` constant.Next, the compile functions and node registrations.Now the five conversion builtins, placed before the prelude section.Now I'll run the two acceptance selectors, the conformance slices, and the ACs' program-level checks against the real binary.Both corpus slices are green: 15/15 fold cases and 9/9 conversion cases, with exit 0. Now I'll run the declared acceptance-criterion bodies as written in the spec, from the application root, using a scratch script outside the app directory.All five acceptance-criterion bodies pass against the binary. Next I'll add the project's own tests beside the code, following the pattern in `tests/test_bindings.py`: act on the system, read values back, compare.Before running, I re-derived one expected value by hand: `foreach (1, 2) as $x (0; (. + $x, . - $x); .)` gives `[1, -1, 1, -3]`, not `[1, -1, 1, -1]`, since the second item starts from the state -1. Correcting that expectation:Now the conversion tests, covering each builtin's accepted inputs, rejected inputs, and exact error values.Reviewing the file before running it, I see two defects of mine: `infinite` is not a registered builtin, so that test would fail at compile time, and the NaN test has a stray `.replace` that should be removed. Fixing both to use input text instead:Both failures are errors in my expectations, not the implementation. For the reduce case, I miscounted: item 1 leaves state 100 and item 2 yields max-of-last 200, so `200` is correct. For the `fromjson` case, I passed the quoted text `"1 2"` through `json.dumps`, so the input was the string including its quotes, which is valid JSON. Correcting both:Re-running the two new test files, then the full project suite so I can confirm nothing earlier regressed:Two things. My `fromjson` expectation was wrong again: the shared reader formats errors as `<reason> at line L, column C`, which is what the spec requires. But the second failure is a pre-existing test, `test_unregistered_node_kind_is_a_compile_error`, which now breaks. I need to see what it relies on before changing anything.This test encodes the block-12 state ("reduce has no evaluator yet"), which this block intentionally changes. It is the project's own unit test, not one of the declared acceptance assertions, so updating it is in bounds. I'll keep its purpose, which is that an unregistered node kind is still a compile error, and point it at `label`, which is still unimplemented, rather than deleting the check.I'll also bring the interpreter's module docstring up to date, since it lists what each story owns.Now the final verification pass after all edits: the full unit suite, the two scoped conformance slices (the exact criteria the spec declares), and the acceptance bodies again.RESULT: SUCCESS
+
+FILES CHANGED:
+- jqi/interp.py
+- tests/test_interp.py
+- tests/test_folds.py
+- tests/test_conversion.py
+
+SUMMARY:
+Both stories are implemented. The parser already produced `Reduce`/`Foreach` nodes, and the interpreter now evaluates them.
+
+- **reduce / foreach (CTL-002):** each runs once per output of INIT and consumes SOURCE lazily, one item at a time, in a loop. Patterns use the shared bindings matcher, including `?//`. `reduce` keeps the last UPDATE output, or null when there is none. `foreach` yields each EXTRACT output as it is produced, with identity as the default extract. The 100000-item fold runs without recursion per item.
+- **Conversions (BLT-006):** `tojson`, `fromjson`, `tostring`, `tonumber`, `toboolean` are native builtins. They reuse `jqi.jsonio` for reading, writing and number formatting.
+
+Verification, all run in this session:
+- Scoped conformance: `--select` for reduce/foreach gives 15 pass, 0 fail, 0 error, exit 0. The conversion selector gives 9 pass, 0 fail, 0 error, exit 0.
+- The acceptance-criterion bodies from both specs pass against `./jq` (fold semantics, lazy/iterative, strictness).
+- Unit suite: 994 passed (936 before, plus 58 new). The full corpus was not run, since this is not the terminal story.
+
+Choices I made where the spec was silent, so you can redirect them:
+- `fromjson` on a non-string errors with `<type> (<value>) only strings can be parsed`, matching jq's type-error wording.
+- `tonumber` uses `jsonio.parse_number`, so the text `nan` converts to NaN, as jq does.
+- `reduce`/`foreach` outputs are not paths, so `path(...)` over them is rejected the same way as other computed values.
+
+I changed one existing test. `test_interp.py::test_unregistered_node_kind_is_a_compile_error` used `reduce` as its example of an unregistered node, which this block makes false. I switched its example to `label`, which is still unimplemented. The check itself is unchanged.
+
+Nothing was committed or staged.
+
+BLOCKERS:
+- None.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Conversion.md","severity":"Low","subject":"fromjson on a non-string input","decision":"The spec says only that a non-string input is an error. I raise '<type> (<value>) only strings can be parsed', following jq's type_error wording. Is that acceptable, or should it match another message?"},{"spec":"FEATURE-Conversion.md","severity":"Low","subject":"tonumber accepts nan and infinity text","decision":"parse_number accepts the NaN and Infinity spellings, so tonumber on 'nan' yields NaN, as in jq 1.8. The spec's 'numeric text' wording does not settle this. Should it reject those spellings instead?"},{"spec":"FEATURE-Reductions.md","severity":"Low","subject":"Path mode of reduce and foreach","decision":"The spec does not cover path mode. Fold results are computed values, so paths() yields (None, value), the same as other computed values. Is that acceptable?"}]
+</blueprint-decisions>
+
+FAILED

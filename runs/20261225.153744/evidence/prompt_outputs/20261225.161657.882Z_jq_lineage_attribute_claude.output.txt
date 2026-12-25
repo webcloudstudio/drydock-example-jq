@@ -1,0 +1,136 @@
+<requirement name="tokenize-comments" stories="LANG-001">
+"#" { yy_push_state(IN_COMMENT, yyscanner); }
+<IN_COMMENT>{
+  \\(\\|\r?\n)|. { }
+  \r?\n { yy_pop_state(yyscanner); }
+}
+<IN_COMMENT><<EOF>> { yy_pop_state(yyscanner); }
+</requirement>
+<requirement name="tokenize-keywords-and-operators" stories="LANG-001">
+"!=" { return NEQ; }
+"==" { return EQ; }
+"as" { return AS; }
+"import" { return IMPORT; }
+"include" { return INCLUDE; }
+"module" { return MODULE; }
+"def" { return DEF; }
+"if" { return IF; }
+"then" { return THEN; }
+"else" { return ELSE; }
+"elif" { return ELSE_IF; }
+"and" { return AND; }
+"or" { return OR; }
+"end" { return END; }
+"reduce" { return REDUCE; }
+"foreach" { return FOREACH; }
+"//" { return DEFINEDOR; }
+"try" { return TRY; }
+"catch" { return CATCH; }
+"label" { return LABEL; }
+"break" { return BREAK; }
+"$__loc__" { return LOC; }
+"|=" { return SETPIPE; }
+"+=" { return SETPLUS; }
+"-=" { return SETMINUS; }
+"*=" { return SETMULT; }
+"/=" { return SETDIV; }
+"%=" { return SETMOD; }
+"//=" { return SETDEFINEDOR; }
+"<=" { return LESSEQ; }
+">=" { return GREATEREQ; }
+".." { return REC; }
+"?//" { return ALTERNATION; }
+"."|"?"|"="|";"|","|":"|"|"|"+"|"-"|"*"|"/"|"%"|"\$"|"<"|">" { return yytext[0];}
+</requirement>
+<requirement name="match-brackets" stories="LANG-001">
+"["|"{"|"(" {
+  return enter(yytext[0], YY_START, yyscanner);
+}
+
+"]"|"}"|")" {
+  return try_exit(yytext[0], YY_START, yyscanner);
+}
+</requirement>
+<requirement name="tokenize-string-literals-and-interpolation" stories="LANG-001">
+"\"" {
+  yy_push_state(IN_QQSTRING, yyscanner);
+  return QQSTRING_START;
+}
+
+<IN_QQSTRING>{
+  "\\(" {
+    return enter(QQSTRING_INTERP_START, YY_START, yyscanner);
+  }
+  "\"" {
+    yy_pop_state(yyscanner);
+    return QQSTRING_END;
+  }
+</requirement>
+<requirement name="decode-string-escapes" stories="LANG-001 json-values">
+(\\[^u(]|\\u[a-zA-Z0-9]{0,4})+ {
+    /* pass escapes to the json parser */
+    jv escapes = jv_string_fmt("\"%.*s\"", (int)yyleng, yytext);
+    yylval->literal = jv_parse_sized(jv_string_value(escapes), jv_string_length_bytes(jv_copy(escapes)));
+    jv_free(escapes);
+    return QQSTRING_TEXT;
+  }
+</requirement>
+<requirement name="tokenize-number-literals" stories="LANG-001 json-values">
+([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)? {
+   yylval->literal = jv_parse_sized(yytext, yyleng); return LITERAL;
+}
+</requirement>
+<requirement name="tokenize-names-fields-bindings-and-formats" stories="LANG-001">
+"@"[a-zA-Z0-9_]+ {
+  yylval->literal = jv_string_sized(yytext + 1, yyleng - 1); return FORMAT;
+}
+
+([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext); return IDENT;}
+\.[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return FIELD;}
+\$([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return BINDING;}
+</requirement>
+<requirement name="skip-whitespace" stories="LANG-001">
+[ \r\n\t]+  {}
+</requirement>
+<requirement name="reject-invalid-characters" stories="LANG-001">
+. { return INVALID_CHARACTER; }
+</requirement>
+<requirement name="lexer-allocates-through-jv-allocator" stories="json-values">
+void* yyalloc(size_t sz, void* extra) {
+  return jv_mem_alloc(sz);
+}
+void* yyrealloc(void* p, size_t sz, void* extra) {
+  return jv_mem_realloc(p, sz);
+}
+void yyfree(void* p, void* extra) {
+  jv_mem_free(p);
+}
+</requirement>
+<unattached story="foundation"/>
+<unattached story="LANG-002"/>
+<unattached story="LANG-003"/>
+<unattached story="EVAL-001"/>
+<unattached story="CLI-001"/>
+<unattached story="EVAL-002"/>
+<unattached story="EVAL-003"/>
+<unattached story="EVAL-004"/>
+<unattached story="EVAL-005"/>
+<unattached story="CTL-001"/>
+<unattached story="CTL-002"/>
+<unattached story="BLT-006"/>
+<unattached story="CTL-003"/>
+<unattached story="BLT-005"/>
+<unattached story="PATH-001"/>
+<unattached story="BLT-008"/>
+<unattached story="BLT-012"/>
+<unattached story="PATH-002"/>
+<unattached story="BLT-001"/>
+<unattached story="BLT-002"/>
+<unattached story="BLT-010"/>
+<unattached story="BLT-011"/>
+<unattached story="BLT-004"/>
+<unattached story="BLT-007"/>
+<unattached story="BLT-003"/>
+<unattached story="BLT-009"/>
+<unattached story="LIM-001"/>
+<unattached story="CONF-001"/>

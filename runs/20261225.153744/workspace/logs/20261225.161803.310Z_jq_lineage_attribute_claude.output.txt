@@ -1,0 +1,66 @@
+<requirement name="run-corpus-as-subprocess" stories="CLI-001,CONF-001">
+this runner re-implements the corpus protocol and drives the candidate as a subprocess, one process per case.
+</requirement>
+<requirement name="reject-invalid-programs" stories="LANG-002,LANG-003,CLI-001">
+the corpus's %%FAIL cases are programs that must not compile
+</requirement>
+<requirement name="exit-codes-contract" stories="CLI-001">
+jq's documented exit codes, which this kit's interface contract adopts.
+</requirement>
+<requirement name="runtime-errors-judged-on-prior-output" stories="CTL-001,EVAL-001">
+several cases raise part-way through a generator and are judged on the outputs produced before the raise
+</requirement>
+<requirement name="structural-value-equality" stories="json-values">
+Structural, not textual: ``1`` and ``1.0`` are the same jq value and the corpus relies on that.
+</requirement>
+<requirement name="booleans-distinct-from-numbers" stories="json-values">
+booleans are therefore matched by identity of type before anything else.
+</requirement>
+<requirement name="json-values-on-one-line" stories="json-values,CLI-001">
+The corpus contains cases whose expected output embeds those code points inside JSON strings
+</requirement>
+<requirement name="unicode-whitespace-trim" stories="BLT-004">
+trim, ltrim, rtrim over the Unicode whitespace set is one
+</requirement>
+<requirement name="bounded-case-runtime" stories="EVAL-001">
+A case that has not produced output in this long is not going to.
+</requirement>
+<requirement name="jq-command-required" stories="foundation,CLI-001">
+command that runs the candidate. Required -- this harness is language-neutral and deliberately has no default implementation language.
+</requirement>
+<requirement name="staged-verbatim-hash-verified" stories="foundation">
+It is supplied, not authored: it is staged verbatim into the build directory, hash-verified against the import, and restored before grading.
+</requirement>
+<requirement name="corpus-pinned-by-hash" stories="foundation,CONF-001">
+The corpus is pinned by hash, so a stale exclusion means the pin moved without the exclusion list being revisited
+</requirement>
+<requirement name="exclusion-must-match" stories="CONF-001">
+An exclusion that matches nothing is a hard error rather than a shrug.
+</requirement>
+<requirement name="corpus-case-format" stories="CONF-001">
+A case is a program line, an input line, and then zero or more expected output lines.
+</requirement>
+<requirement name="whole-corpus-acceptance" stories="CONF-001">
+the acceptance gate always runs the whole corpus
+</requirement>
+<unattached story="LANG-001"/>
+<unattached story="EVAL-002"/>
+<unattached story="EVAL-003"/>
+<unattached story="EVAL-004"/>
+<unattached story="EVAL-005"/>
+<unattached story="CTL-002"/>
+<unattached story="BLT-006"/>
+<unattached story="CTL-003"/>
+<unattached story="BLT-005"/>
+<unattached story="PATH-001"/>
+<unattached story="BLT-008"/>
+<unattached story="BLT-012"/>
+<unattached story="PATH-002"/>
+<unattached story="BLT-001"/>
+<unattached story="BLT-002"/>
+<unattached story="BLT-010"/>
+<unattached story="BLT-011"/>
+<unattached story="BLT-007"/>
+<unattached story="BLT-003"/>
+<unattached story="BLT-009"/>
+<unattached story="LIM-001"/>

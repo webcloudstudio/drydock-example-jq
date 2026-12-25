@@ -1,0 +1,1012 @@
+=== BEGIN ARTIFACT ARCHITECTURE.md ===
+# ARCHITECTURE: jq Interpreter
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Project foundation, module ownership and stage boundaries of the standalone jq interpreter. |
+| Depends On  | — |
+| Provides    | jqi package, conformance harness interface |
+| Phase       | 1 |
+
+## Purpose
+
+The product is an executable `./jq` at the application root, run as `./jq -c '<program>'` with JSON on stdin. The implementation is the Python package `jqi`. A package directory cannot be named `jq`, because the executable owns that name.
+
+## Project Foundation
+
+- `pyproject.toml` declares `requires-python = ">=3.11"` and an empty `[project] dependencies` list.
+- `pytest` is a development dependency only. No acceptance criterion requires it.
+- `uv.lock` is committed.
+- `.venv` is created with `uv venv`.
+- `jqi/__init__.py` makes `jqi` importable from the application root without installation.
+- `check_environment.py` at the application root is a copy of the Rigging `check_environment.py`. The root executable calls its `require_environment` before it starts the interpreter.
+- The root executable selects `.venv/bin/python` itself and never relies on the caller's `PATH`. When `.venv` is missing it writes instructions to stderr and exits `2`.
+
+## Stages
+
+```text
+program text -> jqi.lexer.tokenize -> jqi.parser.parse -> jqi.checks.check -> jqi.interp.compile_program -> filter
+stdin text   -> jqi.jsonio.parse_stream -> filter -> jqi.jsonio.dumps -> stdout
+```
+
+A stage consumes only the public interface of earlier stages.
+
+## Module Ownership
+
+| Module | Owns |
+|---|---|
+| `jqi.values` | jq value model, number formatting, type names, value descriptions, `JqError` |
+| `jqi.jsonio` | JSON reader and writer |
+| `jqi.lexer` | Tokens and `CompileError` |
+| `jqi.nodes` | AST node types |
+| `jqi.parser` | Grammar |
+| `jqi.checks` | Static name resolution and constant checks |
+| `jqi.interp` | Generator evaluator and builtin registration |
+| `jqi.ops` | Operator semantics and value ordering |
+| `jqi.builtins` | Native builtins and the package-owned jq prelude |
+| `jqi.command` | Argument handling, input and output loop, exit codes |
+
+## Boundaries
+
+| Resource | Owner |
+|---|---|
+| stdin, stdout | `jqi.command` |
+| stderr | `jqi.command`; `debug`, `stderr` and `halt_error` write through a sink it supplies |
+| Process environment | `jqi.builtins` |
+| Clock and timezone | `jqi.builtins` |
+
+There is no database, configuration file or network access.
+
+## Technical Decisions
+
+- The evaluator compiles the AST to lazy generator closures, with a separate path mode.
+- Evaluation runs in a large-stack thread with a raised recursion limit. Deep data is traversed with explicit stacks or depth counters.
+- The JSON codec is jq-specific and iterative.
+- Builtins that upstream defines in jq are kept as a jq prelude adapted from `sources/builtin.jq`, compiled on demand. Native code is used where needed.
+
+## Exit Codes
+
+| Exit | Meaning |
+|---|---|
+| `0` | The program compiled and ran to completion |
+| `3` | The program did not compile |
+| `5` | The program compiled and raised at run time |
+| `2` | Unsupported invocation or missing environment |
+
+## Conformance Harness Interface
+
+The files under `sources/` are staged, read-only assets. The interpreter never reads them at run time. `sources/run_conformance.py` requires the `JQ` environment variable and exposes `CORPUS`, `EXCLUSIONS`, `parse_corpus`, `parse_exclusions` and `apply_exclusions`. Stories run their slice with `--select <regex> --json`. Only the terminal story runs `sh sources/full_test.sh`.
+
+## Programmatic Acceptance
+
+=== AC foundation-package ===
+# Intent: The jqi package imports from the application root and the project declares no runtime dependency, and the import must resolve to the local package.
+"""
+Intent: The jqi package imports from the application root and the project declares no runtime dependency.
+Intent: The check reads pyproject.toml and the imported module path, so it fails if jqi resolves to an installed copy elsewhere or if a dependency is added.
+"""
+
+import sys
+import tomllib
+from pathlib import Path
+
+sys.path.insert(0, ".")
+import jqi
+
+project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+assert project.get("dependencies", []) == [], project.get("dependencies")
+assert Path(jqi.__file__).resolve().parent == Path("jqi").resolve(), jqi.__file__
+=== END AC foundation-package ===
+
+=== AC foundation-staging ===
+# Intent: The staged corpus parses to the expected 550 cases and every one of the 13 exclusions still matches a case, so a drifted corpus or exclusion list fails here.
+"""
+Intent: The staged corpus parses into the expected cases and every declared exclusion still matches one.
+Intent: It exercises the harness parsers in process and claims nothing about the interpreter, because the expected counts 550 and 13 are what a drifted corpus or exclusion list would change.
+"""
+
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+EXPECTED_CASES = 550
+EXPECTED_EXCLUSIONS = 13
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+assert len(cases) == EXPECTED_CASES, len(cases)
+assert len(excluded) == EXPECTED_EXCLUSIONS, len(excluded)
+=== END AC foundation-staging ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library at run time.
+- Do not shell out to a system `jq` and do not use any third-party jq implementation or binding.
+- Do not modify, rewrite, trim, regenerate or substitute any file under `sources/`.
+- No network access and no package installation at run time.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Conditionals.md ===
+# FEATURE: Conditionals
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | if/elif/else, error, try/catch and the optional operator with jq generator semantics. |
+| Depends On  | FEATURE-Functions.md |
+| Provides    | jq conditionals and error handling |
+| Phase       | 1 |
+
+## Purpose
+
+Add branching and run-time error handling to the generator evaluator.
+
+## Conditionals
+
+- `if c then a elif d then b else e end` evaluates `c` against the input. It runs the branch once for each output of `c`, in order.
+- Only `false` and `null` are falsy.
+- Each branch receives the original input of the `if`.
+- A missing `else` is identity.
+- A condition with no output produces no output.
+
+## Errors
+
+- `error` raises its input value. `error(msg)` is `msg | error`.
+- Any jq value can be raised: string, number, boolean, null, array or object.
+- A caught null error reaches the handler as `null`.
+- An uncaught error writes a diagnostic to stderr and exits `5`. Outputs already written are kept.
+
+## try, catch and `?`
+
+- `try E catch H` yields the outputs of `E` until `E` raises. It then stops `E`, keeps the earlier outputs, and runs `H` with the error value as input. `E` is not resumed.
+- `try E` without `catch` behaves as `catch empty`. `E?` is `try E`.
+- Only errors raised while producing the outputs of `E` are caught. An error raised by a filter downstream of the `try` passes through it, even though `E` is still suspended.
+- Errors raised inside `H` are not caught by the same `try`.
+- Run-time errors raised by operators and indexing are catchable, and the handler receives the message string.
+- `try` never catches a label break or a halt. Later stories that add these signals must keep them distinct from errors.
+
+## Evaluation modes
+
+`if`, `try` and `?` work in both value mode and path mode. In path mode the condition and the handler input are ordinary values, and the chosen branch keeps the path. FEATURE-Paths.md exercises this through `path`.
+
+## Prelude
+
+`sources/builtin.jq` definitions that use `if` may now be written in jq. `select` may stay as delivered.
+
+## Corpus coverage
+
+The scoped criterion covers conditional, try/catch and error cases that need no later capability, including `def fac` and the operator error messages caught with `try`. Cases using assignment, conversion builtins, `$__loc__` or generator-control builtins belong to the stories that deliver those.
+
+## Programmatic Acceptance
+
+=== AC ctl001-try-boundaries ===
+# Intent: try keeps earlier outputs, stops its body at the first error and hands the error value to the handler; an error downstream of the try is uncaught and exits 5.
+"""
+Intent: try keeps earlier outputs, stops its body at the first error and hands the error value to the handler.
+Intent: An error raised downstream of the try is not caught, so one output is written and the run exits 5. The payload with a null inside shows that the handler receives the whole error value unchanged.
+"""
+
+import json
+import subprocess
+import sys
+
+payload = {"a": [1, None]}
+cases = [
+    ("[try (1, error(2), 3) catch (. + 10)]", None, [[1, 12]]),
+    ("[(1, error(2), 3)?]", None, [[1]]),
+    ("try error(.) catch .", payload, [payload]),
+    ("[if 1, false then 2 end]", 9, [[2, 9]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+
+outside = "try (1, 2) catch 7 | if . == 2 then error(.) else . end"
+result = subprocess.run(["./jq", "-c", outside], input="null\n", capture_output=True, text=True, timeout=30)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 5, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [1]
+=== END AC ctl001-try-boundaries ===
+
+=== AC ctl001-corpus-conditionals ===
+# Intent: Empty conditions, missing else, null errors and compile errors each follow the story's rules; the fixtures sit on those boundaries so a wrong rule changes the output or the exit code.
+"""
+Intent: Conditionals, try/catch and error values behave as this story declares for the constructs it owns, checked by running ./jq directly on each construct.
+Intent: The fixtures sit on the boundaries: an empty condition yields no output, a missing else is identity, a null error reaches the handler as null, and a compile error exits 3 rather than 5.
+Probe: the corpus selector matches at least one case in sources/jq.test. It is read in process through the harness parser before any build runs, and the harness is not launched.
+"""
+
+import json
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r'^\[\.\[\] \| if \.(foo|baz) then|^\[if (1|empty|null|true|false|error)|^\[-if true|^\{x: if true|^if true then \[\.\] else|^\[\.\[\]\|try if|^\[\.\[\]\|\(\.a, \.a\)\?\]$|^\[\[\.\[\]\|\[\.a,\.a\]\]\?\]$|^try error\(0\) // 1$|^1, try error\(2\), 3$|^1 \+ try 2 catch 3|^\[-try \.\]$|^try -\.\? catch|^\{x: try 1,|^\.\[\] \| try error catch \.$|^map\(try \.a\[\]|^try \["OK", \(\.\[\] \| error\)\]|^"foo" \| try |^\.\[\]\|\(try |^try \(\["hi","ho"\]|^try \(try error catch|^try \(\(try error catch|^def fac:|^try \(1/|^try \(0/0\)|^try \(1%|^try -\. catch|^try \(\.-\.\)|^try \(\. \* 1000000000\)|^try \("foobar" \| \.\[1\.5\]\)'
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+matched = [case for case in cases if re.search(SELECT, case.program)]
+print(f"selector matched {len(matched)} corpus cases")
+assert len(matched) > 0, SELECT
+
+
+def run(program, value):
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result
+
+
+def outputs(result):
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+checks = [
+    ("[if empty then 1 else 2 end]", None, [[]]),
+    ("[if null then 1 end]", 5, [[5]]),
+    ("{x: (if true then 1 else 2 end)}", None, [{"x": 1}]),
+    ("[try error(null) catch .]", None, [[None]]),
+    ('[try error("x") catch . + "!"]', None, [["x!"]]),
+]
+for program, value, expected in checks:
+    result = run(program, value)
+    assert result.returncode == 0, (program, result.returncode)
+    assert outputs(result) == expected, (program, outputs(result))
+
+result = run("if 1 then 2", None)
+assert result.returncode == 3, result.returncode
+=== END AC ctl001-corpus-conditionals ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never catch an error raised downstream of a `try`.
+- Never let `try` or `?` catch a label break or a halt.
+- Preserve outputs produced before an error.
+- Keep run-time errors (exit `5`) distinct from compile errors (exit `3`).
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Functions.md ===
+# FEATURE: Functions
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | User-defined jq functions with closures and recursion, plus the on-demand jq-source builtin prelude, starting with map and select. |
+| Depends On  | FEATURE-Bindings.md |
+| Provides    | jqi.builtins prelude, jq user functions |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `def` in every form the grammar allows. Provide the mechanism that later stories use to add builtins written in jq.
+
+## Definitions and scope
+
+- A function is identified by name and arity. `f/0`, `f/1` and `f/2` are separate functions.
+- Scope is lexical. A body sees the variables, labels and functions visible where it is defined, plus itself and its parameters.
+- A redefinition affects only references that follow it. Earlier bodies keep the definition they saw.
+- A `def` may appear wherever the grammar allows a query, and is visible only to the rest of that query.
+- A user definition overrides a builtin of the same name and arity for later references.
+- A wrong arity or an undefined name stays a compile error (exit `3`), as FEATURE-StaticChecks.md defines.
+
+## Parameters
+
+- A filter parameter `f` is a closure over the caller's environment. It is re-evaluated at each use, against the input at that use. Its outputs keep generator order.
+- A `$name` parameter is shorthand for `name as $name |` around the body. The parameter is usable both as `$name` and as the filter `name`.
+- Several `$name` parameters produce a cartesian product. The first parameter is the outermost loop.
+- Arguments are passed without evaluating them at the call site, except through the `$name` shorthand.
+
+## Recursion
+
+- A function may call itself. Each call gets its own bindings.
+- Backtracking through a call resumes inside the callee with the bindings of that call.
+- A call in tail position whose step has a single output should not grow the stack without bound.
+- Recursion at least 10000 calls deep completes.
+- Runaway recursion ends with a diagnostic on stderr and exit `5`. It never shows a Python traceback and never crashes the process.
+
+## Path mode
+
+A function call and a filter argument are transparent to path mode. Path tracking continues through the callee, so path builtins added later work through user functions.
+
+## Builtin prelude
+
+- The `jqi` package holds a prelude of definitions written in jq, adapted from `sources/builtin.jq`. The package owns this text. The product never reads `sources/` at run time.
+- Only definitions that a program references, directly or through another prelude definition, are parsed and compiled. Startup stays fast as the prelude grows.
+- Names inside a prelude body resolve against builtins and other prelude definitions, never against user definitions.
+- Later stories add definitions to the same prelude.
+- This story adds `map(f)` as `[.[] | f]` and `select(f)`, which yields its input once for each truthy output of `f`.
+- `if` is delivered by FEATURE-Conditionals.md. At this story, `select` must work using only what already exists, for example as a native builtin registered with `jqi.interp.register_builtin`.
+
+## Corpus coverage
+
+The scoped criterion selects the `def` cases that need no later capability, and the `map(. == 1)` case. The `def fac` case needs conditionals and belongs to FEATURE-Conditionals.md. The `def` cases that use assignment belong to the assignment story.
+
+## Programmatic Acceptance
+
+=== AC eval005-closures-and-scope ===
+# Intent: Filter parameters are re-evaluated closures over the caller, $name parameters form a cartesian product, and redefinition is lexical; each program isolates one rule.
+"""
+Intent: Filter parameters are re-evaluated closures over the caller, $name parameters form a cartesian product, and redefinition is lexical.
+Intent: Each program isolates one of these rules with small numbers, so a wrong result points at the single rule that broke.
+"""
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("def twice(f): f | f; 5 | twice(. * 2)", [20]),
+    ("def apply(f): 100 as $x | f; 7 as $x | apply($x)", [7]),
+    ("def pair($a; $b): [$a, $b]; pair(1, 2; 3, 4)", [[1, 3], [1, 4], [2, 3], [2, 4]]),
+    ("def f: 1; def g: f; def f: 2; [g, f]", [[1, 2]]),
+]
+for program, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC eval005-closures-and-scope ===
+
+=== AC eval005-prelude-resolution ===
+# Intent: map and select work, a user definition overrides a builtin, and the prelude resolves against builtins; the redefined empty fixture exposes any user-definition leak.
+"""
+Intent: map and select work, a user definition overrides a builtin, and a user definition never changes what a prelude body means.
+Intent: The fixture redefines empty, which select(false) depends on through the prelude, so the output stays [] only if the prelude resolves against builtins rather than user definitions.
+"""
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("map(select(. >= 2))", [1, 5, 3, 0, 7], [[5, 3, 7]]),
+    ("def map(f): 7; map(.)", [1], [7]),
+    ("def empty: 5; [select(false)]", None, [[]]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC eval005-prelude-resolution ===
+
+=== AC eval005-recursion-limits ===
+# Intent: Tail recursion to depth 10000 completes, runaway recursion exits 5 without a traceback, and a wrong arity is a compile error; the depths are the story's stated boundary values.
+"""
+Intent: A 10000-deep tail recursion completes, runaway recursion fails as a run-time error, and a wrong arity fails at compile time.
+Intent: The depth of 10000 is the story's stated minimum, and the unbounded self-addition shows that runaway recursion is caught as exit 5 instead of a Python traceback.
+"""
+
+import json
+import subprocess
+import sys
+
+deep = "def down: select(. <= 0), (select(. > 0) | . - 1 | down); down"
+result = subprocess.run(["./jq", "-c", deep], input="10000\n", capture_output=True, text=True, timeout=60)
+print(result.returncode, result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [0]
+
+runaway = subprocess.run(["./jq", "-c", "def f: 1 + f; f"], input="null\n", capture_output=True, text=True, timeout=60)
+print(runaway.returncode, runaway.stderr[-2000:], file=sys.stderr)
+assert runaway.returncode == 5, runaway.returncode
+
+arity = subprocess.run(["./jq", "-c", "def f(x): x; f"], input="null\n", capture_output=True, text=True, timeout=30)
+print(arity.returncode, arity.stderr, file=sys.stderr)
+assert arity.returncode == 3, arity.returncode
+=== END AC eval005-recursion-limits ===
+
+=== AC eval005-corpus-functions ===
+# Intent: User-defined functions behave as this story declares for the constructs it owns; the fixtures cover multi-argument filters, redefinition, a closure re-evaluated per use (3 becomes 5), and map keeping repeated outputs.
+"""
+Intent: User-defined functions behave as this story declares for the constructs it owns, checked by running ./jq directly on each construct.
+Intent: The fixtures cover filter arguments that take several arguments, redefinition, a closure re-evaluated at each use (3 becomes 5 through two increments), and map over a list whose repeated values show that map keeps every output.
+Probe: the corpus selector matches at least one case in sources/jq.test. It is read in process through the harness parser before any build runs, and the harness is not launched.
+"""
+
+import json
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r'^def f: \. \+ 1; def g:|^def f: \(1000,2000\); f$|^def f\(a;b;c;d;e;f\):|^def f: 1; def g: f, def f: 2;|^def a: 0; \. \| a$|^def f\(a;b;c;d;e;f;g;h;i;j\):|^def f\(x\): x \| x;|^def f: \.\+1; def g: f;|^def id\(x\):x;|^def x\(a;b\): a as|^\[\[20,10\]\[1,0\] as \$x \| def f:|^map\(\. == 1\)$'
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+matched = [case for case in cases if re.search(SELECT, case.program)]
+print(f"selector matched {len(matched)} corpus cases")
+assert len(matched) > 0, SELECT
+
+
+def run(program, value):
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result
+
+
+def outputs(result):
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+checks = [
+    ("def f(a;b): a + b; f(1;2)", None, [3]),
+    ("def f: 1; def f: 2; f", None, [2]),
+    ("def id(x): x; [id(1,2)]", None, [[1, 2]]),
+    ("def f(x): x | x; 3 | f(. + 1)", None, [5]),
+    ("map(. == 1)", [1, 2, 1], [[True, False, True]]),
+]
+for program, value, expected in checks:
+    result = run(program, value)
+    assert result.returncode == 0, (program, result.returncode)
+    assert outputs(result) == expected, (program, outputs(result))
+=== END AC eval005-corpus-functions ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never leak a Python `RecursionError` or traceback.
+- Never let a user definition change the meaning of a prelude body.
+- Do not evaluate a filter argument once and reuse its result.
+- Use only the Python standard library. Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-JsonValues.md ===
+# FEATURE: JSON Values
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | jq value model, JSON reader and writer, number formatting and the runtime error type. |
+| Depends On  | ARCHITECTURE.md |
+| Provides    | jqi.values, jqi.jsonio.parse_stream, jqi.jsonio.dumps |
+| Phase       | 1 |
+
+## Purpose
+
+Every later stage represents, reads, writes and describes jq values through these two modules.
+
+## Value Model
+
+| jq type | Python representation |
+|---|---|
+| null | `None` |
+| boolean | `bool` |
+| number | `float`, or `jqi.values.Number` (a `float` subclass) |
+| string | `str` |
+| array | `list` |
+| object | `dict` with string keys in insertion order |
+
+- Filters treat values as immutable. No stage mutates a list or dict it received.
+- Booleans are never equal to numbers.
+- `Number(text)` is the double parsed from `text` and keeps `text` in `.literal`. Arithmetic on it returns a plain `float`, which drops the literal.
+
+## `jqi.values`
+
+| Name | Contract |
+|---|---|
+| `Number(text)` | Literal-preserving number |
+| `type_name(v)` | `null`, `boolean`, `number`, `string`, `array` or `object` |
+| `equal(a, b)` | Structural jq equality, traversed with an explicit stack; object key order is ignored |
+| `format_number(x)` | Text of a double |
+| `truncated_dump(v)` | Compact dump cut for error messages |
+| `describe(v)` | `type_name(v)`, a space, then `truncated_dump(v)` in parentheses |
+| `JqError(value)` | Exception carrying any jq value in `.value` |
+
+### Number Formatting
+
+`format_number` follows jq's double formatting:
+
+- Take the shortest round-trip digits. Let `n` be the digit count and `p` the decimal point position.
+- If `p <= -4` or `p > n + 15`, use exponential form: one digit, an optional fraction, `e`, a sign and at least two exponent digits.
+- Otherwise use plain form, padding with zeros. Integral values have no `.0`.
+- NaN is `null`. Infinities are `1.7976931348623157e+308` with their sign.
+
+### Truncated Dumps
+
+The dump is formatted from doubles and measured in UTF-8 bytes. A dump of at most 29 bytes is unchanged. A longer one keeps the longest prefix of whole code points that, together with the suffix, fits in 29 bytes. The suffix is `..."` for a string, `...]` for an array, `...}` for an object and `...` otherwise.
+
+## `jqi.jsonio`
+
+| Name | Contract |
+|---|---|
+| `parse_stream(text)` | Lazy iterator over whitespace-separated JSON values; raises `JqError` at the first malformed value, after yielding the earlier ones |
+| `parse_value(text)` | Exactly one value, otherwise `JqError` |
+| `parse_number(text)` | `Number` when the whole string is a jq number, otherwise `None` |
+| `dumps(value, literals=True)` | Compact JSON text |
+
+### Reader
+
+- Uses an explicit stack, not recursion.
+- Ignores a leading byte order mark.
+- Accepts `nan`, `inf` and `infinity` in any letter case with an optional sign, so `NaN`, `-NaN` and `Infinity` are read. Payload forms such as `NaN1` are rejected.
+- `parse_number` also accepts a leading `+` and a leading or trailing decimal point. It accepts no surrounding whitespace.
+- Numbers are returned as `Number`.
+- A duplicate object key keeps its first position and takes the last value.
+- Surrogate pairs combine. A lone surrogate becomes U+FFFD.
+- A container opened inside 10000 open containers raises `Exceeds depth limit for parsing`.
+- The error value is a string in jq's form: the reason, ` at line L, column C`, with `at EOF` before the position when input ended the token. `parse_value` appends ` (while parsing '<text>')`. A bad token is reported at the column of the delimiter that ended it, or of its last character at end of input. Examples are in `sources/jq.test`.
+
+### Writer
+
+- Uses an explicit stack, not recursion.
+- With `literals=True` (program output), a `Number` whose literal is valid JSON number syntax is written as that literal, including one beyond double range. Every other number uses `format_number`.
+- With `literals=False` (used by `tostring`, `tojson` and error messages), every number uses `format_number`.
+- Strings escape `"`, `\`, control characters and U+007F. Other code points are written unescaped.
+- A value nested more than 10000 levels below the root is written as `<skipped: too deep>`.
+
+## Programmatic Acceptance
+
+=== AC json-roundtrip ===
+# Intent: Compact text with unmodified literals, including one beyond double range, is written back unchanged.
+"""
+Intent: Compact text with unmodified literals, including one beyond double range, is written back unchanged.
+Intent: The fixtures keep trailing zeros, a 1E+1000 literal beyond double range and a 17-digit integer, so the writer must reproduce the source text rather than format_number output.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+
+for source in ['{"b":[1.000,true,false,null,"x"],"a":{}}', "[1E+1000,13911860366432393,100e-2]"]:
+    written = jsonio.dumps(jsonio.parse_value(source))
+    assert written == source, (source, written)
+=== END AC json-roundtrip ===
+
+=== AC json-stream ===
+# Intent: A stream of values after a byte order mark is read lazily, yielding good values before a bad one.
+"""
+Intent: A stream of values after a byte order mark is read lazily, yielding good values before a bad one.
+Intent: The mixed scalar, array and object forms exercise the separator handling, and the truncated trailing array checks that the earlier values are yielded before JqError is raised.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+from jqi.values import JqError
+
+values = list(jsonio.parse_stream("\ufeff1 [2]\n{\"k\":3}"))
+assert values == [1.0, [2.0], {"k": 3.0}], values
+
+stream = jsonio.parse_stream("1 [2,")
+assert next(stream) == 1.0
+try:
+    next(stream)
+except JqError:
+    pass
+else:
+    raise AssertionError("truncated array was accepted")
+=== END AC json-stream ===
+
+=== AC json-number-format ===
+# Intent: Doubles format as jq does across the plain and exponential thresholds and for non-finite values, so an off-by-one in the exponent test changes a fixture's text.
+"""
+Intent: Doubles format as jq does, across the plain and exponential thresholds and non-finite values.
+Intent: The fixtures sit on each threshold, 1e15 plain and 1e16 and 1e17 exponential, and 1e-5 and 1.05e-19 exponential, so an off-by-one in the p comparison changes the expected text.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+
+table = [
+    (float("12345678909876543212345"), "12345678909876543000000"),
+    (1e17, "1e+17"),
+    (1e16, "1e+16"),
+    (1e15, "1000000000000000"),
+    (1.05e-19, "1.05e-19"),
+    (1e-5, "1e-05"),
+    (0.0001, "0.0001"),
+    (3.0, "3"),
+    (-2.5, "-2.5"),
+    (float("inf"), "1.7976931348623157e+308"),
+    (float("-inf"), "-1.7976931348623157e+308"),
+    (float("nan"), "null"),
+]
+for number, expected in table:
+    written = jsonio.dumps(number)
+    assert written == expected, (number, written, expected)
+=== END AC json-number-format ===
+
+=== AC json-literal-drop ===
+# Intent: Arithmetic and literals=False drop the literal while plain output keeps it; the fixture 1.000 shows the literal survives only while the value is still a Number.
+"""
+Intent: Arithmetic and literals=False drop the literal, while plain output keeps it.
+Intent: The fixture "1.000" keeps its trailing zeros only while it is still a Number, so the three arithmetic forms show that the literal is lost once a float result is produced.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+
+literal = "1.000"
+number = jsonio.parse_value(literal)
+assert jsonio.dumps(number) == literal
+assert jsonio.dumps(number, literals=False) == "1"
+assert jsonio.dumps(number + 0) == "1"
+assert jsonio.dumps(-number) == "-1"
+=== END AC json-literal-drop ===
+
+=== AC json-nonfinite ===
+# Intent: NaN and Infinity forms are read, then written as null and the signed maximum double; the mixed-sign fixture checks the reader's case-insensitive forms and the writer's sign handling.
+"""
+Intent: NaN and Infinity forms are read, then written as null and the signed maximum double.
+Intent: The fixture mixes signed and unsigned NaN and both infinities, so the reader's case-insensitive forms and the writer's sign handling are each checked in one array.
+"""
+
+import math
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+
+values = jsonio.parse_value("[NaN,-NaN,Infinity,-Infinity]")
+assert math.isnan(values[0]) and math.isnan(values[1]), values
+assert values[2] == math.inf and values[3] == -math.inf, values
+written = jsonio.dumps(values)
+assert written == "[null,null,1.7976931348623157e+308,-1.7976931348623157e+308]", written
+assert math.isnan(jsonio.parse_value("nan"))
+=== END AC json-nonfinite ===
+
+=== AC json-errors ===
+# Intent: Malformed and NaN payload texts raise JqError with the line and column the corpus shows; NaN1 and NaN10 fail at their last character, and the single-quoted object fails at its bad token.
+"""
+Intent: Malformed and NaN payload texts raise JqError, with the line and column the corpus shows.
+Intent: The payload fixtures NaN1 and NaN10 must fail at the column of their last character, and the object with single quotes fails at its colon-adjacent token, which pins the reporting rule for bad tokens.
+"""
+
+import re
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+from jqi.values import JqError
+
+def failure(text):
+    try:
+        jsonio.parse_value(text)
+    except JqError as error:
+        return error.value
+    raise AssertionError(("accepted", text))
+
+for text in ["[1,", "[1,]", '{"a"}', "tru", "1 2"]:
+    failure(text)
+
+for text, column in [("NaN1", 4), ("NaN10", 5), ("{'a': 123}", 5)]:
+    message = failure(text)
+    found = re.search(r"line (\d+), column (\d+)", message)
+    assert found, message
+    assert (int(found[1]), int(found[2])) == (1, column), message
+    assert text in message, message
+=== END AC json-errors ===
+
+=== AC json-parse-number ===
+# Intent: parse_number accepts jq number strings and returns None for padded or trailing text; the empty string is the case a lax check would wrongly accept.
+"""
+Intent: parse_number accepts jq number strings and returns None for padded or trailing text.
+Intent: The accepted fixtures include a leading plus, a leading decimal point and a trailing-zero-free decimal, and the rejected fixtures include surrounding spaces, a trailing letter and the empty string, which is where a lax check would wrongly succeed.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+
+for text in ["+5.43", ".89", "-876", "6.7"]:
+    assert jsonio.parse_number(text) == float(text), text
+for text in [" 4", "5 ", "2a", ""]:
+    assert jsonio.parse_number(text) is None, repr(text)
+=== END AC json-parse-number ===
+
+=== AC json-depth ===
+# Intent: The reader accepts 10000 nested containers and rejects one more, and the writer skips past its limit; the fixtures sit exactly on 10000 and 10001 levels.
+"""
+Intent: The reader accepts 10000 nested containers and rejects one more; the writer skips past its limit.
+Intent: The boundary fixtures sit exactly at 10000 and 10001 levels, so an off-by-one in either the reader or the writer changes the outcome of one of the two assertions.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio
+from jqi.values import JqError
+
+limit = "[" * 10000 + "]" * 10000
+assert jsonio.dumps(jsonio.parse_value(limit)) == limit
+try:
+    jsonio.parse_value("[" * 10001 + "]" * 10001)
+except JqError:
+    pass
+else:
+    raise AssertionError("over-deep input was accepted")
+
+value = []
+for _ in range(10000):
+    value = [value]
+text = jsonio.dumps(value)
+assert text.count("[") == 10001 and "skipped" not in text
+text = jsonio.dumps([value])
+assert text.count("[") == 10001 and "skipped" in text
+=== END AC json-depth ===
+
+=== AC json-truncation ===
+# Intent: Long values are cut to 29 bytes with an ellipsis and never split a code point; the long ASCII string, the 123-digit number and the multibyte stars string each check one rule of the cut.
+"""
+Intent: Long values are cut to 29 bytes with an ellipsis and never split a code point.
+Intent: The long ASCII string and the 123-digit number show the byte limit on plain text, and the multibyte stars string checks that the cut keeps whole three-byte code points and never splits one.
+"""
+# The multibyte string mirrors a corpus case.
+# Encoding: utf-8
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import jsonio, values
+
+long_string = "very-long-long-long-long-string"
+full = jsonio.dumps(long_string)
+cut = values.truncated_dump(long_string)
+assert len(cut.encode()) == 29, cut
+assert cut[:25] == full[:25] and cut[25:28] == "..." and cut[28:] == full[-1], cut
+
+number = jsonio.parse_value("123456789012345678901234567890")
+full = jsonio.dumps(number, literals=False)
+cut = values.truncated_dump(number)
+assert cut[:26] == full[:26] and cut[26:] == "...", cut
+
+stars = "xxxx" + "\u2606" * 8
+full = jsonio.dumps(stars)
+cut = values.truncated_dump(stars)
+assert cut[:-4] == full[:11] and cut[-4:-1] == "..." and cut[-1] == full[-1], cut
+=== END AC json-truncation ===
+
+=== AC json-value-model ===
+# Intent: Type names are jq's, booleans never equal numbers, and JqError carries any value; the True-versus-1.0 and [False]-versus-[0.0] pairs are where naive Python equality would wrongly succeed.
+"""
+Intent: Type names are jq's, booleans never equal numbers, and JqError carries any value.
+Intent: The sample list covers every jq type once, and the True-versus-1.0 and [False]-versus-[0.0] pairs are the cases where a naive Python equality would wrongly succeed.
+"""
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi import values
+
+samples = [None, True, 1.0, "", [], {}]
+names = [values.type_name(sample) for sample in samples]
+assert names == ["null", "boolean", "number", "string", "array", "object"], names
+assert not values.equal(True, 1.0)
+assert not values.equal([False], [0.0])
+assert values.equal({"a": [1.0], "b": None}, {"b": None, "a": [1.0]})
+payload = {"k": [1.0]}
+assert values.JqError(payload).value is payload
+described = values.describe(None)
+assert described.startswith(values.type_name(None)) and described.count("null") == 2, described
+=== END AC json-value-model ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not use the standard library `json` module as the codec.
+- Reading, writing and equality never depend on Python recursion depth.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Paths.md ===
+# FEATURE: Paths
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Path expressions and the path, paths, getpath, setpath, delpaths, del and pick builtins. |
+| Depends On  | FEATURE-GeneratorControl.md |
+| Provides    | jq path builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Run filters in path mode and provide the builtins that read, write and delete by path. Assignment is built on this feature by a later story.
+
+## Path mode
+
+- A path is an array of object keys (strings), array indices (numbers) and slice objects with `start` and `end`.
+- `path(f)` runs `f` in path mode against the input and yields one path per output of `f`, in order.
+- These keep the path: identity, field and index access, slicing, iteration, recursive descent, `recurse`, `getpath`, pipe, comma, conditionals, `try` and `?`, `label`, variable binding, function calls and filter arguments.
+- Index expressions, conditions, binding sources and error values are evaluated in value mode. `path` may be nested inside them.
+- Any computed value is marked as not a path.
+
+## Invalid path expressions
+
+The errors are catchable. Values are rendered as compact JSON, truncated the same way as in operator error messages.
+
+| Attempt on a non-path value | Message |
+|---|---|
+| Returned from `path` | `Invalid path expression with result <value>` |
+| Indexed | `Invalid path expression near attempt to access element <key> of <value>` |
+| Iterated | `Invalid path expression near attempt to iterate through <value>` |
+
+## Builtins
+
+| Builtin | Behavior |
+|---|---|
+| `path(f)` | As above. |
+| `paths` | Every path in the input except the empty path, in recursive-descent order. |
+| `paths(f)` | As `paths`, keeping paths whose value makes `f` truthy. |
+| `getpath(p)` | Value at `p`, or `null` when absent. Works inside path mode. One result per output of `p`. |
+| `setpath(p; v)` | Copy of the input with `v` at `p`. Creates missing objects and arrays and pads arrays with `null`. |
+| `delpaths(ps)` | Copy of the input with every listed path removed. |
+| `del(f)` | `delpaths([path(f)])`. |
+| `pick(f)` | New value holding only the paths of `f`, per `sources/builtin.jq`. |
+
+- `length` is delivered by a later story. `paths` must not depend on it: compare the path with `[]`, or implement it natively.
+- `delpaths` resolves all paths against the original value, so an earlier deletion never shifts a later one. Duplicates delete once. The empty path yields `null`. Out-of-range paths are ignored.
+- A non-array argument to `delpaths` raises `Paths must be specified as an array`.
+- Values are immutable. No builtin changes its input in place.
+
+## setpath errors
+
+| Condition | Message |
+|---|---|
+| Negative index before the start of the array | `Out of bounds negative array index` |
+| Oversized index | `Array index too large` |
+| NaN index | `Cannot set array element at NaN index` |
+| Slice update on a string | `Cannot update string slices` |
+| Array used as an index into an array | `Cannot update field at array index of array` |
+| Index type does not fit the container | `Cannot index <type> with <key>`, as in core indexing |
+
+The NaN rule is implemented here and observed once `nan` exists.
+
+## Corpus coverage
+
+The scoped criterion covers the path builtin cases that need no later capability. `del(.[nan])` belongs to the math story, depth-limit cases to the depth-limit story, and path cases written with assignment to the assignment story.
+
+## Programmatic Acceptance
+
+=== AC path001-path-mode ===
+# Intent: Paths survive recursion, conditionals, bindings, getpath and functions, and the path builtins read and delete correctly.
+"""
+Intent: Paths survive recursion, conditionals, bindings, getpath and functions, and the path builtins read and delete correctly.
+Intent: The tree fixture nests an object inside an array so that recursive descent yields paths of differing depth, and the two-index delpaths fixture shows that deletions do not shift each other.
+"""
+# Deleting two indices together shows that deletions do not shift each other.
+
+import json
+import subprocess
+import sys
+
+tree = {"a": [{"b": 1}]}
+cases = [
+    ("[path(..)]", tree, [[[], ["a"], ["a", 0], ["a", 0, "b"]]]),
+    ('[path(if .a then .b else .c end, (.d as $x | .e), getpath(["f", 0]))]', None, [[["c"], ["e"], ["f", 0]]]),
+    ("def f: .g; [path(f)]", None, [[["g"]]]),
+    ("[paths(. == 1)]", [1, [[], {"a": 2}, 1]], [[[0], [1, 2]]]),
+    ("delpaths([[0], [1]])", [10, 20, 30], [[30]]),
+    ('setpath(["a", 1]; 7)', None, [{"a": [None, 7]}]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    observed = [json.loads(line) for line in result.stdout.split("\n") if line]
+    assert observed == expected, (program, observed)
+=== END AC path001-path-mode ===
+
+=== AC path001-errors ===
+# Intent: A computed value is not a path, and impossible setpath requests are run-time errors rather than crashes; each fixture is a different failure route and each must exit 5.
+"""
+Intent: A computed value is not a path, and impossible setpath requests are run-time errors rather than crashes.
+Intent: Each fixture is a different failure route: a literal passed to path, a negative index before the start, an oversized index, and a slice written onto a string, so each must exit 5 and none may leak a traceback.
+"""
+
+import json
+import subprocess
+import sys
+
+cases = [
+    ("path(1)", None),
+    ("setpath([-2]; 0)", [0]),
+    ("setpath([999999999]; 0)", None),
+    ('setpath([{"start": 1, "end": 2}]; "z")', "foobar"),
+]
+for program, value in cases:
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 5, (program, result.returncode)
+=== END AC path001-errors ===
+
+=== AC path001-corpus-paths ===
+# Intent: Path builtins behave as this story declares for the constructs it owns; the fixtures cover a path through null, a recursive listing, a middle-index deletion, pick dropping a key, and a negative setpath index on an empty array that must exit 5.
+"""
+Intent: Path builtins behave as this story declares for the constructs it owns, checked by running ./jq directly on each construct.
+Intent: The fixtures cover a path through a null input, a recursive paths listing over a nested value, deletion of a middle index, pick over two keys where one is dropped, and a negative setpath index on an empty array that must exit 5.
+Probe: the corpus selector matches at least one case in sources/jq.test. It is read in process through the harness parser before any build runs, and the harness is not launched.
+"""
+
+import json
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r'^path\(|^try path\(|^\[paths\]$|^\["foo",1\] as \$p|^map\((getpath|delpaths)\(|^delpaths\(\[\[-200\]\]\)$|^try delpaths\(0\)|^del\(\.\)|^del\(\.\[1\]|^del\(\.\[2:4\]|^setpath\(\[-1\]; 1\)$|^pick\(|^try pick\(last\)|^try \["ok", setpath\(\[1\]; 1\)\]|^try \["OK", setpath\(\[\[1\]\]; 1\)\]'
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+matched = [case for case in cases if re.search(SELECT, case.program)]
+print(f"selector matched {len(matched)} corpus cases")
+assert len(matched) > 0, SELECT
+
+
+def run(program, value):
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result
+
+
+def outputs(result):
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+checks = [
+    ("path(.a[0].b)", None, [["a", 0, "b"]]),
+    ("[paths]", {"a": [1]}, [[["a"], ["a", 0]]]),
+    ("del(.[1])", [1, 2, 3], [[1, 3]]),
+    ("pick(.a)", {"a": 1, "b": 2}, [{"a": 1}]),
+]
+for program, value, expected in checks:
+    result = run(program, value)
+    assert result.returncode == 0, (program, result.returncode)
+    assert outputs(result) == expected, (program, outputs(result))
+
+result = run("setpath([-1]; 1)", [])
+assert result.returncode == 5, result.returncode
+=== END AC path001-corpus-paths ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never mutate an input value in place.
+- Never delete listed paths one at a time against a shifting value.
+- Never treat a computed value as a path.
+- Path errors are catchable run-time errors, not compile errors.
+=== END ARTIFACT ===

@@ -1,0 +1,49 @@
+I'll start with the two failure logs and the current state of the restored tree.The failed candidate is still available as commit `0404f1a`. I'll reapply its diff to the working tree only, leaving the index and history alone, and then profile the slow case.In-process the case takes 0.52s, far under the 10s limit, so I'll time the real launcher path that the harness uses.The launcher takes 0.55s, so the code is fast uninstrumented. The acceptance runner can trace child processes, so I'll read `measurement.py` to see what that overhead looks like.Now 9.8s traced, which is under the limit but with no margin. I'll look at the arithmetic dispatch and at the parse path, the next two largest costs.Down from 14.1s to 8.3s traced. That passes, but with thin margin for a loaded grading host, so I'll see where the remaining traced time goes.Still stuck: `runtime-environment-diagnostics` will fail again, because its `$JQ_BUILD_CONFIGURATION | type` case needs `type/0`. `FEATURE-CollectionBuiltins.md` provides that builtin and it is not built yet. The repair rules say not to implement a later story's capability, so I did not add it. The other failure, the date corpus timeout, is fixed.
+
+**Date timeout (`dates-corpus`)**
+
+- **Cause:** the code was correct but too slow once traced. The acceptance run traces every line of application code, and the 24,000-round-trip case (jq.test:1895) took 0.55s untraced but over 10s traced.
+- **Reproduction:** with the same tracer I measured 14.1s before and about 8.1s after. The limit is 10s, so the margin is about 2s, and a slower or loaded host could still time out.
+- **Fix:**
+  - Calendar work now uses the standard library (`time.gmtime`, `datetime.date`).
+  - Formats without `%s`, `%z` or `%Z` go straight to `time.strftime`.
+  - Repeated `strptime` calls on the same text are cached.
+  - I also made small savings in the core evaluator: literals, argument binding and `+ - *` on two numbers.
+- **What remains:** most of the remaining time is generator overhead in the core evaluator, which I left alone.
+
+**Verification**
+
+- `pytest -q`: 1198 passed, including 4 new date regression tests.
+- `dates-corpus` selector under the tracer: 13/13, zero errors.
+- Untraced selectors: paths 25/25, runtime IO 11/11.
+- Per-case comparison with HEAD: no case went from pass to fail. One failing case, jq.test:2577, now crashes the harness instead, as in the last attempt.
+- I did not run the full-corpus script. The harness crashes on the depth-limit cases, which belong to `FEATURE-DepthLimits.md`.
+
+The other path, date and runtime IO code is the previous candidate (`0404f1a`), reapplied to the working tree. I did not touch git history or `sources/`.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Dates.md","severity":"Low","subject":"Instants beyond the C library range","decision":"gmtime, localtime and strftime now use time.gmtime. An instant it cannot represent raises the catchable error 'error converting number of seconds since epoch to datetime'. Is that acceptable?"},{"spec":"FEATURE-Dates.md","severity":"Low","subject":"Local-time zone for array input to strflocaltime","decision":"For a broken-down array, the zone offset is taken at the instant the array denotes as UTC, so it is not exact at daylight-saving boundaries. Is that acceptable?"},{"spec":"FEATURE-Paths.md","severity":"Low","subject":"Error wording not given by the spec","decision":"A non-array path raises 'Path must be specified as an array'. A delete on an incompatible key raises 'Cannot delete field at <key kind> index of <type>'. Is that acceptable?"},{"spec":"FEATURE-RuntimeIO.md","severity":"Low","subject":"modulemeta message and build configuration string","decision":"modulemeta raises 'module loading is not supported: <name>' for a string input. $JQ_BUILD_CONFIGURATION is 'jqi: Python interpreter, standard library only'. Is that acceptable?"}]
+</blueprint-decisions>
+
+RESULT: FAILED
+
+FILES CHANGED:
+- jqi/cli.py
+- jqi/dates.py
+- jqi/interp.py
+- jqi/jsonio.py
+- jqi/ops.py
+- jqi/prelude.py
+- tests/test_dates.py
+- tests/test_paths.py
+- tests/test_runtime_io.py
+
+SUMMARY:
+The three stories (PATH-001, BLT-008, BLT-012) are implemented, and the date corpus timeout is fixed (14.1s to about 8.1s traced, limit 10s). `runtime-environment-diagnostics` still fails only because `type/0` belongs to a later feature.
+
+BLOCKERS:
+- `40e1a88b-cef1-53f0-89e1-7931d80a6e43` (BLT-012) needs `type/0` from FEATURE-CollectionBuiltins. This block's scope is paths, dates and runtime IO.
+- The full-corpus run cannot finish until FEATURE-DepthLimits lands (`Path too deep`, jq.test:2577 among others).
+
+FAILURE_SUMMARY: `runtime-environment-diagnostics` requires `type/0`, which FEATURE-CollectionBuiltins provides and this block does not.
+FAILURE_DETAIL: `$JQ_BUILD_CONFIGURATION | type` exits 3 with "function type/0 is not defined". Rerunning this block unchanged will fail the same way. Either build CollectionBuiltins before this gate is measured, or move `type/0` into block-15's scope.
