@@ -1,0 +1,622 @@
+=== BEGIN ARTIFACT FEATURE-Generators.md ===
+# FEATURE: Stream Generators
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Generate output streams with `empty` and `range` in one, two and three argument forms. |
+| Depends On  | FEATURE-Arithmetic.md |
+| Provides    | range_empty |
+| Phase       | 1 |
+
+## Purpose
+
+Deliver `empty`, `range/1`, `range/2` and `range/3` as lazy generators registered through `jqinterp.builtins.register`.
+
+## Behavior
+
+- `empty` produces no output.
+- `range(upto)` is `range(0; upto)`.
+- `range(from; upto)` yields `from`, `from+1`, and so on while the value is less than `upto`.
+- `range(from; upto; by)` follows `sources/builtin.jq`: with `by > 0` it yields while the value is less than `upto`; with `by < 0` it yields while the value is greater than `upto`; otherwise it yields nothing. A zero step or a step in the wrong direction yields nothing.
+- Each successive value is the previous value plus the step, in double arithmetic.
+- Every argument is a generator evaluated against the call's input. All combinations run, with `from` varying slowest, then `upto`, then `by`.
+- A non-numeric bound of `range/1` or `range/2` raises a runtime error.
+- Values are produced on demand. A range is never built as a list before its first value is consumed.
+- `range/3` is delivered natively here and needs no jq-defined loop.
+
+## Programmatic Acceptance
+
+=== AC generators-corpus ===
+Intent: The range, empty, indexing and slicing corpus cases pass, covering multi-output arguments, fractional and NaN bounds, and omitted or negative slice ends.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^\[range\([^\]]*\)\]$"
+    r"|^\[1,2,empty,3,empty,4\]$"
+    r"|^\[range\((10|3)\)\] \| \.\["
+    r"|^\[\[range\(10\)\] \| \.\["
+    r"|^\[\.\[-4,"
+    r"|^\[\.\[3:2\], "
+    r"|^\[\.\[\]\|\.\[1:3\]\?\]$"
+    r"|^\[\.\[\]\|\.\[\]\?\]$"
+    r"|^\[\]\[\.\]$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC generators-corpus ===
+
+=== AC generators-lazy-and-empty-directions ===
+Intent: A huge range yields its first value at once, so an error on that value ends the run quickly. Zero and wrong-direction steps yield nothing, and a non-numeric bound raises.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program):
+    result = subprocess.run(
+        ["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=10
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+assert run("range(0; 1e18) | . + {}") == (5, [])
+assert run("[range(0; 10; 0)], [range(5; 0)], [range(0; 5; -1)]") == (0, [[], [], []])
+assert run("range({})") == (5, [])
+=== END AC generators-lazy-and-empty-directions ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering and multiplicity.
+- Do not materialize a range before yielding from it.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Conditionals.md ===
+# FEATURE: Conditionals
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Branch with `if`, `then`, `elif`, `else` and `end`. |
+| Depends On  | FEATURE-Comparison.md |
+| Provides    | conditionals |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate the conditional AST produced by the parser.
+
+## Behavior
+
+- The condition is evaluated against the input. For each of its outputs, in order, the matching branch is evaluated against that same input and all its outputs are yielded before the next condition output is pulled.
+- A value is false only when it is `false` or `null`. Every other value, including `0`, `""`, `[]` and `{}`, is true.
+- `elif` is a nested conditional in the else position.
+- A missing `else` behaves as `else .`.
+- A condition with no outputs produces no outputs.
+- A branch that is not taken is never evaluated.
+
+## Programmatic Acceptance
+
+=== AC conditionals-corpus ===
+Intent: The conditional corpus cases pass, covering multi-output and empty conditions, elif chains, missing else, and conditionals inside construction and negation.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^\[\.\[\] \| if \.(foo|baz) "
+    r"|^\[if (1,null,2|empty|1|null|true|false) then "
+    r"|^\[-if "
+    r"|^\{x: if "
+    r"|^if true then \["
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC conditionals-corpus ===
+
+=== AC conditionals-truth-values ===
+Intent: Only false and null select the else branch; zero and empty containers select the then branch.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+truthy = [0, "", [], {}]
+falsy = [False, None]
+payload = "".join(json.dumps(value) + "\n" for value in truthy + falsy)
+
+result = subprocess.run(
+    ["./jq", "-c", "if . then 1 else 2 end"], input=payload, capture_output=True, text=True
+)
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+values = [json.loads(line) for line in result.stdout.splitlines()]
+assert values == [1] * len(truthy) + [2] * len(falsy)
+=== END AC conditionals-truth-values ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering, multiplicity and partial output.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Errors.md ===
+# FEATURE: Errors and Halting
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Raise, catch, suppress and halt on errors, and expose `$__loc__`. |
+| Depends On  | FEATURE-Conditionals.md, FEATURE-Strings.md |
+| Provides    | error_handling |
+| Phase       | 1 |
+
+## Purpose
+
+Deliver `error`, `error(msg)`, `try`, `try`-`catch`, the `?` operator, `halt`, `halt_error`, `halt_error(n)` and `$__loc__`.
+
+## Behavior
+
+### Raising and catching
+
+- A runtime error carries any jq value. `error` raises its input; `error(msg)` is `msg | error`.
+- Errors raised by operators and indexing are caught the same way and present their message string to the handler.
+- `try A catch B` yields the outputs of `A` until `A` raises. It then evaluates `B` with the error value as input and yields `B`'s outputs. `A` is not resumed.
+- `try A` and `A?` use `empty` as the handler.
+- `try` covers only errors raised while producing a value from its body. An error raised downstream of a yielded value propagates past that `try`. Guard only the step that pulls the next body value, never the point where the value is handed on.
+- An error raised inside the handler is not caught by the same `try`.
+- Outputs produced before an uncaught error stay on stdout, and the process exits `5`.
+- `error` on a `null` value is catchable and the handler receives `null`.
+
+### Halting
+
+- `halt` stops the whole program, including any remaining inputs, with exit `0`.
+- `halt_error` is `halt_error(5)`. `halt_error(n)` stops the whole program with exit status `n`.
+- `halt_error` writes its input to stderr with no decoration and no newline: a string raw, any other value as compact JSON.
+- A non-numeric exit code raises a runtime error.
+- Neither halt form is caught by `try` or `?`. Halting is a control signal distinct from the runtime error type, so that error handlers never intercept it. Output already produced is flushed before exit.
+
+### `$__loc__`
+
+- `$__loc__` yields `{"file":"<top-level>","line":N}`, where `N` is the 1-based program line holding the token.
+- In object construction, `{$__loc__}` produces the key `__loc__` with that object.
+
+## Questions
+
+- `error(null)` that nothing catches: assumed to be an ordinary uncaught runtime error (exit `5`), following the Compass exit contract.
+- `halt_error` with `null` input: assumed to write nothing to stderr.
+
+## Programmatic Acceptance
+
+=== AC errors-corpus ===
+Intent: The try, catch, error and location corpus cases pass, including nested handlers, errors raised downstream of a try, and operator error messages.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r'^try \["OK", \(\.\[\] \| error\)\]'
+    r'|^\[\.\[\]\|try if \. == 0'
+    r'|^\[\.\[\]\|\(\.a, \.a\)\?\]$'
+    r'|^\[\[\.\[\]\|\[\.a,\.a\]\]\?\]$'
+    r'|^\[if error then'
+    r'|^try error\(0\) // 1$'
+    r'|^1, try error\(2\), 3$'
+    r'|^1 \+ try 2 catch 3 \+ 4$'
+    r'|^\[-try \.\]$'
+    r'|^try -\.\? catch \.$'
+    r'|^\{x: try 1, '
+    r'|^\.\[\] \| try error catch \.$'
+    r'|^try error\("\\\(\$__loc__'
+    r'|^\{ a, \$__loc__, c \}$'
+    r'|^try \(\. \* 1000000000\) catch'
+    r'|^try \("foobar" \| \.\[1\.5\]\) catch'
+    r'|^"foo" \| try \(\(try \.'
+    r'|^\.\[\]\|\(try '
+    r'|^try \(\["hi","ho"\]'
+    r'|^try \(try error catch'
+    r'|^try \(\(try error catch'
+    r'|^try -\. catch \.$'
+    r'|^try \(\.-\.\) catch \.$'
+    r'|^"x" \* range\(0; 12; 2\)'
+    r'|^try \([01][/%](\.|0)\) catch \.$'
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC errors-corpus ===
+
+=== AC errors-try-scope ===
+Intent: A try stops its body at the first error, does not catch errors raised downstream of it, and leaves earlier output in place.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program):
+    result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True)
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+assert run("try (1, error(2), 3) catch .") == (0, [1, 2])
+assert run("try (1, 2) catch 100 | if . == 2 then error(50) else . end") == (5, [1])
+assert run("1, error(2), 3") == (5, [1])
+=== END AC errors-try-scope ===
+
+=== AC errors-halt ===
+Intent: Halting ends the whole run across all inputs, is never caught, and halt_error writes its input undecorated to stderr with the requested exit status.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program, payload):
+    result = subprocess.run(["./jq", "-c", program], input=payload, capture_output=True, text=True)
+    print(program, result.returncode, result.stdout, result.stderr)
+    values = [json.loads(line) for line in result.stdout.splitlines()]
+    return result.returncode, values, result.stderr
+
+
+code, values, _ = run("., halt, 9", "1\n2\n")
+assert (code, values) == (0, [1])
+
+code, values, _ = run("try halt catch 9", "null\n")
+assert (code, values) == (0, [])
+
+message = "boom"
+code, values, err = run("try halt_error(7) catch 9", json.dumps(message) + "\n")
+assert (code, values) == (7, [])
+assert err == message
+
+document = {"a": 1}
+code, values, err = run("halt_error", json.dumps(document) + "\n")
+assert (code, values) == (5, [])
+assert json.loads(err) == document
+=== END AC errors-halt ===
+
+=== AC errors-location-line ===
+Intent: The location object reports the program line that holds the token.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+program = "1,\n$__loc__"
+result = subprocess.run(["./jq", "-c", program], input="null\n", capture_output=True, text=True)
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+values = [json.loads(line) for line in result.stdout.splitlines()]
+assert values == [1, {"file": "<top-level>", "line": 2}]
+=== END AC errors-location-line ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Keep compile failures (exit `3`) distinct from runtime failures (exit `5`).
+- Preserve partial output before a runtime error.
+- No Python traceback reaches stderr.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Variables.md ===
+# FEATURE: Variables and Destructuring
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Bind lexically scoped variables with `as` and destructure arrays and objects. |
+| Depends On  | FEATURE-Arithmetic.md |
+| Provides    | variable_binding |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `SOURCE as PATTERN | BODY` and variable references.
+
+## Behavior
+
+- For each output of `SOURCE`, the pattern is matched against that output and `BODY` runs with the original input of the whole expression.
+- Bindings are immutable and lexically scoped over `BODY`. An inner binding of the same name shadows the outer one only inside its own body.
+- A reference to an unbound variable is a compile error (exit `3`).
+- Array patterns bind by position from index zero. A missing element binds `null`.
+- Object patterns support `$name` (key `name`), `$name: PATTERN` (binds `$name` to the value and also matches the pattern against it), `name: PATTERN` including keyword names, `"string": PATTERN`, and `(expr): PATTERN`. A missing key binds `null`.
+- A computed key is evaluated against the value being destructured. When it yields several values, matching continues once for each, in order. Across several matchers the leftmost varies slowest.
+- Matching a pattern against a value of the wrong type raises the same runtime error as the equivalent index operation. `null` matches any pattern and binds `null`.
+- Patterns nest to any depth used by the grammar.
+- The `?//` operator is specified separately.
+
+## Programmatic Acceptance
+
+=== AC variables-corpus ===
+Intent: The variable and destructuring corpus cases pass, covering scope, keyword names, nested patterns and rejected programs.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r'^1 as \$x \| 2 as \$y'
+    r'|^\[1,2,3\]\[\] as \$x'
+    r'|^42 as \$x'
+    r'|^1 \+ 2 as \$x'
+    r'|^"x" as \$x'
+    r'|^1 as \$x \| \[\$x,'
+    r'|^\[1, \{c:3, d:4\}\] as'
+    r'|^\. as \{as: \$kw'
+    r'|^\.\[\] as \[\$a, \$b\] \| \[\$b, \$a\]$'
+    r'|^\. as \$i \| \. as \[\$i\]'
+    r'|^\. as \[\$i\] \| \. as \$i'
+    r'|^\. as \[\] \|'
+    r'|^\. as \{\} \|'
+    r'|^\. as \$foo \| \[\$foo, \$bar\]$'
+    r'|^\. as \{\(true\):\$foo\}'
+    r'|^\[-1 as \$x \|'
+    r'|^\. as \{\$a, b: \[\$c, \{\$d\}\]\} \| \['
+    r'|^\. as \{\$a, \$b:\['
+    r'|^\[\{"a":42\},\.object'
+    r'|^123 as \$label'
+    r'|^1 as \$foreach'
+    r'|^1 as \$x \| "2" as \$y'
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC variables-corpus ===
+
+=== AC variables-binding-semantics ===
+Intent: The body keeps the original input for each source output, computed keys with several values bind in order, and a wrong-typed value raises.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program, document):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(document) + "\n", capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+assert run("(1, 2) as $x | [., $x]", 7) == (0, [[7, 1], [7, 2]])
+assert run('. as {("a", "b"): $x} | $x', {"a": 1, "b": 2}) == (0, [1, 2])
+assert run(". as [$a] | $a", 1) == (5, [])
+=== END AC variables-binding-semantics ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Bindings are lexical and never mutated.
+- Preserve generator ordering and multiplicity.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Functions.md ===
+# FEATURE: Functions and Prelude
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Define functions with filter and value parameters and compile the jq-defined prelude. |
+| Depends On  | FEATURE-Variables.md, FEATURE-Conditionals.md |
+| Provides    | function_definitions, jq_prelude |
+| Phase       | 1 |
+
+## Purpose
+
+Deliver `def` and establish the prelude of builtins written in jq.
+
+## Behavior
+
+### Definitions
+
+- A function is identified by name and arity, so `f/0` and `f/1` are distinct.
+- Scope is lexical. A definition is visible to the text that follows it and to its own body, which allows self recursion. A forward reference or wrong arity is a compile error (exit `3`).
+- A redefinition affects only later references. Closures built earlier keep the definition they saw.
+- Definitions may be nested inside any query and may shadow outer functions and builtins.
+- A filter parameter is a closure of the caller's expression in the caller's scope. Each reference evaluates it against the callee's current input and yields all its outputs.
+- `def f($a): body` is sugar for `def f(a): a as $a | body`. Both `$a` and `a` are visible, and several value parameters bind left to right.
+- A parameter name shadows a function of the same name and arity zero.
+
+### Prelude
+
+- Builtins that `sources/builtin.jq` defines in jq are carried as jq source inside the package, except where native code is needed for performance or stack depth.
+- The prelude is compiled with each user program and lexically precedes it, so user definitions override prelude definitions. Prelude definitions see each other and native builtins, never user definitions.
+- The product never reads `sources/` at run time.
+- This story delivers `map(f)` as `[.[] | f]` and `select(f)` as `if f then . else empty end`. Later stories add the definitions they own to the same prelude.
+
+### Depth
+
+- Recursion several thousand calls deep succeeds, both in tail and non-tail position, using the recursion limit and thread stack set up for the evaluator.
+
+## Programmatic Acceptance
+
+=== AC functions-corpus ===
+Intent: The function definition corpus cases pass, covering arity, redefinition, closures, value parameters, backtracking through calls and recursion.
+Suite: scoped
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^def (?!inc\(|x: )"
+    r"|^\[\[20,10\]\[1,0\] as "
+    r"|^map\(\. == 1\)$"
+    r"|^map\(\[1,2\]\[0:\.\]\)$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC functions-corpus ===
+
+=== AC functions-parameters-and-scope ===
+Intent: Filter arguments run against the callee's input, a value parameter also remains usable as a filter, and forward or wrong-arity references do not compile.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program):
+    result = subprocess.run(["./jq", "-c", program], input="1\n", capture_output=True, text=True)
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+assert run("def f(x): 10 | x; f(. + 1)") == (0, [11])
+assert run("def f($a): [$a, a]; f(1, 2)") == (0, [[1, 1, 2], [2, 1, 2]])
+assert run("def f: g; def g: 1; f") == (3, [])
+assert run("def f(a): a; f") == (3, [])
+=== END AC functions-parameters-and-scope ===
+
+=== AC functions-deep-recursion ===
+Intent: Tail and non-tail recursion five thousand calls deep both complete.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+depth = 5000
+programs = [
+    f"def up: if . < {depth} then (. + 1 | up) else . end; 0 | up",
+    f"def count: if . > 0 then 1 + (. - 1 | count) else 0 end; {depth} | count",
+]
+for program in programs:
+    result = subprocess.run(
+        ["./jq", "-c", program], input="null\n", capture_output=True, text=True, timeout=10
+    )
+    print(program, result.returncode, result.stderr)
+    assert result.returncode == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [depth]
+=== END AC functions-deep-recursion ===
+
+=== AC functions-prelude-self-contained ===
+Intent: The prelude builtins work in a copy of the application that has no imported source directory.
+Requires: executable=python3; scope=test
+
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as scratch:
+    app = Path(scratch) / "app"
+    shutil.copytree(".", app, ignore=shutil.ignore_patterns("sources", ".venv", ".git"))
+    result = subprocess.run(
+        [str(app / "jq"), "-c", "map(select(. >= 2))"],
+        input="[1,5,3,0,7]\n",
+        capture_output=True,
+        text=True,
+        cwd=app,
+    )
+    print(result.stdout, result.stderr)
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == [5, 3, 7]
+=== END AC functions-prelude-self-contained ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- The product does not read any file under `sources/` at run time.
+- Do not shell out to a system `jq` or use a third-party jq implementation.
+- Preserve generator ordering, multiplicity and backtracking through calls.
+=== END ARTIFACT ===

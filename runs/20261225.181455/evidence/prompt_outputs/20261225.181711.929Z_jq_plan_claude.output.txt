@@ -1,0 +1,1612 @@
+=== BEGIN ARTIFACT TOPOLOGY.md ===
+## Declarations
+
+## story foundation
+summary:      Establish the Python project tree, test runner, package skeleton and staged conformance assets.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   ARCHITECTURE.md
+stack:        common.md, python.md
+provides:     jqinterp_package, conformance_harness
+acceptance:   yes
+instructions: |
+  Create the project foundation at the application root: pyproject.toml, committed uv.lock, the `jqinterp` package, the pytest suite location and the environment helpers of the language foundation.
+  The deliverable declares no third-party runtime dependency. pytest is a test-scope tool only.
+
+  Define the module boundaries later stories build into: lexer, parser, compiler and static checks, values and JSON codec, generator evaluator, builtin registry, jq-defined prelude, command-line entry.
+
+  This is the staging story. Its acceptance imports sources/run_conformance.py in process, parses the corpus, applies the exclusions and checks the expected counts given in the Compass. It does not launch the harness. Never edit any file under sources/.
+
+## story LANG-002
+summary:      Tokenize and parse the full jq grammar into an AST and reject invalid programs statically.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Parser.md
+covers:       LANG-002
+stack:        common.md, python.md
+provides:     jqinterp.parser.parse, jqinterp.compiler.compile_program
+consumes:     jqinterp_package
+depends:      foundation
+acceptance:   yes
+instructions: |
+  Follow sources/lexer.l and sources/parser.y, read from disk.
+
+  Lexer: every token, longest match first; a nesting-state stack for parentheses, brackets, braces and string interpolation; mismatched closers are invalid characters; comments continue across a line that ends in an odd number of backslashes; string escapes are decoded as JSON escapes and an invalid escape is a compile error; format tokens; numeric literals keep their source text; qualified names.
+
+  Parser: precedence and associativity exactly as declared in parser.y (pipe, comma, //, assignment, or, and, comparison, additive, multiplicative), all term suffixes and their optional forms, def with filter and value parameters, as patterns including ?//, reduce, foreach, if, try, label and break, keywords as object keys and variable names.
+
+  Static checks raise one compile error type: syntax errors, undefined variables, undefined functions by name and arity, break without a visible label, constant non-string object keys, and the key-parenthesis error. Predefined variables $ENV, $__loc__ and $JQ_BUILD_CONFIGURATION resolve. Function names resolve against a registry that later stories extend.
+
+  There is no executable yet. Acceptance calls the parser and compiler in process. The corpus rejection cases are executed by CLI-001.
+
+## story CLI-001
+summary:      Provide the ./jq executable with JSON input, compact output, exit codes, the generator evaluator base and the README.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CommandLine.md
+covers:       CLI-001
+stack:        common.md, python.md
+provides:     jq -c, jqinterp.evaluator.evaluate, jqinterp.builtins.register, jqinterp.values
+consumes:     jqinterp.parser.parse, jqinterp.compiler.compile_program
+depends:      LANG-002
+acceptance:   yes
+instructions: |
+  Deliver an executable file named jq at the application root, invoked as ./jq -c '<program>', delegating to the package. It runs under .venv when present and otherwise under python3, with no installation step.
+
+  Evaluation model: every filter is a generator from one input value to an ordered stream of outputs, with backtracking expressed as generator resumption. This protocol is fixed here and every later story builds on it. Raise the recursion limit and run evaluation on a thread with an enlarged stack. Deliver evaluation of identity and literals.
+
+  Runtime errors are one exception type carrying a jq value; halt is a separate signal carrying an exit status. Outputs produced before an error are flushed.
+
+  Values module: a streaming reader for successive JSON values on stdin that accepts a leading byte order mark, NaN and Infinity; numbers retain their source literal text so unmodified literals print as written; a compact writer that prints NaN as null and clamps infinities to the largest finite double. The reader and writer must handle deeply nested values without Python recursion failure.
+
+  Exit 0 on completion, 3 on compile error, 5 on runtime error or malformed input, 2 on usage error. Run the program once per input value, stop at the first uncaught error, exit 0 on empty input. Diagnostics go to stderr with no Python traceback. Write a concise README.md covering the interface, the exit codes and sh sources/full_test.sh.
+
+  Own corpus slice: the bare literal and identity programs (true, false, null, 1, .) and the syntax and static rejection cases that do not involve module directives. Anchor the selector so it admits no program needing a later operator.
+
+  Fold in AC-001 to AC-004 from the analysis.
+
+## story LANG-003
+summary:      Parse module, import and include directives and reject them without touching the filesystem.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-ModuleDirectives.md
+covers:       LANG-003
+stack:        common.md, python.md
+provides:     module_directive_rejection
+consumes:     jq -c, jqinterp.parser.parse
+depends:      CLI-001
+acceptance:   yes
+instructions: |
+  Parse module metadata, import and include per parser.y, including the constant and object metadata checks and the constant import path check. Every invalid form exits 3. A syntactically valid import or include also exits 3 and reads no file. A valid module directive with constant object metadata is accepted. modulemeta raises a runtime error.
+
+  Own corpus slice: the module, include and %::wat rejection cases. Fold in AC-005.
+
+## story CORE-001
+summary:      Compose filters with pipe, comma, field access and recursive descent.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Composition.md
+covers:       CORE-001
+stack:        common.md, python.md
+provides:     filter_composition
+consumes:     jq -c, jqinterp.evaluator.evaluate
+depends:      CLI-001
+acceptance:   yes
+instructions: |
+  Implement identity, pipe, comma, .foo, ."foo", .["foo"], chained suffixes, the optional ? on field access, and .. as recurse over .[]?. Preserve output order and multiplicity: the right side of a pipe runs once per left output.
+
+  Field access on null yields null; on a non-object it raises the jq error message form.
+
+  Own corpus slice: the plain field access and piping programs. Cases using assignment, arithmetic, try or array construction belong to later stories, including [..], which CORE-003 executes.
+
+## story CORE-002
+summary:      Index, slice and iterate arrays, strings and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-IndexSlice.md
+covers:       CORE-002
+stack:        common.md, python.md
+provides:     index_slice_iterate
+consumes:     filter_composition
+depends:      CORE-001
+acceptance:   yes
+instructions: |
+  Implement .[expr], .[a:b] with omitted bounds, .[], and their optional forms. Index and bound expressions are generators and produce cartesian results, evaluated against the original input. Negative indices count from the end. Fractional slice bounds floor the start and ceil the end. NaN bounds mean the respective end; a NaN index yields null. String slices count code points. Errors use the jq message forms; a fractional or wrong-type index on a string raises.
+
+  Acceptance here tests iteration and indexing directly through ./jq -c with programs that need no array construction, range or arithmetic. Corpus slicing and iteration cases that need those are executed by CORE-006.
+
+## story CORE-003
+summary:      Construct arrays and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Construction.md
+covers:       CORE-003
+stack:        common.md, python.md
+provides:     value_construction
+consumes:     index_slice_iterate
+depends:      CORE-002
+acceptance:   yes
+instructions: |
+  Implement [f], [] and object construction with identifier, keyword, string, variable-shorthand and parenthesized keys. Multi-output keys and values produce cartesian products in upstream order. A non-string computed key raises.
+
+  Own corpus slice: array and object construction programs needing only composition, indexing, iteration and literals, including [..] and [.[]|.[]?]. Programs with arithmetic, interpolation, range, variables or try belong to later stories.
+
+## story CORE-004
+summary:      Apply arithmetic operators and negation across value types, with NaN and infinity constants.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Arithmetic.md
+covers:       CORE-004
+stack:        common.md, python.md
+provides:     arithmetic_operators
+consumes:     value_construction
+depends:      CORE-003
+acceptance:   yes
+instructions: |
+  Implement +, -, *, /, % and unary minus for every type pairing in the manual: null identity, array concatenation and difference, string concatenation, repetition and splitting, object merge and recursive merge. For binary operators the right operand varies in the outer loop, as upstream evaluates it.
+
+  Arithmetic converts to IEEE754 double. Modulo operates on truncated integers with infinity and NaN behaving as the corpus shows. Division and modulo by zero raise. An over-long string repetition raises. Error messages name each operand's type and truncated dump exactly as the corpus shows, with truncation on a UTF-8 boundary.
+
+  Deliver nan, infinite, isnan, isinfinite and isnormal, which arithmetic fixtures need.
+
+  Own corpus slice: arithmetic programs needing no variables, try, functions or interpolation.
+
+## story LANG-001
+summary:      Evaluate string literals with escapes, interpolation and comments.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Strings.md
+covers:       LANG-001
+stack:        common.md, python.md
+provides:     string_interpolation
+consumes:     arithmetic_operators, jqinterp.parser.parse
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Evaluate interpolated strings as left-to-right concatenation in which each interpolation is a generator passed through the active format (text by default, which is tostring). Multi-output interpolations produce the cartesian product in upstream order. Leave literal parts unformatted. Verify escape decoding, NUL characters, and backslash-continued comments end to end.
+
+  Own corpus slice: the string escape and interpolation programs, and object construction with an interpolated key. The multi-format case belongs to TEXT-003.
+
+## story CORE-005
+summary:      Compare and order values, combine booleans and supply alternatives.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Comparison.md
+covers:       CORE-005
+stack:        common.md, python.md
+provides:     comparison_logic
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement ==, !=, <, <=, >, >=, and, or, not and //. Total order: null, false, true, numbers, strings by code point, arrays lexically, objects by sorted keys then values. Booleans never equal numbers. and and or short-circuit per left output and yield booleans. a // b yields every truthy output of a, else all outputs of b. Expose one comparison function for ordering builtins.
+
+  Own corpus slice: comparison, boolean and // programs without if, try, variables or assignment.
+
+## story CORE-006
+summary:      Generate streams with empty and range.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Generators.md
+covers:       CORE-006
+stack:        common.md, python.md
+provides:     range_empty
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement empty and range with one, two and three arguments. Every argument is a generator and all combinations run in upstream order. A zero step or a step in the wrong direction yields nothing. Generate lazily.
+
+  Own corpus slice: range and empty programs, plus the indexing and slicing cases that CORE-002 could not run without array construction and range. Exclude cases using assignment, del, limit or nan-index assignment.
+
+## story CTRL-001
+summary:      Branch with if, elif and else.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Conditionals.md
+covers:       CTRL-001
+stack:        common.md, python.md
+provides:     conditionals
+consumes:     comparison_logic
+depends:      CORE-005
+acceptance:   yes
+instructions: |
+  Evaluate the matching branch once per condition output, with falsehood meaning false or null. A missing else passes the input through.
+
+  Own corpus slice: conditional programs without try, error, functions, reduce or optional suffixes.
+
+## story CTRL-002
+summary:      Raise, catch, suppress and halt on errors.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Errors.md
+covers:       CTRL-002
+stack:        common.md, python.md
+provides:     error_handling
+consumes:     conditionals, string_interpolation, comparison_logic
+depends:      CTRL-001, LANG-001
+acceptance:   yes
+instructions: |
+  Implement error, error(msg), try, try-catch, the ? operator, halt, halt_error, halt_error(n) and $__loc__. try covers only errors raised inside its body: an error raised downstream of a yielded value must propagate past that try. Outputs before the error are kept and the body stops at the first error. error(null) behaves as upstream. halt and halt_error are never caught; halt_error writes its input raw to stderr and exits with the given status.
+
+  Own corpus slice: try, catch, error and __loc__ programs using only capabilities delivered so far. Exclude paths, functions, reduce, foreach, limit and builtin-conversion cases. Check halt behavior directly from the manual.
+
+## story FUNC-001
+summary:      Bind variables and destructure arrays and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Variables.md
+covers:       FUNC-001
+stack:        common.md, python.md
+provides:     variable_binding
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement expr as PATTERN with lexical scope, running the body once per source output with the original input. Support array, object, $name shorthand, $name:pattern, string and computed keys. Missing elements bind null. Computed keys may yield several values.
+
+  Own corpus slice: variable and destructuring programs without ?//, reduce, foreach or functions.
+
+## story FUNC-003
+summary:      Define functions with filter and value parameters and establish the jq-defined prelude.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Functions.md
+covers:       FUNC-003
+stack:        common.md, python.md
+provides:     function_definitions, jq_prelude
+consumes:     variable_binding, conditionals
+depends:      FUNC-001, CTRL-001
+acceptance:   yes
+instructions: |
+  Implement def with arity overloading, lexical closures, redefinition visible only to later references, self recursion, and $param as sugar for binding the argument stream. Filter arguments are evaluated in the caller's scope against the callee's current input.
+
+  Establish the prelude: builtins that sources/builtin.jq defines in jq are carried as jq source inside the package and compiled with user programs, lexically before them. The product never reads sources/ at run time. Later stories add the definitions they own. Deliver map and select here.
+
+  Recursion several thousand calls deep must succeed.
+
+  Own corpus slice: def programs that need no assignment, reduce, try or later builtins.
+
+## story PATH-001
+summary:      Evaluate path expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-PathExpressions.md
+covers:       PATH-001
+stack:        common.md, python.md
+provides:     path_expressions
+consumes:     error_handling, jq_prelude
+depends:      CTRL-002, FUNC-003
+acceptance:   yes
+instructions: |
+  Implement path(f) by evaluating f in path mode, carrying each value with the path that produced it through composition, indexing, slicing, iteration, recursion, conditionals, bindings, function calls, try and getpath-compatible primitives. Internal subexpressions such as index keys and conditions run in value mode. Using or returning a value not derived from a path raises the invalid path expression messages shown in the corpus. Deliver paths and paths(filter). Later control constructs must preserve path mode.
+
+  Own corpus slice: path and paths programs.
+
+## story PATH-002
+summary:      Read, write and delete values by path.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-PathMutation.md
+covers:       PATH-002
+stack:        common.md, python.md
+provides:     path_mutation
+consumes:     path_expressions
+depends:      PATH-001
+acceptance:   yes
+instructions: |
+  Implement getpath, setpath, delpaths, del and pick without mutating shared values. getpath also works in path mode. setpath pads arrays with null and handles negative indices and slice path objects, with the corpus errors. delpaths sorts the paths and deletes as one simultaneous operation so earlier deletions do not shift later ones; NaN indices delete nothing. Path depth limits belong to GATE-001.
+
+  Own corpus slice: getpath, setpath, delpaths, del and pick programs that need no nan builtin beyond CORE-004, no depth limit and no later builtin.
+
+## story PATH-003
+summary:      Assign and update through path expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Assignment.md
+covers:       PATH-003
+stack:        common.md, python.md
+provides:     assignment_update
+consumes:     path_mutation
+depends:      PATH-002
+acceptance:   yes
+instructions: |
+  Implement = and |= with the _assign and _modify semantics of sources/builtin.jq. = evaluates the right side against the original input and emits one result per right output. |= applies the update to each path's current value in order, uses only the first output, and collects paths whose update is empty to delete together at the end. Errors for negative out-of-range, oversized, NaN and string-slice targets match the corpus.
+
+  Own corpus slice: = and |= programs without reduce, type selectors or conversion builtins.
+
+## story PATH-004
+summary:      Apply arithmetic and alternative update assignment.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CompoundAssignment.md
+covers:       PATH-004
+stack:        common.md, python.md
+provides:     compound_assignment
+consumes:     assignment_update, comparison_logic
+depends:      PATH-003, CORE-005
+acceptance:   yes
+instructions: |
+  Implement +=, -=, *=, /=, %= and //=. The right side is evaluated against the original input, once per output, and each result updates every selected path.
+
+  Own corpus slice: the compound assignment programs.
+
+## story CTRL-003
+summary:      Accumulate with reduce and foreach.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-ReduceForeach.md
+covers:       CTRL-003
+stack:        common.md, python.md
+provides:     reduce_foreach
+consumes:     variable_binding, error_handling
+depends:      FUNC-001, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement reduce and foreach over the source stream with destructuring patterns. Each initializer output starts an independent pass. Update may emit several values: the last becomes the state and an empty update follows upstream. foreach emits extract for every update output. Iterate without per-item recursion so tens of thousands of items run within the case timeout, and avoid copying the whole accumulator per step where it is not shared. Preserve path mode.
+
+  Own corpus slice: reduce and foreach programs without label, limit, ?// or depth limits.
+
+## story CTRL-004
+summary:      Stop generators early with label, break, limit, skip, first, last, nth and isempty.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-EarlyExit.md
+covers:       CTRL-004
+stack:        common.md, python.md
+provides:     early_termination
+consumes:     reduce_foreach, jq_prelude, range_empty
+depends:      CTRL-003, FUNC-003, CORE-006
+acceptance:   yes
+instructions: |
+  Implement label and break as a lexically identified unwind that try cannot swallow. Deliver limit, skip, first, last, nth and isempty with the definitions and error messages of sources/builtin.jq. Pull no more outputs than required, so a later error in the generator is never reached.
+
+  Own corpus slice: label, limit, skip, first, last, nth and isempty programs.
+
+## story CTRL-005
+summary:      Repeat and recurse with while, until, repeat, recurse and walk.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Recursion.md
+covers:       CTRL-005
+stack:        common.md, python.md
+provides:     recursion_loops
+consumes:     assignment_update, jq_prelude, error_handling
+depends:      PATH-003, FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Deliver while, until, repeat, recurse/1, recurse/2 and walk with the semantics of sources/builtin.jq. Long single-output chains must not exhaust the stack. recurse stays usable in path mode. walk uses the map_values form of update, so it keeps only the first output where upstream does.
+
+  Own corpus slice: while, until and walk programs. The walk case that uses IN belongs to DATA-005. Check repeat and recurse from the manual examples.
+
+## story FUNC-002
+summary:      Try destructuring alternatives with ?//.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-DestructureAlternative.md
+covers:       FUNC-002
+stack:        common.md, python.md
+provides:     destructuring_alternatives
+consumes:     variable_binding, error_handling
+depends:      FUNC-001, CTRL-002
+acceptance:   yes
+instructions: |
+  Try patterns left to right. A match failure or an error raised downstream of a non-final alternative moves to the next; errors from the final alternative propagate. All variables of all alternatives are bound, unmatched ones to null. Outputs already emitted are not retracted. Applies to as, reduce and foreach bindings.
+
+  Own corpus slice: the ?// programs.
+
+## story DATA-001
+summary:      Inspect, select and convert values by type.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-TypeBuiltins.md
+covers:       DATA-001
+stack:        common.md, python.md
+provides:     type_builtins
+consumes:     jq_prelude, error_handling
+depends:      FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement length, keys, keys_unsorted, has, in, type, tostring, tonumber, toboolean and the type selector filters, with the corpus error messages. Booleans have no length; a number's length is its absolute value. tonumber accepts exactly the numeric forms the corpus accepts and rejects embedded NUL.
+
+  Own corpus slice: length, keys, has, selector and conversion programs that need no later builtin.
+
+## story DATA-002
+summary:      Map and aggregate collections.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CollectionBuiltins.md
+covers:       DATA-002
+stack:        common.md, python.md
+provides:     collection_builtins
+consumes:     type_builtins, assignment_update, early_termination
+depends:      DATA-001, PATH-003, CTRL-004
+acceptance:   yes
+instructions: |
+  Deliver map_values, to_entries, from_entries, with_entries, add, add/1, and every any and all arity as defined in sources/builtin.jq. any and all short-circuit. from_entries accepts the key and value name variants.
+
+  Own corpus slice: map, map_values, entry conversion, add, any and all programs.
+
+## story DATA-003
+summary:      Order, group and search arrays.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-OrderingBuiltins.md
+covers:       DATA-003
+stack:        common.md, python.md
+provides:     ordering_builtins
+consumes:     type_builtins, comparison_logic, range_empty
+depends:      DATA-001, CORE-006
+acceptance:   yes
+instructions: |
+  Implement sort, sort_by, group_by, unique, unique_by, min, max, min_by, max_by, reverse and bsearch using the CORE-005 total order. Sorting is stable; multi-output keys compare as arrays. min keeps the first of equal keys and max the last. Empty input to min or max yields null. bsearch returns the insertion encoding and raises on non-arrays.
+
+  Own corpus slice: sort, group, unique, min, max and bsearch programs without depth limits.
+
+## story DATA-004
+summary:      Reshape arrays and test containment.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-StructureBuiltins.md
+covers:       DATA-004
+stack:        common.md, python.md
+provides:     structure_builtins
+consumes:     type_builtins, reduce_foreach
+depends:      DATA-001, CTRL-003
+acceptance:   yes
+instructions: |
+  Implement flatten, flatten(depth), transpose, combinations, combinations(n), contains and inside. Containment is recursive, substring based for strings including NUL, and raises for incompatible types. A negative flatten depth raises.
+
+  Own corpus slice: flatten, transpose and contains programs without depth limits. Check combinations and inside from the manual examples.
+
+## story CTRL-005-placeholder-none
+summary:      Join streams with SQL-style operators.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-SqlBuiltins.md
+covers:       DATA-005
+stack:        common.md, python.md
+provides:     sql_builtins
+consumes:     collection_builtins, recursion_loops
+depends:      DATA-002, CTRL-005
+acceptance:   yes
+instructions: |
+  Deliver every INDEX, JOIN and IN arity exactly as defined in sources/builtin.jq.
+
+  Own corpus slice: INDEX, JOIN and IN programs, including the walk case that uses IN.
+
+## story DATA-006
+summary:      Convert values to and from streamed form.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Streaming.md
+covers:       DATA-006
+stack:        common.md, python.md
+provides:     streaming_builtins
+consumes:     path_mutation, reduce_foreach, type_builtins
+depends:      PATH-002, CTRL-003, DATA-001
+acceptance:   yes
+instructions: |
+  Deliver tostream, fromstream and truncate_stream with the definitions of sources/builtin.jq.
+
+  The corpus has no cases for these. Acceptance runs the manual's streaming examples through ./jq -c and uses no harness selector.
+
+## story TEXT-001
+summary:      Split, join, trim and search strings.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-StringBuiltins.md
+covers:       TEXT-001
+stack:        common.md, python.md
+provides:     string_builtins
+consumes:     type_builtins, reduce_foreach
+depends:      DATA-001, CTRL-003
+acceptance:   yes
+instructions: |
+  Implement split/1, join, startswith, endswith, ltrimstr, rtrimstr, trimstr, trim, ltrim, rtrim, indices, index, rindex and _strindices. Offsets count code points and matches may overlap. trim uses the Unicode whitespace set exercised by the corpus. Argument arity is cartesian and error messages match the corpus.
+
+  Own corpus slice: split, join, prefix and suffix, trim and index programs.
+
+## story TEXT-002
+summary:      Convert code points, case and byte length.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CodepointBuiltins.md
+covers:       TEXT-002
+stack:        common.md, python.md
+provides:     codepoint_builtins
+consumes:     jq_prelude, error_handling
+depends:      FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement explode, implode, ascii_downcase, ascii_upcase and utf8bytelength. implode truncates fractional code points and replaces surrogate and out-of-range values with U+FFFD; non-numeric entries raise with the corpus messages.
+
+  Own corpus slice: explode, implode, ascii case and utf8bytelength programs.
+
+## story TEXT-004
+summary:      Encode and decode JSON text with tojson and fromjson.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-JsonText.md
+covers:       TEXT-004
+stack:        common.md, python.md
+provides:     json_text_builtins
+consumes:     type_builtins, jqinterp.values
+depends:      DATA-001
+acceptance:   yes
+instructions: |
+  Implement tojson and fromjson on the CLI-001 codec. fromjson accepts NaN, rejects NaN with a payload, and raises with the message and position forms the corpus shows. Parsing depth limits belong to GATE-001.
+
+  Own corpus slice: fromjson and tojson round-trip programs without depth limits or have_decnum.
+
+## story TEXT-003
+summary:      Format and escape output strings with the @ formats.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Formats.md
+covers:       TEXT-003
+stack:        common.md, python.md
+provides:     format_filters
+consumes:     string_interpolation, json_text_builtins, error_handling
+depends:      LANG-001, TEXT-004, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement @text, @json, @html, @uri, @urid, @csv, @tsv, @sh, @base64, @base64d and format/1. In the string form only interpolations are escaped, never literal parts. Invalid input types and malformed encodings raise.
+
+  Own corpus slice: the format programs, including the multi-format case.
+
+## story TEXT-005
+summary:      Match strings with regular expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RegexMatch.md
+covers:       TEXT-005
+stack:        common.md, python.md
+provides:     regex_match
+consumes:     reduce_foreach, jq_prelude
+depends:      CTRL-003, FUNC-003
+acceptance:   yes
+instructions: |
+  Implement _match_impl over the standard re module with test, match and capture defined as in sources/builtin.jq. Translate Perl-style named groups and support the flags g, i, x, n, s, m and p with their jq meanings, which differ from Python's flag names. Offsets count code points; unmatched groups report offset -1 and a null string. A construct or flag that cannot be expressed, including l, raises a runtime error.
+
+  The corpus has no cases for these. Acceptance runs the manual examples through ./jq -c. Fold in AC-008.
+
+## story TEXT-006
+summary:      Scan, split and substitute by regular expression.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RegexRewrite.md
+covers:       TEXT-006
+stack:        common.md, python.md
+provides:     regex_rewrite
+consumes:     regex_match, string_builtins, codepoint_builtins, collection_builtins
+depends:      TEXT-005, TEXT-001, TEXT-002, DATA-002
+acceptance:   yes
+instructions: |
+  Deliver scan, split/2, splits, sub and gsub with the definitions of sources/builtin.jq, including replacement streams that reference named captures.
+
+  The corpus has no cases for these. Acceptance runs the manual examples through ./jq -c.
+
+## story RUN-003
+summary:      Parse, convert and format dates.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Dates.md
+covers:       RUN-003
+stack:        common.md, python.md
+provides:     date_builtins
+consumes:     type_builtins, early_termination
+depends:      DATA-001, CTRL-004
+acceptance:   yes
+instructions: |
+  Implement now, gmtime, localtime, mktime, strptime, strftime, strflocaltime, todate, fromdate and their iso8601 forms. Broken-down time is [year, zero-based month, day, hour, minute, second, weekday from Sunday, zero-based day of year]. gmtime keeps fractional seconds. mktime and strftime accept partial arrays; non-numeric entries and non-string formats raise the corpus messages. Repeated conversion over tens of thousands of values must finish within the case timeout.
+
+  Own corpus slice: the date programs. Fold in AC-009.
+
+## story RUN-004
+summary:      Read further inputs and expose debug, environment and runtime information.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RuntimeIO.md
+covers:       RUN-004
+stack:        common.md, python.md
+provides:     runtime_io_builtins
+consumes:     sql_builtins, string_builtins, recursion_loops, jq -c
+depends:      CTRL-005-placeholder-none, TEXT-001, CTRL-005
+acceptance:   yes
+instructions: |
+  Implement input, inputs, debug, debug(msgs), stderr, input_line_number, input_filename, env, $ENV, builtins, have_literal_numbers and $JQ_BUILD_CONFIGURATION. input shares the reader with the main loop and raises "break" when exhausted. builtins lists name/arity for every public builtin, including those registered by later stories, and no underscore names.
+
+  Own corpus slice: input, debug and builtins programs. Fold in AC-007.
+
+## story RUN-001
+summary:      Preserve number literals and apply double arithmetic on the non-decNumber branch.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Numbers.md
+covers:       RUN-001
+stack:        common.md, python.md
+provides:     number_fidelity
+consumes:     json_text_builtins, collection_builtins, ordering_builtins, assignment_update
+depends:      TEXT-004, DATA-002, DATA-003, PATH-003
+acceptance:   yes
+instructions: |
+  have_decnum returns false. An unmodified literal is written as read; arithmetic, comparison, tostring and tojson use the IEEE754 double and print it in jq's number form. Negation, abs, fabs and length follow the corpus. Very large exponents must not raise.
+
+  Own corpus slice: have_decnum, large literal, abs and literal-equality programs, and NaN parsing cases. Fold in AC-006.
+
+## story RUN-002
+summary:      Evaluate the math builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Math.md
+covers:       RUN-002
+stack:        common.md, python.md
+provides:     math_builtins
+consumes:     type_builtins, variable_binding, conditionals
+depends:      DATA-001, FUNC-001, CTRL-001
+acceptance:   yes
+instructions: |
+  Provide every one, two and three argument math function listed in the manual using the standard library. Multi-argument forms ignore the input and combine argument streams. Domain and overflow results follow C behavior (NaN or infinity) instead of Python exceptions. A function that cannot be computed is defined and raises.
+
+  Own corpus slice: the floor, sqrt, trigonometric and pow programs.
+
+## story GATE-001
+summary:      Enforce the nesting depth limits without crashing.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-DepthLimits.md
+covers:       GATE-001
+stack:        common.md, python.md
+provides:     depth_limits
+consumes:     json_text_builtins, ordering_builtins, structure_builtins, path_mutation, reduce_foreach, format_filters
+depends:      TEXT-003, DATA-003, DATA-004, PATH-002, CTRL-003
+acceptance:   yes
+instructions: |
+  Apply the limit of 10000 to JSON parsing, printing, path operations, containment, object merge, equality and ordering comparisons, with the messages and the too-deep print marker the corpus shows. Values at the limit succeed. Traversals are iterative or otherwise safe from Python recursion and stack overflow.
+
+  Own corpus slice: the depth-limit programs built with 9999, 10000 and 10001 levels. Fold in AC-010.
+
+## story language-integration
+summary:      Prove the cross-feature corpus cases that no single capability slice could run.
+type:         feature
+kind:         integration
+phase:        1
+implements:   FEATURE-LanguageIntegration.md
+stack:        common.md, python.md
+provides:     cross_feature_coverage
+consumes:     number_fidelity, destructuring_alternatives, depth_limits, runtime_io_builtins, date_builtins
+depends:      LANG-003, PATH-004, FUNC-002, DATA-006, TEXT-006, RUN-001, RUN-002, RUN-003, RUN-004, GATE-001
+acceptance:   yes
+instructions: |
+  Assembly story. Make the combinations of delivered capabilities work together: keywords used as keys, variable and label names; $__loc__ in object construction; try and ? interacting with assignment, pipes and functions; path errors through user functions; truncated error messages built from several operators; and any corpus program left out of the earlier selectors because it needed a later capability.
+
+  Before closing, account for every corpus program against the earlier story slices and execute the unassigned ones here with anchored --select selectors and --json. This story does not run the unfiltered corpus or full_test.sh and does not repeat earlier slices.
+
+## story GATE-002
+summary:      Pass the complete conformance suite through the supplied scoring script.
+type:         feature
+kind:         test harness
+phase:        1
+implements:   VERIFICATION.md
+covers:       GATE-002
+accepts:      st-001
+stack:        common.md, python.md
+provides:     full_conformance
+consumes:     cross_feature_coverage, conformance_harness
+depends:      foundation, LANG-001, LANG-002, LANG-003, CLI-001, CORE-001, CORE-002, CORE-003, CORE-004, CORE-005, CORE-006, CTRL-001, CTRL-002, CTRL-003, CTRL-004, CTRL-005, FUNC-001, FUNC-002, FUNC-003, PATH-001, PATH-002, PATH-003, PATH-004, DATA-001, DATA-002, DATA-003, DATA-004, CTRL-005-placeholder-none, DATA-006, TEXT-001, TEXT-002, TEXT-003, TEXT-004, TEXT-005, TEXT-006, RUN-001, RUN-002, RUN-003, RUN-004, GATE-001, language-integration
+acceptance:   yes
+instructions: |
+  Terminal verification story. Its single criterion declares Suite: full, runs sh sources/full_test.sh from the application root, prints captured stdout and stderr, and asserts returncode == 0 only. Fix any remaining defect in the application; never modify a file under sources/.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT TOPOLOGY.md ===
+## Declarations
+
+## story foundation
+summary:      Establish the Python project tree, test runner, package skeleton and staged conformance assets.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   ARCHITECTURE.md
+stack:        common.md, python.md
+provides:     jqinterp_package, conformance_harness
+acceptance:   yes
+instructions: |
+  Create the project foundation at the application root: pyproject.toml, committed uv.lock, the `jqinterp` package, the pytest suite location and the environment helpers of the language foundation.
+  The deliverable declares no third-party runtime dependency. pytest is a test-scope tool only.
+
+  Define the module boundaries later stories build into: lexer, parser, compiler and static checks, values and JSON codec, generator evaluator, builtin registry, jq-defined prelude, command-line entry.
+
+  This is the staging story. Its acceptance imports sources/run_conformance.py in process, parses the corpus, applies the exclusions and checks the expected counts given in the Compass. It does not launch the harness. Never edit any file under sources/.
+
+## story LANG-002
+summary:      Tokenize and parse the full jq grammar into an AST and reject invalid programs statically.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Parser.md
+covers:       LANG-002
+stack:        common.md, python.md
+provides:     jqinterp.parser.parse, jqinterp.compiler.compile_program
+consumes:     jqinterp_package
+depends:      foundation
+acceptance:   yes
+instructions: |
+  Follow sources/lexer.l and sources/parser.y, read from disk.
+
+  Lexer: every token, longest match first; a nesting-state stack for parentheses, brackets, braces and string interpolation; mismatched closers are invalid characters; comments continue across a line that ends in an odd number of backslashes; string escapes are decoded as JSON escapes and an invalid escape is a compile error; format tokens; numeric literals keep their source text; qualified names.
+
+  Parser: precedence and associativity exactly as declared in parser.y (pipe, comma, //, assignment, or, and, comparison, additive, multiplicative), all term suffixes and their optional forms, def with filter and value parameters, as patterns including ?//, reduce, foreach, if, try, label and break, keywords as object keys and variable names.
+
+  Static checks raise one compile error type: syntax errors, undefined variables, undefined functions by name and arity, break without a visible label, constant non-string object keys, and the key-parenthesis error. Predefined variables $ENV, $__loc__ and $JQ_BUILD_CONFIGURATION resolve. Function names resolve against a registry that later stories extend.
+
+  There is no executable yet. Acceptance calls the parser and compiler in process. The corpus rejection cases are executed by CLI-001.
+
+## story CLI-001
+summary:      Provide the ./jq executable with JSON input, compact output, exit codes, the generator evaluator base and the README.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CommandLine.md
+covers:       CLI-001
+stack:        common.md, python.md
+provides:     jq -c, jqinterp.evaluator.evaluate, jqinterp.builtins.register, jqinterp.values
+consumes:     jqinterp.parser.parse, jqinterp.compiler.compile_program
+depends:      LANG-002
+acceptance:   yes
+instructions: |
+  Deliver an executable file named jq at the application root, invoked as ./jq -c '<program>', delegating to the package. It runs under .venv when present and otherwise under python3, with no installation step.
+
+  Evaluation model: every filter is a generator from one input value to an ordered stream of outputs, with backtracking expressed as generator resumption. This protocol is fixed here and every later story builds on it. Raise the recursion limit and run evaluation on a thread with an enlarged stack. Deliver evaluation of identity and literals.
+
+  Runtime errors are one exception type carrying a jq value; halt is a separate signal carrying an exit status. Outputs produced before an error are flushed.
+
+  Values module: a streaming reader for successive JSON values on stdin that accepts a leading byte order mark, NaN and Infinity; numbers retain their source literal text so unmodified literals print as written; a compact writer that prints NaN as null and clamps infinities to the largest finite double. The reader and writer must handle deeply nested values without Python recursion failure.
+
+  Exit 0 on completion, 3 on compile error, 5 on runtime error or malformed input, 2 on usage error. Run the program once per input value, stop at the first uncaught error, exit 0 on empty input. Diagnostics go to stderr with no Python traceback. Write a concise README.md covering the interface, the exit codes and sh sources/full_test.sh.
+
+  Own corpus slice: the bare literal and identity programs (true, false, null, 1, .) and the syntax and static rejection cases that do not involve module directives. Anchor the selector so it admits no program needing a later operator.
+
+  Fold in AC-001 to AC-004 from the analysis.
+
+## story LANG-003
+summary:      Parse module, import and include directives and reject them without touching the filesystem.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-ModuleDirectives.md
+covers:       LANG-003
+stack:        common.md, python.md
+provides:     module_directive_rejection
+consumes:     jq -c, jqinterp.parser.parse
+depends:      CLI-001
+acceptance:   yes
+instructions: |
+  Parse module metadata, import and include per parser.y, including the constant and object metadata checks and the constant import path check. Every invalid form exits 3. A syntactically valid import or include also exits 3 and reads no file. A valid module directive with constant object metadata is accepted. modulemeta raises a runtime error.
+
+  Own corpus slice: the module, include and %::wat rejection cases. Fold in AC-005.
+
+## story CORE-001
+summary:      Compose filters with pipe, comma, field access and recursive descent.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Composition.md
+covers:       CORE-001
+stack:        common.md, python.md
+provides:     filter_composition
+consumes:     jq -c, jqinterp.evaluator.evaluate
+depends:      CLI-001
+acceptance:   yes
+instructions: |
+  Implement identity, pipe, comma, .foo, ."foo", .["foo"], chained suffixes, the optional ? on field access, and .. as recurse over .[]?. Preserve output order and multiplicity: the right side of a pipe runs once per left output.
+
+  Field access on null yields null; on a non-object it raises the jq error message form.
+
+  Own corpus slice: the plain field access and piping programs. Cases using assignment, arithmetic, try or array construction belong to later stories, including [..], which CORE-003 executes.
+
+## story CORE-002
+summary:      Index, slice and iterate arrays, strings and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-IndexSlice.md
+covers:       CORE-002
+stack:        common.md, python.md
+provides:     index_slice_iterate
+consumes:     filter_composition
+depends:      CORE-001
+acceptance:   yes
+instructions: |
+  Implement .[expr], .[a:b] with omitted bounds, .[], and their optional forms. Index and bound expressions are generators and produce cartesian results, evaluated against the original input. Negative indices count from the end. Fractional slice bounds floor the start and ceil the end. NaN bounds mean the respective end; a NaN index yields null. String slices count code points. Errors use the jq message forms; a fractional or wrong-type index on a string raises.
+
+  Acceptance here tests iteration and indexing directly through ./jq -c with programs that need no array construction, range or arithmetic. Corpus slicing and iteration cases that need those are executed by CORE-006.
+
+## story CORE-003
+summary:      Construct arrays and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Construction.md
+covers:       CORE-003
+stack:        common.md, python.md
+provides:     value_construction
+consumes:     index_slice_iterate
+depends:      CORE-002
+acceptance:   yes
+instructions: |
+  Implement [f], [] and object construction with identifier, keyword, string, variable-shorthand and parenthesized keys. Multi-output keys and values produce cartesian products in upstream order. A non-string computed key raises.
+
+  Own corpus slice: array and object construction programs needing only composition, indexing, iteration and literals, including [..] and [.[]|.[]?]. Programs with arithmetic, interpolation, range, variables or try belong to later stories.
+
+## story CORE-004
+summary:      Apply arithmetic operators and negation across value types, with NaN and infinity constants.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Arithmetic.md
+covers:       CORE-004
+stack:        common.md, python.md
+provides:     arithmetic_operators
+consumes:     value_construction
+depends:      CORE-003
+acceptance:   yes
+instructions: |
+  Implement +, -, *, /, % and unary minus for every type pairing in the manual: null identity, array concatenation and difference, string concatenation, repetition and splitting, object merge and recursive merge. For binary operators the right operand varies in the outer loop, as upstream evaluates it.
+
+  Arithmetic converts to IEEE754 double. Modulo operates on truncated integers with infinity and NaN behaving as the corpus shows. Division and modulo by zero raise. An over-long string repetition raises. Error messages name each operand's type and truncated dump exactly as the corpus shows, with truncation on a UTF-8 boundary.
+
+  Deliver nan, infinite, isnan, isinfinite and isnormal, which arithmetic fixtures need.
+
+  Own corpus slice: arithmetic programs needing no variables, try, functions or interpolation.
+
+## story LANG-001
+summary:      Evaluate string literals with escapes, interpolation and comments.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Strings.md
+covers:       LANG-001
+stack:        common.md, python.md
+provides:     string_interpolation
+consumes:     arithmetic_operators, jqinterp.parser.parse
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Evaluate interpolated strings as left-to-right concatenation in which each interpolation is a generator passed through the active format (text by default, which is tostring). Multi-output interpolations produce the cartesian product in upstream order. Leave literal parts unformatted. Verify escape decoding, NUL characters, and backslash-continued comments end to end.
+
+  Own corpus slice: the string escape and interpolation programs, and object construction with an interpolated key. The multi-format case belongs to TEXT-003.
+
+## story CORE-005
+summary:      Compare and order values, combine booleans and supply alternatives.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Comparison.md
+covers:       CORE-005
+stack:        common.md, python.md
+provides:     comparison_logic
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement ==, !=, <, <=, >, >=, and, or, not and //. Total order: null, false, true, numbers, strings by code point, arrays lexically, objects by sorted keys then values. Booleans never equal numbers. and and or short-circuit per left output and yield booleans. a // b yields every truthy output of a, else all outputs of b. Expose one comparison function for ordering builtins.
+
+  Own corpus slice: comparison, boolean and // programs without if, try, variables or assignment.
+
+## story CORE-006
+summary:      Generate streams with empty and range.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Generators.md
+covers:       CORE-006
+stack:        common.md, python.md
+provides:     range_empty
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement empty and range with one, two and three arguments. Every argument is a generator and all combinations run in upstream order. A zero step or a step in the wrong direction yields nothing. Generate lazily.
+
+  Own corpus slice: range and empty programs, plus the indexing and slicing cases that CORE-002 could not run without array construction and range. Exclude cases using assignment, del, limit or nan-index assignment.
+
+## story CTRL-001
+summary:      Branch with if, elif and else.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Conditionals.md
+covers:       CTRL-001
+stack:        common.md, python.md
+provides:     conditionals
+consumes:     comparison_logic
+depends:      CORE-005
+acceptance:   yes
+instructions: |
+  Evaluate the matching branch once per condition output, with falsehood meaning false or null. A missing else passes the input through.
+
+  Own corpus slice: conditional programs without try, error, functions, reduce or optional suffixes.
+
+## story CTRL-002
+summary:      Raise, catch, suppress and halt on errors.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Errors.md
+covers:       CTRL-002
+stack:        common.md, python.md
+provides:     error_handling
+consumes:     conditionals, string_interpolation, comparison_logic
+depends:      CTRL-001, LANG-001
+acceptance:   yes
+instructions: |
+  Implement error, error(msg), try, try-catch, the ? operator, halt, halt_error, halt_error(n) and $__loc__. try covers only errors raised inside its body: an error raised downstream of a yielded value must propagate past that try. Outputs before the error are kept and the body stops at the first error. error(null) behaves as upstream. halt and halt_error are never caught; halt_error writes its input raw to stderr and exits with the given status.
+
+  Own corpus slice: try, catch, error and __loc__ programs using only capabilities delivered so far. Exclude paths, functions, reduce, foreach, limit and builtin-conversion cases. Check halt behavior directly from the manual.
+
+## story FUNC-001
+summary:      Bind variables and destructure arrays and objects.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Variables.md
+covers:       FUNC-001
+stack:        common.md, python.md
+provides:     variable_binding
+consumes:     arithmetic_operators
+depends:      CORE-004
+acceptance:   yes
+instructions: |
+  Implement expr as PATTERN with lexical scope, running the body once per source output with the original input. Support array, object, $name shorthand, $name:pattern, string and computed keys. Missing elements bind null. Computed keys may yield several values.
+
+  Own corpus slice: variable and destructuring programs without ?//, reduce, foreach or functions.
+
+## story FUNC-003
+summary:      Define functions with filter and value parameters and establish the jq-defined prelude.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Functions.md
+covers:       FUNC-003
+stack:        common.md, python.md
+provides:     function_definitions, jq_prelude
+consumes:     variable_binding, conditionals
+depends:      FUNC-001, CTRL-001
+acceptance:   yes
+instructions: |
+  Implement def with arity overloading, lexical closures, redefinition visible only to later references, self recursion, and $param as sugar for binding the argument stream. Filter arguments are evaluated in the caller's scope against the callee's current input.
+
+  Establish the prelude: builtins that sources/builtin.jq defines in jq are carried as jq source inside the package and compiled with user programs, lexically before them. The product never reads sources/ at run time. Later stories add the definitions they own. Deliver map and select here.
+
+  Recursion several thousand calls deep must succeed.
+
+  Own corpus slice: def programs that need no assignment, reduce, try or later builtins.
+
+## story PATH-001
+summary:      Evaluate path expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-PathExpressions.md
+covers:       PATH-001
+stack:        common.md, python.md
+provides:     path_expressions
+consumes:     error_handling, jq_prelude
+depends:      CTRL-002, FUNC-003
+acceptance:   yes
+instructions: |
+  Implement path(f) by evaluating f in path mode, carrying each value with the path that produced it through composition, indexing, slicing, iteration, recursion, conditionals, bindings, function calls and try. Internal subexpressions such as index keys and conditions run in value mode. Using or returning a value not derived from a path raises the invalid path expression messages shown in the corpus. Deliver paths and paths(filter). Later control constructs must preserve path mode.
+
+  Own corpus slice: path and paths programs.
+
+## story PATH-002
+summary:      Read, write and delete values by path.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-PathMutation.md
+covers:       PATH-002
+stack:        common.md, python.md
+provides:     path_mutation
+consumes:     path_expressions
+depends:      PATH-001
+acceptance:   yes
+instructions: |
+  Implement getpath, setpath, delpaths, del and pick without mutating shared values. getpath also works in path mode. setpath pads arrays with null and handles negative indices and slice path objects, with the corpus errors. delpaths sorts the paths and deletes as one simultaneous operation so earlier deletions do not shift later ones; NaN indices delete nothing. Path depth limits belong to GATE-001.
+
+  Own corpus slice: getpath, setpath, delpaths, del and pick programs that need no depth limit and no later builtin.
+
+## story PATH-003
+summary:      Assign and update through path expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Assignment.md
+covers:       PATH-003
+stack:        common.md, python.md
+provides:     assignment_update
+consumes:     path_mutation
+depends:      PATH-002
+acceptance:   yes
+instructions: |
+  Implement = and |= with the _assign and _modify semantics of sources/builtin.jq. = evaluates the right side against the original input and emits one result per right output. |= applies the update to each path's current value in order, uses only the first output, and collects paths whose update is empty to delete together at the end. Errors for negative out-of-range, oversized, NaN and string-slice targets match the corpus.
+
+  Own corpus slice: = and |= programs without reduce, type selectors or conversion builtins.
+
+## story PATH-004
+summary:      Apply arithmetic and alternative update assignment.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CompoundAssignment.md
+covers:       PATH-004
+stack:        common.md, python.md
+provides:     compound_assignment
+consumes:     assignment_update, comparison_logic
+depends:      PATH-003, CORE-005
+acceptance:   yes
+instructions: |
+  Implement +=, -=, *=, /=, %= and //=. The right side is evaluated against the original input, once per output, and each result updates every selected path.
+
+  Own corpus slice: the compound assignment programs.
+
+## story CTRL-003
+summary:      Accumulate with reduce and foreach.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-ReduceForeach.md
+covers:       CTRL-003
+stack:        common.md, python.md
+provides:     reduce_foreach
+consumes:     variable_binding, error_handling
+depends:      FUNC-001, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement reduce and foreach over the source stream with destructuring patterns. Each initializer output starts an independent pass. Update may emit several values: the last becomes the state and an empty update follows upstream. foreach emits extract for every update output. Iterate without per-item recursion so tens of thousands of items run within the case timeout, and avoid copying the whole accumulator per step where it is not shared. Preserve path mode.
+
+  Own corpus slice: reduce and foreach programs without label, limit, ?// or depth limits.
+
+## story CTRL-004
+summary:      Stop generators early with label, break, limit, skip, first, last, nth and isempty.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-EarlyExit.md
+covers:       CTRL-004
+stack:        common.md, python.md
+provides:     early_termination
+consumes:     reduce_foreach, jq_prelude, range_empty
+depends:      CTRL-003, FUNC-003, CORE-006
+acceptance:   yes
+instructions: |
+  Implement label and break as a lexically identified unwind that try cannot swallow. Deliver limit, skip, first, last, nth and isempty with the definitions and error messages of sources/builtin.jq. Pull no more outputs than required, so a later error in the generator is never reached.
+
+  Own corpus slice: label, limit, skip, first, last, nth and isempty programs.
+
+## story CTRL-005
+summary:      Repeat and recurse with while, until, repeat, recurse and walk.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Recursion.md
+covers:       CTRL-005
+stack:        common.md, python.md
+provides:     recursion_loops
+consumes:     assignment_update, jq_prelude, error_handling
+depends:      PATH-003, FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Deliver while, until, repeat, recurse/1, recurse/2 and walk with the semantics of sources/builtin.jq. Long single-output chains must not exhaust the stack. recurse stays usable in path mode. walk uses the map_values form of update, so it keeps only the first output where upstream does.
+
+  Own corpus slice: while, until and walk programs. The walk case that uses IN belongs to DATA-005. Check repeat and recurse from the manual examples.
+
+## story FUNC-002
+summary:      Try destructuring alternatives with ?//.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-DestructureAlternative.md
+covers:       FUNC-002
+stack:        common.md, python.md
+provides:     destructuring_alternatives
+consumes:     variable_binding, error_handling
+depends:      FUNC-001, CTRL-002
+acceptance:   yes
+instructions: |
+  Try patterns left to right. A match failure or an error raised downstream of a non-final alternative moves to the next; errors from the final alternative propagate. All variables of all alternatives are bound, unmatched ones to null. Outputs already emitted are not retracted. Applies to as, reduce and foreach bindings.
+
+  Own corpus slice: the ?// programs that need no reduce or foreach.
+
+## story DATA-001
+summary:      Inspect, select and convert values by type.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-TypeBuiltins.md
+covers:       DATA-001
+stack:        common.md, python.md
+provides:     type_builtins
+consumes:     jq_prelude, error_handling
+depends:      FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement length, keys, keys_unsorted, has, in, type, tostring, tonumber, toboolean and the type selector filters, with the corpus error messages. Booleans have no length; a number's length is its absolute value. tonumber accepts exactly the numeric forms the corpus accepts and rejects embedded NUL.
+
+  Own corpus slice: length, keys, has, selector and conversion programs that need no later builtin.
+
+## story DATA-002
+summary:      Map and aggregate collections.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CollectionBuiltins.md
+covers:       DATA-002
+stack:        common.md, python.md
+provides:     collection_builtins
+consumes:     type_builtins, assignment_update, early_termination
+depends:      DATA-001, PATH-003, CTRL-004
+acceptance:   yes
+instructions: |
+  Deliver map_values, to_entries, from_entries, with_entries, add, add/1, and every any and all arity as defined in sources/builtin.jq. any and all short-circuit. from_entries accepts the key and value name variants.
+
+  Own corpus slice: map, map_values, entry conversion, add, any and all programs.
+
+## story DATA-003
+summary:      Order, group and search arrays.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-OrderingBuiltins.md
+covers:       DATA-003
+stack:        common.md, python.md
+provides:     ordering_builtins
+consumes:     type_builtins, comparison_logic, range_empty
+depends:      DATA-001, CORE-006
+acceptance:   yes
+instructions: |
+  Implement sort, sort_by, group_by, unique, unique_by, min, max, min_by, max_by, reverse and bsearch using the CORE-005 total order. Sorting is stable; multi-output keys compare as arrays. min keeps the first of equal keys and max the last. Empty input to min or max yields null. bsearch returns the insertion encoding and raises on non-arrays.
+
+  Own corpus slice: sort, group, unique, min, max and bsearch programs without depth limits.
+
+## story DATA-004
+summary:      Reshape arrays and test containment.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-StructureBuiltins.md
+covers:       DATA-004
+stack:        common.md, python.md
+provides:     structure_builtins
+consumes:     type_builtins, reduce_foreach
+depends:      DATA-001, CTRL-003
+acceptance:   yes
+instructions: |
+  Implement flatten, flatten(depth), transpose, combinations, combinations(n), contains and inside. Containment is recursive, substring based for strings including NUL, and raises for incompatible types. A negative flatten depth raises.
+
+  Own corpus slice: flatten, transpose and contains programs without depth limits. Check combinations and inside from the manual examples.
+
+## story DATA-005
+summary:      Join streams with SQL-style operators.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-SqlBuiltins.md
+covers:       DATA-005
+stack:        common.md, python.md
+provides:     sql_builtins
+consumes:     collection_builtins, recursion_loops
+depends:      DATA-002, CTRL-005
+acceptance:   yes
+instructions: |
+  Deliver every INDEX, JOIN and IN arity exactly as defined in sources/builtin.jq.
+
+  Own corpus slice: INDEX, JOIN and IN programs, including the walk case that uses IN.
+
+## story DATA-006
+summary:      Convert values to and from streamed form.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Streaming.md
+covers:       DATA-006
+stack:        common.md, python.md
+provides:     streaming_builtins
+consumes:     path_mutation, reduce_foreach, type_builtins
+depends:      PATH-002, CTRL-003, DATA-001
+acceptance:   yes
+instructions: |
+  Deliver tostream, fromstream and truncate_stream with the definitions of sources/builtin.jq.
+
+  The corpus has no cases for these. Acceptance runs the manual's streaming examples through ./jq -c and uses no harness selector.
+
+## story TEXT-001
+summary:      Split, join, trim and search strings.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-StringBuiltins.md
+covers:       TEXT-001
+stack:        common.md, python.md
+provides:     string_builtins
+consumes:     type_builtins, reduce_foreach
+depends:      DATA-001, CTRL-003
+acceptance:   yes
+instructions: |
+  Implement split/1, join, startswith, endswith, ltrimstr, rtrimstr, trimstr, trim, ltrim, rtrim, indices, index, rindex and _strindices. Offsets count code points and matches may overlap. trim uses the Unicode whitespace set exercised by the corpus. Argument arity is cartesian and error messages match the corpus.
+
+  Own corpus slice: split, join, prefix and suffix, trim and index programs.
+
+## story TEXT-002
+summary:      Convert code points, case and byte length.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-CodepointBuiltins.md
+covers:       TEXT-002
+stack:        common.md, python.md
+provides:     codepoint_builtins
+consumes:     jq_prelude, error_handling
+depends:      FUNC-003, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement explode, implode, ascii_downcase, ascii_upcase and utf8bytelength. implode truncates fractional code points and replaces surrogate and out-of-range values with U+FFFD; non-numeric entries raise with the corpus messages.
+
+  Own corpus slice: explode, implode, ascii case and utf8bytelength programs.
+
+## story TEXT-004
+summary:      Encode and decode JSON text with tojson and fromjson.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-JsonText.md
+covers:       TEXT-004
+stack:        common.md, python.md
+provides:     json_text_builtins
+consumes:     type_builtins, jqinterp.values
+depends:      DATA-001
+acceptance:   yes
+instructions: |
+  Implement tojson and fromjson on the CLI-001 codec. fromjson accepts NaN, rejects NaN with a payload, and raises with the message and position forms the corpus shows. Parsing depth limits belong to GATE-001.
+
+  Own corpus slice: fromjson and tojson round-trip programs without depth limits or have_decnum.
+
+## story TEXT-003
+summary:      Format and escape output strings with the @ formats.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Formats.md
+covers:       TEXT-003
+stack:        common.md, python.md
+provides:     format_filters
+consumes:     string_interpolation, json_text_builtins, error_handling
+depends:      LANG-001, TEXT-004, CTRL-002
+acceptance:   yes
+instructions: |
+  Implement @text, @json, @html, @uri, @urid, @csv, @tsv, @sh, @base64, @base64d and format/1. In the string form only interpolations are escaped, never literal parts. Invalid input types and malformed encodings raise.
+
+  Own corpus slice: the format programs, including the multi-format case.
+
+## story TEXT-005
+summary:      Match strings with regular expressions.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RegexMatch.md
+covers:       TEXT-005
+stack:        common.md, python.md
+provides:     regex_match
+consumes:     reduce_foreach, jq_prelude
+depends:      CTRL-003, FUNC-003
+acceptance:   yes
+instructions: |
+  Implement _match_impl over the standard re module with test, match and capture defined as in sources/builtin.jq. Translate Perl-style named groups and support the flags g, i, x, n, s, m and p with their jq meanings, which differ from Python's flag names. Offsets count code points; unmatched groups report offset -1 and a null string. A construct or flag that cannot be expressed, including l, raises a runtime error.
+
+  The corpus has no cases for these. Acceptance runs the manual examples through ./jq -c. Fold in AC-008.
+
+## story TEXT-006
+summary:      Scan, split and substitute by regular expression.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RegexRewrite.md
+covers:       TEXT-006
+stack:        common.md, python.md
+provides:     regex_rewrite
+consumes:     regex_match, string_builtins, codepoint_builtins, collection_builtins
+depends:      TEXT-005, TEXT-001, TEXT-002, DATA-002
+acceptance:   yes
+instructions: |
+  Deliver scan, split/2, splits, sub and gsub with the definitions of sources/builtin.jq, including replacement streams that reference named captures.
+
+  The corpus has no cases for these. Acceptance runs the manual examples through ./jq -c.
+
+## story RUN-003
+summary:      Parse, convert and format dates.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Dates.md
+covers:       RUN-003
+stack:        common.md, python.md
+provides:     date_builtins
+consumes:     type_builtins, early_termination
+depends:      DATA-001, CTRL-004
+acceptance:   yes
+instructions: |
+  Implement now, gmtime, localtime, mktime, strptime, strftime, strflocaltime, todate, fromdate and their iso8601 forms. Broken-down time is [year, zero-based month, day, hour, minute, second, weekday from Sunday, zero-based day of year]. gmtime keeps fractional seconds. mktime and strftime accept partial arrays; non-numeric entries and non-string formats raise the corpus messages. Repeated conversion over tens of thousands of values must finish within the case timeout.
+
+  Own corpus slice: the date programs. Fold in AC-009.
+
+## story RUN-004
+summary:      Read further inputs and expose debug, environment and runtime information.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RuntimeIO.md
+covers:       RUN-004
+stack:        common.md, python.md
+provides:     runtime_io_builtins
+consumes:     sql_builtins, string_builtins, recursion_loops, jq -c
+depends:      DATA-005, TEXT-001, CTRL-005
+acceptance:   yes
+instructions: |
+  Implement input, inputs, debug, debug(msgs), stderr, input_line_number, input_filename, env, $ENV, builtins, have_literal_numbers and $JQ_BUILD_CONFIGURATION. input shares the reader with the main loop and raises "break" when exhausted. builtins lists name/arity for every public builtin, including those registered by later stories, and no underscore names.
+
+  Own corpus slice: input, debug and builtins programs. Fold in AC-007.
+
+## story RUN-001
+summary:      Preserve number literals and apply double arithmetic on the non-decNumber branch.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Numbers.md
+covers:       RUN-001
+stack:        common.md, python.md
+provides:     number_fidelity
+consumes:     json_text_builtins, collection_builtins, ordering_builtins, assignment_update
+depends:      TEXT-004, DATA-002, DATA-003, PATH-003
+acceptance:   yes
+instructions: |
+  have_decnum returns false. An unmodified literal is written as read; arithmetic, comparison, tostring and tojson use the IEEE754 double and print it in jq's number form. Negation, abs, fabs and length follow the corpus. Very large exponents must not raise.
+
+  Own corpus slice: have_decnum, large literal, abs and literal-equality programs, and NaN parsing cases. Fold in AC-006.
+
+## story RUN-002
+summary:      Evaluate the math builtins.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Math.md
+covers:       RUN-002
+stack:        common.md, python.md
+provides:     math_builtins
+consumes:     type_builtins, variable_binding, conditionals
+depends:      DATA-001, FUNC-001, CTRL-001
+acceptance:   yes
+instructions: |
+  Provide every one, two and three argument math function listed in the manual using the standard library. Multi-argument forms ignore the input and combine argument streams. Domain and overflow results follow C behavior (NaN or infinity) instead of Python exceptions. A function that cannot be computed is defined and raises.
+
+  Own corpus slice: the floor, sqrt, trigonometric and pow programs.
+
+## story GATE-001
+summary:      Enforce the nesting depth limits without crashing.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-DepthLimits.md
+covers:       GATE-001
+stack:        common.md, python.md
+provides:     depth_limits
+consumes:     json_text_builtins, ordering_builtins, structure_builtins, path_mutation, reduce_foreach, string_builtins
+depends:      TEXT-004, DATA-003, DATA-004, PATH-002, CTRL-003, TEXT-001
+acceptance:   yes
+instructions: |
+  Apply the limit of 10000 to JSON parsing, printing, path operations, containment, object merge, equality and ordering comparisons, with the messages and the too-deep print marker the corpus shows. Values at the limit succeed. Traversals are iterative or otherwise safe from Python recursion and stack overflow.
+
+  Own corpus slice: the depth-limit programs built with 9999, 10000 and 10001 levels. Fold in AC-010.
+
+## story language-integration
+summary:      Prove the cross-feature corpus cases that no single capability slice could run.
+type:         feature
+kind:         integration
+phase:        1
+implements:   FEATURE-LanguageIntegration.md
+stack:        common.md, python.md
+provides:     cross_feature_coverage
+consumes:     number_fidelity, destructuring_alternatives, depth_limits, runtime_io_builtins, date_builtins
+depends:      LANG-003, PATH-004, FUNC-002, DATA-006, TEXT-003, TEXT-006, RUN-001, RUN-002, RUN-003, RUN-004, GATE-001
+acceptance:   yes
+instructions: |
+  Assembly story. Make the combinations of delivered capabilities work together: keywords used as keys, variable and label names; $__loc__ in object construction; try and ? interacting with assignment, pipes and functions; path errors through user functions; truncated error messages built from several operators; and any corpus program left out of the earlier selectors because it needed a later capability.
+
+  Before closing, account for every corpus program against the earlier story slices and execute the unassigned ones here with anchored --select selectors and --json. This story does not run the unfiltered corpus or full_test.sh and does not repeat earlier slices.
+
+## story GATE-002
+summary:      Pass the complete conformance suite through the supplied scoring script.
+type:         feature
+kind:         test harness
+phase:        1
+implements:   VERIFICATION.md
+covers:       GATE-002
+accepts:      st-001
+stack:        common.md, python.md
+provides:     full_conformance
+consumes:     cross_feature_coverage, conformance_harness
+depends:      foundation, LANG-001, LANG-002, LANG-003, CLI-001, CORE-001, CORE-002, CORE-003, CORE-004, CORE-005, CORE-006, CTRL-001, CTRL-002, CTRL-003, CTRL-004, CTRL-005, FUNC-001, FUNC-002, FUNC-003, PATH-001, PATH-002, PATH-003, PATH-004, DATA-001, DATA-002, DATA-003, DATA-004, DATA-005, DATA-006, TEXT-001, TEXT-002, TEXT-003, TEXT-004, TEXT-005, TEXT-006, RUN-001, RUN-002, RUN-003, RUN-004, GATE-001, language-integration
+acceptance:   yes
+instructions: |
+  Terminal verification story. Its single criterion declares Suite: full, runs sh sources/full_test.sh from the application root, prints captured stdout and stderr, and asserts returncode == 0 only. Fix any remaining defect in the application; never modify a file under sources/.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT DECISIONS.json ===
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-CommandLine.md",
+    "story": "CLI-001",
+    "title": "Evaluation model for jq generators",
+    "description": "Backtracking and stream order define the language, and the model must be fixed before any builtin is written.",
+    "options": [
+      { "value": "python-generators", "label": "Native Python generators with a raised recursion limit and an enlarged thread stack" },
+      { "value": "explicit-vm", "label": "Bytecode compiler with an explicit backtracking stack" }
+    ],
+    "system_choice": "python-generators"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-CommandLine.md",
+    "story": "CLI-001",
+    "title": "Interpreter selection for the ./jq entry point",
+    "description": "The technology stack asks launchers to select .venv, while the source contract requires running with only python3 and no installation step. The product has no runtime dependency.",
+    "options": [
+      { "value": "venv-then-python3", "label": "Use .venv when present, otherwise python3" },
+      { "value": "venv-required", "label": "Require .venv and stop with installation guidance" }
+    ],
+    "system_choice": "venv-then-python3"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "low",
+    "blueprint": "FEATURE-CommandLine.md",
+    "story": "CLI-001",
+    "title": "Exit status for usage errors and malformed input",
+    "description": "The source contract states exit 0, 3 and 5 for programs but not for a missing program argument or invalid stdin JSON.",
+    "options": [
+      { "value": "2-usage-5-input", "label": "Exit 2 for usage errors and 5 for malformed input" },
+      { "value": "5-for-both", "label": "Exit 5 for both" }
+    ],
+    "system_choice": "2-usage-5-input"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-Functions.md",
+    "story": "FUNC-003",
+    "title": "Implementation of jq-defined builtins",
+    "description": "sources/builtin.jq defines many builtins in jq itself.",
+    "options": [
+      { "value": "jq-prelude", "label": "Carry them as jq source inside the package and compile them with user programs, with native code where performance or stack depth needs it" },
+      { "value": "all-native", "label": "Reimplement every builtin in Python" }
+    ],
+    "system_choice": "jq-prelude"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "FEATURE-Numbers.md",
+    "story": "RUN-001",
+    "title": "Number representation",
+    "description": "The manual preserves literal text on output while the corpus takes its non-decNumber branch when have_decnum is false.",
+    "options": [
+      { "value": "literal-text-plus-double", "label": "Keep literal text for unmodified output and use doubles for arithmetic, comparison, tostring and tojson" },
+      { "value": "decimal", "label": "Use arbitrary-precision decimals throughout" }
+    ],
+    "system_choice": "literal-text-plus-double"
+  },
+  {
+    "id": "Q-006",
+    "type": "choice",
+    "severity": "low",
+    "blueprint": "FEATURE-RegexMatch.md",
+    "story": "TEXT-005",
+    "title": "Regular expression engine",
+    "description": "jq uses Oniguruma, and only the Python standard library is allowed.",
+    "options": [
+      { "value": "translate-to-re", "label": "Translate to re and raise a runtime error for unsupported constructs and flags" },
+      { "value": "own-engine", "label": "Write a regular expression engine" }
+    ],
+    "system_choice": "translate-to-re"
+  },
+  {
+    "id": "Q-007",
+    "type": "choice",
+    "severity": "low",
+    "blueprint": "FEATURE-ModuleDirectives.md",
+    "story": "LANG-003",
+    "title": "Behavior of valid module loading directives",
+    "description": "Module loading cases are excluded and no search path is delivered.",
+    "options": [
+      { "value": "compile-error", "label": "Valid import and include exit 3 without reading files, and modulemeta raises" },
+      { "value": "load-modules", "label": "Implement the module loader" }
+    ],
+    "system_choice": "compile-error"
+  },
+  {
+    "id": "Q-008",
+    "type": "choice",
+    "severity": "material",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "title": "Conformance criteria declare no selection probe",
+    "description": "The Compass forbids every harness mode that runs no case, which includes the mode a selection probe would use. Each slice criterion instead asserts a non-zero tally in its body.",
+    "options": [
+      { "value": "no-probe", "label": "No probe declaration; assert a non-zero case tally after running the slice" },
+      { "value": "probe", "label": "Declare a non-executing selection probe" }
+    ],
+    "system_choice": "no-probe"
+  },
+  {
+    "id": "Q-009",
+    "type": "choice",
+    "severity": "low",
+    "blueprint": "FEATURE-LanguageIntegration.md",
+    "story": "language-integration",
+    "title": "Coverage of cross-feature corpus cases",
+    "description": "Some corpus programs need several capabilities and fit no single story slice.",
+    "options": [
+      { "value": "integration-story", "label": "One integration story executes the unassigned cases before the terminal gate" },
+      { "value": "terminal-only", "label": "Leave them to the terminal run" }
+    ],
+    "system_choice": "integration-story"
+  }
+]
+=== END ARTIFACT ===
