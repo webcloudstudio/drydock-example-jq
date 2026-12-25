@@ -1,0 +1,324 @@
+<requirement name="identity-filter" stories="CORE-001,HARN-002">
+The absolute simplest filter is `.` .  This filter takes its
+input and produces the same value as output.  That is, this
+is the identity operator.
+</requirement>
+<requirement name="object-field-access" stories="CORE-002">
+The simplest *useful* filter has the form `.foo`. When given a
+JSON object (aka dictionary or hash) as input, `.foo` produces
+the value at the key "foo" if the key is present, or null otherwise.
+</requirement>
+<requirement name="optional-field-access" stories="FLOW-002,CORE-002">
+Just like `.foo`, but does not output an error when `.` is not an
+object.
+</requirement>
+<requirement name="array-index" stories="CORE-002">
+When the index value is an integer, `.[<number>]` can index
+arrays.  Arrays are zero-based, so `.[2]` returns the third
+element.
+</requirement>
+<requirement name="array-slice" stories="CORE-002">
+The `.[<number>:<number>]` syntax can be used to return a
+subarray of an array or substring of a string. The array
+returned by `.[10:15]` will be of length 5, containing the
+elements from index 10 (inclusive) to index 15 (exclusive).
+</requirement>
+<requirement name="value-iterator" stories="CORE-002">
+If you use the `.[index]` syntax, but omit the index
+entirely, it will return *all* of the elements of an
+array.
+</requirement>
+<requirement name="comma-generator" stories="CORE-001">
+If two filters are separated by a comma, then the
+same input will be fed into both and the two filters' output
+value streams will be concatenated in order: first, all of the
+outputs produced by the left expression, and then all of the
+outputs produced by the right.
+</requirement>
+<requirement name="pipe-operator" stories="CORE-001">
+The | operator combines two filters by feeding the output(s) of
+the one on the left into the input of the one on the right.
+</requirement>
+<requirement name="array-construction" stories="CORE-001">
+As in JSON, `[]` is used to construct arrays, as in
+`[1,2,3]`. The elements of the arrays can be any jq
+expression, including a pipeline.
+</requirement>
+<requirement name="object-construction" stories="CORE-003">
+Like JSON, `{}` is for constructing objects (aka
+dictionaries or hashes), as in: `{"a": 42, "b": 17}`.
+</requirement>
+<requirement name="recursive-descent" stories="CORE-002">
+Recursively descends `.`, producing every value.
+</requirement>
+<requirement name="arithmetic-operators" stories="CORE-004">
+Some jq operators (for instance, `+`) do different things
+depending on the type of their arguments (arrays, numbers,
+etc.).
+</requirement>
+<requirement name="string-interpolation" stories="CORE-006">
+Inside a string, you can put an expression inside parens
+after a backslash. Whatever the expression returns will be
+interpolated into the string.
+</requirement>
+<requirement name="equality-comparison" stories="CORE-005">
+The expression 'a == b' will produce 'true' if the results of evaluating
+a and b are equal (that is, if they represent equivalent JSON values) and
+'false' otherwise.
+</requirement>
+<requirement name="if-then-else" stories="FLOW-001">
+`if A then B else C end` will act the same as `B` if `A`
+produces a value other than false or null, but act the same
+as `C` otherwise.
+</requirement>
+<requirement name="boolean-operators" stories="CORE-005">
+jq supports the normal Boolean operators `and`, `or`, `not`.
+</requirement>
+<requirement name="alternative-operator" stories="CORE-005">
+The `//` operator produces all the values of its left-hand
+side that are neither `false` nor `null`. If the
+left-hand side produces no values other than `false` or
+`null`, then `//` produces all the values of its right-hand
+side.
+</requirement>
+<requirement name="try-catch" stories="FLOW-002">
+Errors can be caught by using `try EXP catch EXP`.
+</requirement>
+<requirement name="error-suppression" stories="FLOW-002">
+The `?` operator, used as `EXP?`, is shorthand for `try EXP`.
+</requirement>
+<requirement name="variable-binding" stories="FUNC-002">
+jq lets you define variables using `expression as $variable`.
+</requirement>
+<requirement name="destructuring" stories="FUNC-002">
+Multiple variables may be declared using a single `as` expression by
+providing a pattern that matches the structure of the input
+(this is known as "destructuring"):
+</requirement>
+<requirement name="destructuring-alternatives" stories="FUNC-003">
+The destructuring alternative operator provides a concise mechanism
+for destructuring an input that can take one of several forms.
+</requirement>
+<requirement name="function-definition" stories="FUNC-001">
+You can give a filter a name using "def" syntax:
+</requirement>
+<requirement name="label-break" stories="FLOW-004">
+The `break $label_name` expression will cause the program to
+act as though the nearest (to the left) `label $label_name`
+produced `empty`.
+</requirement>
+<requirement name="reduce-operator" stories="FLOW-003">
+The `reduce` syntax allows you to combine all of the results of
+an expression by accumulating them into a single answer.
+</requirement>
+<requirement name="foreach-operator" stories="FLOW-003">
+The `foreach` syntax is similar to `reduce`, but intended to
+allow the construction of `limit` and reducers that produce
+intermediate results.
+</requirement>
+<requirement name="range-builtin" stories="FLOW-005">
+The `range` function produces a range of numbers. `range(4; 10)`
+produces 6 numbers, from 4 (inclusive) to 10 (exclusive).
+</requirement>
+<requirement name="while-until-repeat" stories="FLOW-005">
+The `while(cond; update)` function allows you to repeatedly
+apply an update to `.` until `cond` is false.
+</requirement>
+<requirement name="recurse-builtin" stories="FLOW-005">
+The `recurse(f)` function allows you to search through a
+recursive structure, and extract interesting data from all
+levels.
+</requirement>
+<requirement name="type-builtin" stories="BLTN-001">
+The `type` function returns the type of its argument as a
+string, which is one of null, boolean, number, string, array
+or object.
+</requirement>
+<requirement name="length-builtin" stories="BLTN-001">
+The builtin function `length` gets the length of various
+different types of value.
+</requirement>
+<requirement name="keys-builtin" stories="BLTN-001">
+The builtin function `keys`, when given an object, returns
+its keys in an array.
+</requirement>
+<requirement name="has-builtin" stories="BLTN-001">
+The builtin function `has` returns whether the input object
+has the given key, or the input array has an element at the
+given index.
+</requirement>
+<requirement name="contains-builtin" stories="BLTN-001">
+The filter `contains(b)` will produce true if b is
+completely contained within the input.
+</requirement>
+<requirement name="sort-builtin" stories="BLTN-003">
+The `sort` functions sorts its input, which must be an
+array.
+</requirement>
+<requirement name="group-by-builtin" stories="BLTN-003">
+`group_by(.foo)` takes as input an array, groups the
+elements having the same `.foo` field into separate arrays,
+and produces all of these arrays as elements of a larger
+array, sorted by the value of the `.foo` field.
+</requirement>
+<requirement name="unique-builtin" stories="BLTN-003">
+The `unique` function takes as input an array and produces
+an array of the same elements, in sorted order, with
+duplicates removed.
+</requirement>
+<requirement name="min-max-builtin" stories="BLTN-003">
+Find the minimum or maximum element of the input array.
+</requirement>
+<requirement name="bsearch-builtin" stories="BLTN-003">
+`bsearch(x)` conducts a binary search for x in the input
+array.
+</requirement>
+<requirement name="indices-builtin" stories="BLTN-005">
+Outputs an array containing the indices in `.` where `s`
+occurs.
+</requirement>
+<requirement name="index-rindex-builtin" stories="BLTN-005">
+Outputs the index of the first (`index`) or last (`rindex`)
+occurrence of `s` in the input.
+</requirement>
+<requirement name="string-split-join" stories="BLTN-004">
+Splits an input string on the separator argument.
+</requirement>
+<requirement name="string-trim" stories="BLTN-004">
+`trim` trims both leading and trailing whitespace.
+</requirement>
+<requirement name="string-affix" stories="BLTN-004">
+Outputs `true` if . starts with the given string argument.
+</requirement>
+<requirement name="tonumber-builtin" stories="BLTN-006">
+The `tonumber` function parses its input as a number. It
+will convert correctly-formatted strings to their numeric
+equivalent, leave numbers alone, and give an error on all other input.
+</requirement>
+<requirement name="tostring-builtin" stories="BLTN-006">
+The `tostring` function prints its input as a
+string. Strings are left unchanged, and all other values are
+JSON-encoded.
+</requirement>
+<requirement name="json-encode-decode" stories="BLTN-006,JSON-002">
+The `tojson` and `fromjson` builtins dump values as JSON texts
+or parse JSON texts into values, respectively.
+</requirement>
+<requirement name="math-builtins" stories="BLTN-007">
+C math functions that take a single input argument (e.g., `sin()`) are available as
+zero-argument jq functions.
+</requirement>
+<requirement name="special-number-predicates" stories="BLTN-007">
+The `isinfinite` builtin returns `true`
+if its input is infinite. The `isnan` builtin returns `true`
+if its input is a NaN.
+</requirement>
+<requirement name="format-strings" stories="BLTN-008">
+The `@foo` syntax is used to format and escape strings,
+which is useful for building URLs, documents in a language
+like HTML or XML, and so forth.
+</requirement>
+<requirement name="regex-test-match" stories="BLTN-009">
+Like `match`, but does not return match objects, only `true` or `false`
+for whether or not the regex matches the input.
+</requirement>
+<requirement name="regex-scan" stories="BLTN-009">
+Emit a stream of the non-overlapping substrings of the input
+that match the regex in accordance with the flags, if any
+have been specified.
+</requirement>
+<requirement name="regex-split-sub" stories="BLTN-010">
+Splits an input string on each regex match.
+</requirement>
+<requirement name="regex-substitute" stories="BLTN-010">
+Emit the string obtained by replacing the first match of
+regex in the input string with `tostring`, after
+interpolation.
+</requirement>
+<requirement name="date-parse-format" stories="BLTN-011">
+The `fromdateiso8601` builtin parses datetimes in the ISO 8601
+format to a number of seconds since the Unix epoch
+(1970-01-01T00:00:00Z).
+</requirement>
+<requirement name="input-builtins" stories="BLTN-014">
+`input` outputs one new input.
+</requirement>
+<requirement name="streaming-form" stories="BLTN-012">
+The `tostream` builtin outputs the streamed form of its input.
+</requirement>
+<requirement name="truncate-stream" stories="BLTN-012">
+Consumes a number as input and truncates the corresponding
+number of path elements from the left of the outputs of the
+given streaming expression.
+</requirement>
+<requirement name="path-expressions" stories="PATH-001">
+Outputs array representations of the given path expression
+in `.`.
+</requirement>
+<requirement name="path-builtins" stories="PATH-001">
+The builtin function `getpath` outputs the values in `.` found
+at each path in `PATHS`.
+</requirement>
+<requirement name="assignment-operators" stories="PATH-002">
+All the assignment operators in jq have path expressions on the
+left-hand side (LHS).
+</requirement>
+<requirement name="update-assignment" stories="PATH-002">
+This is the "update" operator `|=`.
+</requirement>
+<requirement name="plain-assignment" stories="PATH-002">
+This is the plain assignment operator.
+</requirement>
+<requirement name="sql-operators" stories="BLTN-013">
+jq provides a few SQL-style operators.
+</requirement>
+<requirement name="regex-capture" stories="BLTN-009">
+Collects the named captures in a JSON object, with the name
+of each capture as the key, and the matched string as the
+corresponding value.
+</requirement>
+<requirement name="entries-builtins" stories="BLTN-002">
+These functions convert between an object and an array of
+key-value pairs.
+</requirement>
+<requirement name="transform-collections" stories="BLTN-002">
+`map(f)` is equivalent to `[.[] | f]` and
+`map_values(f)` is equivalent to `.[] |= f`.
+</requirement>
+<requirement name="select-builtin" stories="BLTN-002">
+The function `select(f)` produces its input unchanged if
+`f` returns true for that input, and produces no output
+otherwise.
+</requirement>
+<requirement name="empty-builtin" stories="FLOW-004">
+`empty` returns no results. None at all. Not even `null`.
+</requirement>
+<requirement name="isempty-limit-first" stories="FLOW-004">
+Returns true if `exp` produces no outputs, false otherwise.
+</requirement>
+<requirement name="reject-invalid-programs" stories="LANG-003">
+Reject invalid programs at compile time with exit status 3.
+</requirement>
+<requirement name="depth-limits" stories="ROBUST-001">
+Enforce nesting-depth limits without crashing.
+</requirement>
+<requirement name="document-cli" stories="DLVR-001">
+Document the command-line interface.
+</requirement>
+<requirement name="verify-conformance" stories="DLVR-002">
+Verify complete conformance with the supplied scoring script.
+</requirement>
+<requirement name="cross-construct" stories="cross-construct-conformance">
+Run the corpus cases that combine constructs from several stories.
+</requirement>
+<requirement name="lexing" stories="LANG-001,LANG-002">
+Tokenize jq programs.
+</requirement>
+<requirement name="json-input" stories="JSON-001">
+Decode the stream of JSON values on standard input.
+</requirement>
+<requirement name="number-representation" stories="JSON-002">
+Represent jq numbers and encode values as compact JSON.
+</requirement>
+<unattached story="foundation"/>
+<unattached story="HARN-001"/>

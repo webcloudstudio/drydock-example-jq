@@ -1,0 +1,691 @@
+=== BEGIN ARTIFACT FEATURE-Arithmetic.md ===
+# FEATURE: Arithmetic
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Binary arithmetic operators and unary negation with jq's per-type rules and error messages. |
+| Depends On  | FEATURE-ObjectConstruction.md |
+| Provides    | jqi.ops.arithmetic, jqi.errors.describe |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `+`, `-`, `*`, `/`, `%` and unary `-` in module `jqi.ops.arithmetic`, and publish `jqi.errors.describe`, which renders an operand inside an error message. Numbers are computed as IEEE754 doubles.
+
+## Operand Evaluation Order
+
+For `L op R`, both operands receive the same input. The right generator `R` is the outer loop and the left generator `L` is the inner loop: for each output `b` of `R`, run `L` again and yield `a op b` for each output `a`. So `(10,20) - (1,2)` yields `9, 19, 8, 18`.
+
+## Type Rules
+
+| Operator | Operands | Result |
+|---|---|---|
+| `+` | either side `null` | the other value |
+| `+` | numbers | sum |
+| `+` | strings | concatenation |
+| `+` | arrays | concatenation |
+| `+` | objects | shallow merge; the right side wins on a shared key |
+| `-` | numbers | difference |
+| `-` | arrays | the left array without any element equal to an element of the right array, order kept |
+| `*` | numbers | product |
+| `*` | string and number, in either order | string repetition |
+| `*` | objects | recursive merge: where both values for a key are objects, merge them; otherwise the right side wins |
+| `/` | numbers | quotient; a zero divisor raises |
+| `/` | strings | the left string split on the right string |
+| `%` | numbers | integer remainder |
+| unary `-` | number | negated value |
+
+Every other combination raises.
+
+- **String repetition.** A NaN or negative count yields `null`. Otherwise the count is truncated toward zero, so `0.5` yields `""`. If the UTF-8 byte length of the string times the count is 2147483647 or more, raise `Repeat string result too long` without allocating. An empty string repeated any number of times is `""`.
+- **String division.** An empty left string yields `[]`. An empty separator splits the left string into its codepoints. Otherwise every occurrence separates, and empty fields are kept.
+- **Remainder.** If either operand is NaN the result is NaN. Otherwise convert each operand to a signed 64-bit integer, truncating toward zero and saturating at the limits, so infinities become the limits. A converted divisor of `0` raises, a divisor of `-1` yields `0`, and otherwise the result takes the sign of the dividend, as in C.
+- **Overflow.** A result too large for a double is an infinity, not an internal failure.
+
+## Errors
+
+All errors are `jqi.errors.JqError` carrying a string value. `X` and `Y` below are `describe` of the left and right operands.
+
+| Condition | Message |
+|---|---|
+| unsupported `+` | `X and Y cannot be added` |
+| unsupported `-` | `X and Y cannot be subtracted` |
+| unsupported `*` | `X and Y cannot be multiplied` |
+| unsupported `/` | `X and Y cannot be divided` |
+| zero divisor in `/` | `X and Y cannot be divided because the divisor is zero` |
+| unsupported `%` | `X and Y cannot be divided (remainder)` |
+| zero divisor in `%` | `X and Y cannot be divided (remainder) because the divisor is zero` |
+| unary `-` on a non-number | `X cannot be negated` |
+
+## The `describe` Helper
+
+`jqi.errors.describe(value) -> str` returns the jq type name, a space, and a parenthesized dump of the value, for example `number (0)`.
+
+- The dump is compact JSON. Numbers use the double form that `tojson` uses, never the preserved source literal.
+- A dump of at most 29 UTF-8 bytes is used whole.
+- A longer dump is cut to the longest prefix of whole codepoints that fits the byte budget, followed by `...`. For a string, array or object the budget is 25 bytes and the closing `"`, `]` or `}` follows the `...`. For any other value the budget is 26 bytes.
+
+Later stories use this helper for every message that embeds a value.
+
+## Deferred Coverage
+
+Corpus cases that need variables, `try`, `nan`, `infinite` or other builtins run in the stories that add them.
+
+## Programmatic Acceptance
+
+=== AC core-004-corpus ===
+Intent: The corpus arithmetic cases that need only earlier constructs produce the specified streams.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^(?:"
+    r"1\+1|2-1|2-\(-1\)|1e\+0\+0\.001e3|\.\+4|\.\+null|null\+\.|\.a\+\.b"
+    r'|\[1,2,3\] \+ \[\.\]|\{"a":1\} \+ \{"b":2\} \+ \{"c":3\}'
+    r'|"asdf" \+ "jkl;" \+ \. \+ \. \+ \.|"\\u0000\\u0020\\u0000" \+ \.'
+    r"|42 - \.|\[1,2,3,4,1\] - \[\.,3\]|\[10 \* 20, 20 / \.\]|1 \+ 2 \* 2 \+ 10 / 2"
+    r"|\[16 / 4 / 2, 16 / 4 \* 2, 16 - 4 - 2, 16 - 4 \+ 2\]"
+    r"|1e-19 \+ 1e-20 - 5e-21|1 / 1e-17|25 % 7|49732 % 472|\(\[1,2\] \+ \[4,5\]\)"
+    r"|\[\.\[\] % 7\]"
+    r'|\{"k": \{"a": 1, "b": 2\}\} \* \.'
+    r'|\{"k": \{"a": 1, "b": 2\}, "hello": \{"x": 1\}\} \* \.'
+    r'|\{"k": \{"a": 1, "b": 2\}, "hello": 1\} \* \.'
+    r'|\{"a": \{"b": 1\}, "c": \{"d": 2\}, "e": 5\} \* \.'
+    r'|\[\.\[\] \* 3\]|\[\.\[\] \* "abc"\]'
+    r"|\. \* 100000 \| \[\.\[:10\],\.\[-10:\]\]|\. \* 1000000000"
+    r'|\[\.\[\] / ","\]|\[\.\[\] / ", "\]'
+    r")$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC core-004-corpus ===
+
+=== AC core-004-order-and-types ===
+Intent: The right operand is the outer loop, remainder follows the dividend's sign, and division and difference follow the per-type rules.
+
+import json
+import math
+import subprocess
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0, result.returncode
+    return json.loads(result.stdout)
+
+
+left, right = [10, 20], [1, 2]
+observed = run("[(.[0][]) - (.[1][])]", [left, right])
+assert observed == [a - b for b in right for a in left], observed
+
+for a, b in [(-7, 3), (7, -3), (-7, -3)]:
+    observed = run(".[0] % .[1]", [a, b])
+    assert observed == int(math.fmod(a, b)), (a, b, observed)
+
+text, separator = "a,b,,c", ","
+observed = run(".[0] / .[1]", [text, separator])
+assert observed == text.split(separator), observed
+assert run(". / \",\"", "") == []
+
+items, removed = [1, 2, 3, 2, 1], [2]
+observed = run(".[0] - .[1]", [items, removed])
+assert observed == [x for x in items if x not in removed], observed
+=== END AC core-004-order-and-types ===
+
+=== AC core-004-runtime-errors ===
+Intent: Unsupported operands, zero divisors and oversized repetition exit 5, and earlier output stays written.
+
+import json
+import subprocess
+
+cases = [
+    ("1 / .", 0),
+    ("1 % .", 0),
+    ("{} - 1", None),
+    (". * null", 1),
+    ("-.", "a"),
+    (". * 1000000000", "abc"),
+]
+for program, value in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout[:200], result.stderr)
+    assert result.returncode == 5, (program, result.returncode)
+    assert result.stdout == "", program
+
+result = subprocess.run(
+    ["./jq", "-c", "1, (1 / .)"], input="0", capture_output=True, text=True
+)
+print(result.returncode, result.stdout, result.stderr)
+assert result.returncode == 5, result.returncode
+assert [json.loads(line) for line in result.stdout.splitlines()] == [1]
+=== END AC core-004-runtime-errors ===
+
+=== AC core-004-describe ===
+Intent: The operand dump is kept whole when short and cut on a UTF-8 byte budget at a codepoint boundary when long.
+
+from jqi.errors import describe
+
+short = "abc"
+text = describe(short)
+assert short in text and "..." not in text, ascii(text)
+
+long_ascii = "a" * 40
+text = describe(long_ascii)
+assert "a" * 24 in text and "a" * 25 not in text, ascii(text)
+assert "..." in text, ascii(text)
+
+wide = "x" * 4 + "\u2606" * 8
+text = describe(wide)
+assert "x" * 4 + "\u2606" * 6 in text, ascii(text)
+assert "\u2606" * 7 not in text, ascii(text)
+=== END AC core-004-describe ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never convert between types implicitly.
+- Keep compile failures at exit 3 and runtime errors at exit 5. A zero divisor in constant operands, such as `1/0`, is a runtime error.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-ComparisonLogic.md ===
+# FEATURE: Comparison and Logic
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | jq's total order, equality, comparison, boolean and alternative operators. |
+| Depends On  | FEATURE-Arithmetic.md |
+| Provides    | jqi.ops.compare |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `==`, `!=`, `<`, `>`, `<=`, `>=`, `and`, `or`, `not` and `//` in module `jqi.ops.compare`. The same module publishes the ordering, equality and truthiness functions that later stories reuse.
+
+## Total Order and Equality
+
+The order is `null` < `false` < `true` < numbers < strings < arrays < objects.
+
+- Numbers compare as doubles. NaN orders below every other number and is never equal to any value, including itself.
+- Strings compare by codepoint.
+- Arrays compare element by element; a proper prefix orders first.
+- Objects compare first by their sorted key arrays, then by value, key by key in sorted key order.
+- Equality is structural and ignores object key order. A boolean never equals a number, at any depth.
+
+## Operators
+
+- Comparison operators return booleans. Like arithmetic, the right operand generator is the outer loop.
+- `and` and `or` treat `false` and `null` as false and every other value as true, and return only booleans. The left operand is the outer loop. The right operand is evaluated only when the left output does not decide the result.
+- `not` is a zero-argument builtin that returns the boolean negation of its input's truthiness.
+- `a // b` yields every output of `a` that is neither `false` nor `null`, as each is produced. Only when there were none does it yield all outputs of `b`. An error raised by `a` propagates.
+
+## Large Numbers
+
+This story also runs the large-number corpus cases of FEATURE-NumbersAndOutput.md, which need arithmetic and comparison. An unmodified literal is written in its source spelling; a compared or computed value is the double.
+
+## Deferred Coverage
+
+Corpus cases that need variables, functions, `if`, assignment or other builtins run in the stories that add them. The nesting-depth limits for equality and ordering belong to FEATURE-DepthLimits.md.
+
+## Programmatic Acceptance
+
+=== AC core-005-corpus ===
+Intent: The corpus comparison, boolean, alternative and large-number cases produce the specified streams.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^(?:"
+    r"\[\.\[\] \| not\]"
+    r"|\.\[\] \| \[\.\[0\] and \.\[1\], \.\[0\] or \.\[1\]\]"
+    r"|\[10 > 0, 10 > 10, 10 > 20, 10 < 0, 10 < 10, 10 < 20\]"
+    r"|\[10 >= 0, 10 >= 10, 10 >= 20, 10 <= 0, 10 <= 10, 10 <= 20\]"
+    r"|\[ 10 == 10, 10 != 10, 10 != 11, 10 == 11\]"
+    r'|\["hello" == "hello", "hello" != "hello", "hello" == "world", "hello" != "world" \]'
+    r"|\[\[1,2,3\] == \[1,2,3\], .*"
+    r'|\[\{"foo":42\} == .*'
+    r'|\[\{"foo":\[1,2,\{"bar":18\},"world"\]\} == .*'
+    r"|\{x: 1 \+ 2, y: false or true, z: null // 3\}"
+    r"|\[\.\[\] \| \[\.foo\[\] // \.bar\]\]"
+    r"|9E999999999, .*|5E500000000 > .*|\(1e999999999, 10e999999999\) > .*"
+    r"|1e-19 \+ 1e-20 - 5e-21|1 / 1e-17|\. - 10|\.\[0\] - 10|\.x - 10"
+    r")$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC core-005-corpus ===
+
+=== AC core-005-order-and-streams ===
+Intent: Mixed types follow the total order, booleans differ from numbers, and `//`, `and` and `or` yield the right streams.
+
+import json
+import subprocess
+
+
+def run(program, value=None):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0, result.returncode
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+
+ranked = [None, False, True, 0, "a", [], {}]
+for index in range(len(ranked) - 1):
+    observed = run(".[0] < .[1]", [ranked[index], ranked[index + 1]])
+    assert observed == [True], (index, observed)
+
+assert run(".[0] < .[1]", [{"a": 1}, {"b": 0}]) == [True]
+assert run(".[0] > .[1]", [{"a": 2}, {"a": 1}]) == [True]
+assert run(".[0] == .[1]", [[True], [1]]) == [False]
+assert run("(false, null, 1) // 42") == [1]
+assert run("(false, null, 1) | . // 42") == [42, 42, 1]
+assert run("empty // 42") == [42]
+assert run("(true, true) and (true, false)") == [True, False, True, False]
+assert run("(true, false) or false") == [True, False]
+assert run("false and (1 / 0)") == [False]
+assert run("true or (1 / 0)") == [True]
+=== END AC core-005-order-and-streams ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not use Python `==` where it would equate a boolean with a number.
+- Preserve output order and multiplicity; `//` must not buffer the whole left stream before yielding.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Interpolation.md ===
+# FEATURE: String Interpolation
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Evaluate expressions embedded in string literals, including multi-output ones. |
+| Depends On  | FEATURE-ComparisonLogic.md |
+| Provides    | jqi.ops.interpolate |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate strings containing `\(exp)` in module `jqi.ops.interpolate`, wherever a string is allowed: as a term, an object key, an object-key shorthand, and a field name.
+
+## Behavior
+
+- Each `exp` receives the same input as the whole string.
+- Each output passes through the active format. The default format is `text`: a string is inserted unchanged, and any other value is inserted as compact JSON with numbers in the double form that `tojson` uses.
+- The format is a parameter of the evaluator (a function from value to string), so that FEATURE-Formats.md can supply `@html`, `@uri` and the others.
+- Literal segments are never passed through the format.
+- Multiple outputs form the product in jq's concatenation order, where the later interpolation is the outer loop: `"\(1,2)\(3,4)"` yields `"13"`, `"23"`, `"14"`, `"24"`.
+- An interpolation that yields nothing makes the whole string yield nothing.
+- A shorthand entry such as `{"a$\(1+1)"}` uses the built string as the key and as the field looked up on the input.
+
+## Programmatic Acceptance
+
+=== AC core-006-corpus ===
+Intent: The corpus interpolation cases, as a term and as an object-key shorthand, produce the specified values.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^(?:"inter\\\("pol" \+ "ation"\)"|\{"a",b,"a\$\\\(1\+1\)"\})$'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC core-006-corpus ===
+
+=== AC core-006-format-and-order ===
+Intent: Strings are inserted unchanged, other values as JSON, and the later interpolation is the outer loop.
+
+import json
+import subprocess
+
+
+def run(program, text):
+    result = subprocess.run(["./jq", "-c", program], input=text, capture_output=True, text=True)
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0, result.returncode
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+
+whole = r'"\(.)"'
+value = 'say "hi" now'
+assert run(whole, json.dumps(value)) == [value]
+
+compound = {"a": [1, True, None]}
+observed = run(whole, json.dumps(compound))
+assert json.loads(observed[0]) == compound, observed
+
+assert run(whole, "1.000") == ["1"]
+assert run(r'"\(1,2)-\(3,4)"', "null") == ["1-3", "2-3", "1-4", "2-4"]
+assert run(r'"a\(empty)b"', "null") == []
+=== END AC core-006-format-and-order ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator order and multiplicity.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Conditionals.md ===
+# FEATURE: Conditionals
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Evaluate if, elif, else and end over generator conditions. |
+| Depends On  | FEATURE-ComparisonLogic.md |
+| Provides    | jq-conditionals |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `if A then B elif C then D else E end`.
+
+## Behavior
+
+- The condition receives the conditional's input. For each of its outputs, in order, one branch runs on that same input and all the branch's outputs are yielded before the next condition output is taken.
+- `false` and `null` select the alternative; every other value selects `then`.
+- A condition with no output makes the conditional yield nothing.
+- A missing `else` is identity, including after `elif`.
+- Each `elif` is a nested conditional evaluated only when the preceding condition output was false.
+- Only the selected branch is evaluated.
+- The conditional is transparent to path tracking: the branches can act as path expressions, while the condition is evaluated as an ordinary value. FEATURE-Paths.md verifies this when `path` exists.
+
+## Deferred Coverage
+
+Corpus conditionals that also need `error`, `try`, `?`, variables or builtins run in later stories.
+
+## Programmatic Acceptance
+
+=== AC flow-001-corpus ===
+Intent: The corpus conditional cases that use only earlier constructs produce the specified streams.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^(?:"
+    r"\[\.\[\] \| if \.(?:foo|baz) then .*"
+    r"|\[if (?:1,null,2|empty|1|null|true|false) then .*"
+    r"|\[-if true then 1 else 2 end\]"
+    r"|\{x: if true then 1 else 2 end\}"
+    r"|if true then \[\.\] else \. end \[\]"
+    r")$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC flow-001-corpus ===
+
+=== AC flow-001-truthiness-and-branches ===
+Intent: Only false and null are untrue, a missing else is identity, the untaken branch is not run, and a condition error exits 5.
+
+import json
+import subprocess
+
+
+def run(program, value=None):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+code, out = run('[if (1, null, false, 0, "", []) then "t" else "f" end]')
+assert code == 0
+assert out == [["t", "f", "f", "t", "t", "t"]], out
+
+value = 9
+code, out = run("if false then 1 elif null then 2 end", value)
+assert code == 0
+assert out == [value], out
+
+code, out = run("if true then 1 else (1 / 0) end")
+assert code == 0
+assert out == [1], out
+
+code, out = run("if (1 / 0) then 1 else 2 end")
+assert code == 5, code
+assert out == [], out
+=== END AC flow-001-truthiness-and-branches ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator order, multiplicity and partial output.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-ErrorHandling.md ===
+# FEATURE: Error Handling
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Raise errors with error, and catch or suppress them with try, catch and ?. |
+| Depends On  | FEATURE-Interpolation.md, FEATURE-Conditionals.md |
+| Provides    | jq-try-catch |
+| Phase       | 1 |
+
+## Purpose
+
+Implement `error`, `error(msg)`, `try A catch B`, `try A` and the `?` operator.
+
+## Raising
+
+- `error` and `error(msg)` are native builtins. `error` raises `jqi.errors.JqError` carrying its input. `error(msg)` raises with the first output of `msg`; if `msg` yields nothing, so does `error(msg)`.
+- An error carries any jq value.
+- An uncaught error stops processing and exits 5, as FEATURE-EntryPoint.md defines, except for a `null` error.
+- An uncaught `null` error ends evaluation of the current input with no diagnostic and no failure status. Values already written stay written, and later inputs are still processed. The entry point is extended to treat it this way.
+
+## Catching
+
+- `try A catch B` yields the outputs of `A`. When `A` raises, `B` runs with the error value as its input, its outputs are yielded, and `A` is not resumed.
+- Values `A` yielded before the error stay delivered.
+- Only errors raised by `A` are caught. An error raised downstream, while a consumer processes a value that `A` yielded, passes through. The evaluator therefore protects only the step that pulls the next value from `A`, and yields outside that protection.
+- An error raised by `B` propagates to the next enclosing handler.
+- `try A` and `A?` yield nothing on an error.
+- A caught `null` error is caught like any other: `try error catch .` on `null` yields `null`.
+- Only `JqError` is caught. The signals used for `break` and `halt`, and internal interpreter failures, are never caught. Later stories raise those with types outside the `JqError` hierarchy.
+
+## Error Messages
+
+Catch handlers make messages observable, so messages raised by earlier access and arithmetic operations must match the corpus, for example `Cannot index number with string ("a")`. Values embedded in messages are rendered by `jqi.errors.describe` where the corpus shows the truncated form.
+
+## Deferred Coverage
+
+Corpus `try` cases that need variables, functions, assignment, paths or other builtins run in the stories that add them.
+
+## Questions
+
+- The sources say both that a `null` error produces no output and that `try error catch .` yields `null` for a `null` input. This specification applies the first to uncaught errors only and follows the corpus for caught ones.
+- The sources do not say whether later outputs of the same input follow an uncaught `null` error. This specification stops the current input, as for any uncaught error.
+
+## Programmatic Acceptance
+
+=== AC flow-002-corpus ===
+Intent: The corpus error, try, catch and optional cases that use only earlier constructs produce the specified streams.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^(?:"
+    r'try \["OK", \(\.\[\] \| error\)\] catch \["KO", \.\]'
+    r'|\[\.\[\]\|try if \. == 0 then error\("foo"\) .*'
+    r"|\[\.\[\]\|\(\.a, \.a\)\?\]"
+    r"|\[\[\.\[\]\|\[\.a,\.a\]\]\?\]"
+    r"|\[if error then 1 else 2 end\?\]"
+    r"|try error\(0\) // 1"
+    r"|1, try error\(2\), 3"
+    r"|1 \+ try 2 catch 3 \+ 4"
+    r"|\[-try \.\]"
+    r"|try -\.\? catch \."
+    r"|try -\. catch \."
+    r"|try \(\.-\.\) catch \."
+    r"|\{x: try 1, y: try error catch 2, z: if true then 3 end\}"
+    r"|\.\[\] \| try error catch \."
+    r'|"foo" \| try \(\(try \. catch "caught too much"\) \| error\) catch "caught just right"'
+    r"|\.\[\]\|\(try .*"
+    r'|try \(\["hi","ho"\]\|\.\[\]\|\(try .*'
+    r'|try \(\(?try error catch "inner catch .*'
+    r"|try \((?:1/\.|1/0|0/0|1%\.|1%0)\) catch \."
+    r'|try \("foobar" \| \.\[1\.5\]\) catch \.'
+    r")$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC flow-002-corpus ===
+
+=== AC flow-002-boundaries ===
+Intent: try keeps earlier values, carries any error value, ignores downstream errors, and an uncaught null error exits 0.
+
+import json
+import subprocess
+
+
+def run(program, value=None):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+
+
+code, out = run('try (1, error("x"), 2) catch .')
+assert code == 0
+assert out == [1, "x"], out
+
+payload = {"a": [1]}
+code, out = run("try error(.) catch .", payload)
+assert code == 0
+assert out == [payload], out
+
+code, out = run('[(1, error("x"), 2)?]')
+assert code == 0
+assert out == [[1]], out
+
+code, out = run('(try (1, 2) catch "caught") | if . == 2 then error("boom") else . end')
+assert code == 5, code
+assert out == [1], out
+
+code, out = run('error("x")')
+assert code == 5, code
+assert out == [], out
+
+for program in ("error", "error(null)"):
+    code, out = run(program)
+    assert code == 0, (program, code)
+    assert out == [], (program, out)
+=== END AC flow-002-boundaries ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never catch errors raised outside the body of a `try`.
+- Keep compile failures at exit 3 and runtime errors at exit 5.
+- Preserve generator order and partial output.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===

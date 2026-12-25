@@ -1,0 +1,820 @@
+=== BEGIN ARTIFACT FEATURE-Math.md ===
+# FEATURE: Math
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | jq math functions, special-number values and numeric predicates. |
+| Depends On  | FEATURE-Conversions.md, FEATURE-Sequences.md |
+| Provides    | jq-math-builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Provide the math functions of the manual's Math section and the special-number builtins. All arithmetic uses IEEE754 doubles.
+
+## Behavior
+
+Register the builtins through `jqi.builtins.register`. Builtins that `sources/builtin.jq` defines in jq go in the `jqi.prelude` source.
+
+### One-input functions
+
+Each takes its number from `.`: `acos acosh asin asinh atan atanh cbrt ceil cos cosh erf erfc exp exp10 exp2 expm1 fabs floor gamma j0 j1 lgamma log log10 log1p log2 logb nearbyint rint round significand sin sinh sqrt tan tanh tgamma trunc y0 y1`.
+
+- `round` rounds halves away from zero. `rint` and `nearbyint` round halves to even.
+- `gamma` is the C library `gamma`, which equals `lgamma`. `tgamma` is the true gamma function.
+- `frexp` and `modf` take no argument and return `[mantissa, exponent]` and `[fraction, integral]`.
+- A non-number input raises a runtime error.
+
+### Two- and three-input functions
+
+These ignore `.` and take their operands as arguments: `atan2 copysign drem fdim fmax fmin fmod hypot jn ldexp nextafter nexttoward pow remainder scalb scalbln yn`, and `fma`. Multi-output arguments produce every combination, in jq's argument order. `fma(a;b;c)` rounds once, computed exactly for finite operands.
+
+### Unavailable functions
+
+`j0`, `j1`, `jn`, `y0`, `y1` and `yn` exist with these arities and raise a catchable runtime error when called.
+
+### Domain and range errors
+
+A math builtin never lets `ValueError`, `OverflowError` or `ZeroDivisionError` escape. Results follow C: a domain error yields NaN, a pole or overflow yields a signed infinity, and NaN propagates.
+
+### Special numbers and selectors
+
+- `nan`, `infinite`, `isnan`, `isinfinite`.
+- `isnormal` is true only for a finite, nonzero, non-subnormal number.
+- `isfinite`, `abs`, `numbers`, `normals` and `finites` follow the definitions in `sources/builtin.jq`. `abs` therefore returns a string input unchanged and keeps the literal spelling of a number that is not negative.
+
+## Tests
+
+The project test suite covers every listed function name, including domain, overflow and non-number inputs.
+
+## Questions
+
+- The manual lists `frexp` and `modf` among the two-input functions, but C's forms return two values from one input. The zero-argument forms above are used.
+- Bessel functions are not in the standard library, so they raise.
+
+## Programmatic Acceptance
+
+=== AC math-corpus ===
+Intent: The corpus cases for floor, sqrt, trigonometry, powers, logarithms, abs and special numbers pass.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^\[\.\[\]\|(floor|sqrt)\]$|^atan |^\[\(3\.141592 / 2\)|^\[\(infinite, -infinite\) % |^\[nan % 1|^abs$|^map\(abs\)$|^map\(fabs\)$|^\[range\(-52;52;1\)\]|^\[range\(-99/2;99/2;1\)\]|^fromjson \| isnan$|^has\(nan\)$"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC math-corpus ===
+
+=== AC math-arities ===
+Intent: Multi-argument functions take their operands from arguments, and the two rounding rules differ on halves.
+
+import json
+import subprocess
+import sys
+
+program = "[pow(2;3), atan2(0;1), fmin(2;3), fmax(2;3), hypot(3;4), fma(2;3;4), copysign(2;-1), fmod(7;4), remainder(7;4), ldexp(1;3)], [-2.5, 2.5 | round], [-2.5, 2.5 | rint]"
+result = subprocess.run(["./jq", "-c", program], input="null", capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+rows = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert rows == [[8, 0, 2, 3, 5, 10, -2, 3, -1, 8], [-3, 3], [-2, 2]], rows
+=== END AC math-arities ===
+
+=== AC math-domain-and-selectors ===
+Intent: Domain and overflow errors give NaN or infinity without failing, and the numeric selectors keep the right values.
+
+import json
+import subprocess
+import sys
+
+program = '[(-1|sqrt|isnan), (-1|log|isnan), (2|acos|isnan), (0|log|isinfinite), (1000|exp|isinfinite), (pow(10;1000)|isinfinite)], [0, 1, nan, infinite | normals], ([1, nan, infinite, "a" | finites] | length), ["a", 1, null | numbers]'
+result = subprocess.run(["./jq", "-c", program], input="null", capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+rows = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert rows == [[True] * 6, [1], 2, [1]], rows
+=== END AC math-domain-and-selectors ===
+
+=== AC math-unavailable ===
+Intent: A function the standard library cannot supply raises a runtime error that try can catch.
+
+import json
+import subprocess
+import sys
+
+marker = "caught"
+caught = subprocess.run(
+    ["./jq", "-c", f'try j0 catch "{marker}"'], input="1", capture_output=True, text=True
+)
+print(caught.stdout)
+print(caught.stderr, file=sys.stderr)
+assert caught.returncode == 0
+assert json.loads(caught.stdout) == marker
+
+raised = subprocess.run(["./jq", "-c", "y0"], input="1", capture_output=True, text=True)
+print(raised.stderr, file=sys.stderr)
+assert raised.returncode == 5
+=== END AC math-unavailable ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library.
+- No Python exception or traceback escapes a math builtin.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Formats.md ===
+# FEATURE: Format Strings
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | The jq format filters and format-prefixed string interpolation. |
+| Depends On  | FEATURE-Conversions.md |
+| Provides    | jq-formats |
+| Phase       | 1 |
+
+## Purpose
+
+Escape and encode values with `@text @json @html @uri @urid @csv @tsv @sh @base64 @base64d`.
+
+## Behavior
+
+Each name works as a filter and as a string prefix. In `@name "literal \(expr)"` the literal text is copied unchanged and each interpolated output is formatted. This extends `jqi.ops.interpolate`, keeping its multi-output ordering.
+
+| Format | Rule |
+|--------|------|
+| `@text` | Same as `tostring`. |
+| `@json` | Same as `tojson`. |
+| `@html` | `tostring`, then `<` `>` `&` `'` `"` become `&lt;` `&gt;` `&amp;` `&apos;` `&quot;`. |
+| `@uri` | `tostring`, then every UTF-8 byte outside `A-Z a-z 0-9 - _ . ~` becomes `%XX` in upper-case hex. |
+| `@urid` | `tostring`, then `%XX` sequences are decoded as UTF-8. A malformed sequence raises. |
+| `@csv` | Input is an array. Strings are double-quoted with `"` doubled. Numbers and booleans are written plain, `null` and NaN are empty. Fields are joined by `,`. |
+| `@tsv` | Input is an array. In strings, tab, line feed, carriage return, backslash and NUL become `\t` `\n` `\r` `\\` `\0`. Other values follow `@csv`. Fields are joined by a tab. |
+| `@sh` | A string is wrapped in single quotes, with each `'` written as `'\''`. Numbers, booleans and `null` are written plain. An array gives its elements joined by spaces. |
+| `@base64` | `tostring`, UTF-8 encoded, then RFC 4648 base64 with padding. |
+| `@base64d` | `tostring`, then base64 decoded; missing padding is accepted. Invalid input raises. Bytes that are not UTF-8 decode to replacement characters. |
+
+### Errors
+
+These raise a catchable runtime error (`jqi.errors.JqError`):
+
+- `@csv` or `@tsv` on a non-array, or on an array holding an array or object.
+- `@sh` on an object, or on an array holding an array or object.
+- Malformed `@urid` or `@base64d` input.
+- An unknown format name, raised when it is evaluated.
+
+## Tests
+
+The project test suite covers each format with each input type, including non-ASCII strings.
+
+## Questions
+
+- The manual does not define behavior for unknown format names or non-UTF-8 base64 data. The narrowest jq-like choices above are used.
+
+## Programmatic Acceptance
+
+=== AC formats-corpus ===
+Intent: The corpus cases that start with a format name pass.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^@"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC formats-corpus ===
+
+=== AC formats-round-trip ===
+Intent: Each escaped form decodes back to the original string with an independent standard-library decoder.
+
+import base64
+import html
+import json
+import shlex
+import string
+import subprocess
+import sys
+from urllib.parse import unquote
+
+source = "a b&c<d>'e\"f/g?h"
+result = subprocess.run(
+    ["./jq", "-c", "@uri, @base64, @html, @sh"],
+    input=json.dumps(source),
+    capture_output=True,
+    text=True,
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+uri, b64, escaped, shell = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert unquote(uri) == source
+assert set(uri) <= set(string.ascii_letters + string.digits + "-_.~%")
+assert b64 == base64.b64encode(source.encode()).decode()
+assert html.unescape(escaped) == source
+assert not set("<>'\"") & set(escaped)
+assert shlex.split(shell) == [source]
+=== END AC formats-round-trip ===
+
+=== AC formats-rows ===
+Intent: CSV output parses back to the row fields, and TSV escapes keep tabs, newlines and backslashes inside their fields.
+
+import csv
+import json
+import re
+import subprocess
+import sys
+
+texts = ["a,b", 'q"u', "t\tn\nr\rs\\"]
+row = texts + [5, True, None]
+expected = texts + ["5", "true", ""]
+result = subprocess.run(
+    ["./jq", "-c", "@csv, @tsv"], input=json.dumps(row), capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+as_csv, as_tsv = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert next(csv.reader(as_csv.splitlines(keepends=True))) == expected
+assert "\n" not in as_tsv and "\r" not in as_tsv
+codes = {"t": "\t", "n": "\n", "r": "\r", "\\": "\\"}
+fields = [re.sub(r"\\(.)", lambda m: codes[m.group(1)], f) for f in as_tsv.split("\t")]
+assert fields == expected, fields
+=== END AC formats-rows ===
+
+=== AC formats-prefix ===
+Intent: A format prefix leaves the literal text alone and escapes only the interpolated value.
+
+import json
+import shlex
+import subprocess
+import sys
+from urllib.parse import unquote
+
+source = "O'Hara's Ale & more"
+result = subprocess.run(
+    ["./jq", "-c", r'@sh "echo \(.)", @uri "q=\(.)"'],
+    input=json.dumps(source),
+    capture_output=True,
+    text=True,
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+shell, query = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert shlex.split(shell) == ["echo", source]
+prefix = "q="
+assert query.startswith(prefix)
+assert unquote(query[len(prefix):]) == source
+=== END AC formats-prefix ===
+
+=== AC formats-errors ===
+Intent: Unsupported input types and malformed encodings raise runtime errors.
+
+import subprocess
+import sys
+
+cases = [
+    ("@csv", '"a"'),
+    ("@csv", "[[1]]"),
+    ("@tsv", "1"),
+    ("@sh", "{}"),
+    ("@urid", '"%zz"'),
+    ("@base64d", '"!!!"'),
+]
+for program, stdin in cases:
+    result = subprocess.run(["./jq", "-c", program], input=stdin, capture_output=True, text=True)
+    print(program, stdin, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 5, (program, stdin)
+    assert result.stdout == ""
+=== END AC formats-errors ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library.
+- Never invoke a shell to produce `@sh` output.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RegexMatch.md ===
+# FEATURE: Regular Expression Matching
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | The test, match, capture and scan builtins over Python's re module. |
+| Depends On  | FEATURE-Conversions.md |
+| Provides    | jq-regex-match |
+| Phase       | 1 |
+
+## Purpose
+
+Match strings with the Perl-NG regular expression syntax the manual describes, translated to the standard `re` module.
+
+## Behavior
+
+A native `_match_impl(re; mode; testmode)` does the matching. `match`, `test` and `scan` are defined in the `jqi.prelude` source as in `sources/builtin.jq`, including the string and array argument forms of `match`, `test` and `capture`.
+
+`capture` gives the same result as its definition in `sources/builtin.jq`: an object of the named groups. It must not depend on `reduce` or `add`, which are not part of this story's dependencies.
+
+### Match objects
+
+`{"offset", "length", "string", "captures"}`, with each capture `{"offset", "length", "string", "name"}` in group order. Offsets and lengths count codepoints. An unnamed group has name `null`. An unmatched group has offset `-1`, length `0` and string `null`.
+
+### Flags
+
+Flags are a string or `null`.
+
+| Flag | Effect |
+|------|--------|
+| `g` | All matches, in order. |
+| `i` | Case insensitive. |
+| `m` | `.` also matches newline. |
+| `n` | Empty matches are ignored. |
+| `p` | Both `m` and `s`. |
+| `s` | `^` and `$` anchor to the whole string. This is also the default. |
+| `x` | Extended form: whitespace and `#` comments are ignored. |
+| `l` | Raises a runtime error. |
+
+Any other flag character raises a runtime error.
+
+### Syntax translation
+
+- `(?<name>...)` becomes `(?P<name>...)`, and `\k<name>` becomes a named back-reference.
+- Inline toggles such as `(?i)te(?-i)st` apply from that point to the end of the enclosing group, across its alternatives. Translate them to scoped `re` groups.
+- POSIX bracket classes such as `[[:alpha:]]` become equivalent ranges.
+- `\z` is the absolute end. `\Z` also matches before a final newline.
+- A construct that cannot be translated, such as `\p{...}`, raises a runtime error.
+
+### Errors
+
+A non-string input, a non-string pattern, an invalid pattern or a bad flag raises a catchable `jqi.errors.JqError`.
+
+## Tests
+
+The project test suite runs each manual example and covers every flag and translation rule.
+
+## Questions
+
+- The corpus has no regular expression cases, so acceptance uses the manual's examples.
+- Global matching over empty matches follows `re.finditer`.
+
+## Programmatic Acceptance
+
+=== AC regex-match-objects ===
+Intent: match reports offsets, lengths, strings and captures for global matches, including an unmatched named group.
+
+import json
+import subprocess
+import sys
+
+subject = "foo bar foo foo  foo"
+program = 'match("foo (?<bar123>bar)? foo"; "ig")'
+result = subprocess.run(
+    ["./jq", "-c", program], input=json.dumps(subject), capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+first, second = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert (first["offset"], first["length"]) == (0, 11)
+assert (second["offset"], second["length"]) == (12, 8)
+for found in (first, second):
+    assert found["string"] == subject[found["offset"]:found["offset"] + found["length"]]
+group = first["captures"][0]
+assert (group["offset"], group["length"], group["name"]) == (4, 3, "bar123")
+assert group["string"] == subject[4:7]
+missing = second["captures"][0]
+assert (missing["offset"], missing["length"], missing["name"]) == (-1, 0, "bar123")
+assert missing["string"] is None
+=== END AC regex-match-objects ===
+
+=== AC regex-capture-scan ===
+Intent: capture builds an object from named groups, and scan yields strings or capture arrays.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, program
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+parts = {"a": "xyzzy", "n": "14"}
+assert run('capture("(?<a>[a-z]+)-(?<n>[0-9]+)")', parts["a"] + "-" + parts["n"]) == [parts]
+assert run('scan("c")', "abcdefabc") == ["c", "c"]
+groups = [["a", "b"], ["aa", "bb"], ["aaa", "bbb"]]
+subject = "".join(left + right for left, right in groups)
+assert run('scan("(a+)(b+)")', subject) == groups
+assert run('[match("."; "g")] | length', "abc") == [3]
+=== END AC regex-capture-scan ===
+
+=== AC regex-flags ===
+Intent: The flags and inline toggles change matching as the manual defines them.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, program
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+assert run('.[] | test("a b c # spaces are ignored"; "ix")', ["xabcd", "ABC"]) == [True, True]
+assert run('.[] | test("(?i)te(?-i)st")', ["test", "TEst", "teST", "TEST"]) == [True, True, False, False]
+dots = run('[test("a.b"), test("a.b"; "m"), test("a.b"; "p"), test("a.b"; "s"), test("^b"; "s")]', "a\nb")
+assert dots == [[False, True, True, False, False]], dots
+found = run('[match("a*"; "gn") | [.offset, .length]]', "baaab")
+assert found == [[[1, 3]]], found
+assert run('test(["FOO", "i"])', "foo") == [True]
+=== END AC regex-flags ===
+
+=== AC regex-codepoints ===
+Intent: Match offsets count codepoints rather than UTF-8 bytes, as the manual states.
+Encoding: utf-8
+
+import json
+import subprocess
+import sys
+
+subject = "\u03bc\u03bcab"
+result = subprocess.run(
+    ["./jq", "-c", 'match("ab") | [.offset, .length]'],
+    input=json.dumps(subject),
+    capture_output=True,
+    text=True,
+    encoding="utf-8",
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+assert json.loads(result.stdout) == [subject.index("ab"), len("ab")]
+=== END AC regex-codepoints ===
+
+=== AC regex-errors ===
+Intent: Invalid patterns, the l flag, unknown flags and non-string input raise catchable runtime errors.
+
+import json
+import subprocess
+import sys
+
+marker = "caught"
+program = f'(try test("(") catch "{marker}"), (try test("a"; "l") catch "{marker}"), (try test("a"; "q") catch "{marker}")'
+result = subprocess.run(["./jq", "-c", program], input='"a"', capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+assert [json.loads(line) for line in result.stdout.split("\n") if line] == [marker] * 3
+
+for bad, stdin in (('test("(")', '"a"'), ('test("a")', "1")):
+    failed = subprocess.run(["./jq", "-c", bad], input=stdin, capture_output=True, text=True)
+    print(failed.stderr, file=sys.stderr)
+    assert failed.returncode == 5, bad
+=== END AC regex-errors ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the standard `re` module; no third-party regular expression engine.
+- A `re.error` never escapes as a traceback.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RegexRewrite.md ===
+# FEATURE: Regular Expression Rewriting
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Regex split, splits, sub and gsub with replacement streams. |
+| Depends On  | FEATURE-RegexMatch.md, FEATURE-Folds.md, FEATURE-Strings.md |
+| Provides    | jq-regex-rewrite |
+| Phase       | 1 |
+
+## Purpose
+
+Split and substitute strings by regular expression, following the algorithms in `sources/builtin.jq`.
+
+## Behavior
+
+### splits and split
+
+- `splits($re; $flags)` adds `g` to the flags and yields the text between successive matches, including the leading and trailing pieces. `splits($re)` passes `null` flags.
+- `split($re; $flags)` collects `splits` into an array.
+- `split/1` stays the plain string split and never treats its argument as a pattern.
+
+### sub and gsub
+
+- `sub($re; s)` and `sub($re; s; $flags)`; `gsub` is `sub` with `g` added to the flags.
+- For each match, the input of `s` is the object of named captures. All outputs of `s` are collected in order.
+- Output variant `ix` accumulates, for each match, the unmatched gap before it followed by replacement `ix`. A variant first created at a later match starts from that match's gap, as `null + string` does in the reference.
+- At the end, each variant is followed by the unmatched tail and emitted in order.
+- When there is no variant, because nothing matched or `s` produced nothing, the input is emitted unchanged.
+
+The reference definition of `sub` uses assignment operators, which are not among this story's dependencies. Implement the same reduction without assignment operators or path builtins, natively or in the prelude.
+
+## Tests
+
+The project test suite runs each manual example and covers no match, empty replacement streams and uneven streams.
+
+## Questions
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC regex-split ===
+Intent: split with flags and splits divide a string on each match.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, program
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+three = ["ab", "cd", "ef"]
+assert run('split(", *"; null)', three[0] + "," + three[1] + ", " + three[2]) == [three]
+four = three + ["gh"]
+assert run('splits(", *")', four[0] + "," + four[1] + ",   " + four[2] + ", " + four[3]) == four
+assert run('splits(",? *"; "n")', four[0] + "," + four[1] + " " + four[2] + ",  " + four[3]) == four
+assert run('split(".")', "a.b") == [["a", "b"]]
+=== END AC regex-split ===
+
+=== AC regex-sub ===
+Intent: sub and gsub replace matches with named captures and expand replacement streams as in the manual.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, program
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+assert run(r'sub("[^a-z]*(?<x>[a-z]+)"; "Z\(.x)"; "g")', "123abc456def") == ["ZabcZdef"]
+variants = run(r'[sub("(?<a>.)"; "\(.a|ascii_upcase)", "\(.a|ascii_downcase)")]', "aB")
+assert variants == [["AB", "aB"]], variants
+assert run(r'gsub("(?<x>.)[^a]*"; "+\(.x)-")', "Abcabc") == ["+A-+a-"]
+assert run('[gsub("p"; "a", "b")]', "p") == [["a", "b"]]
+untouched = "no match here"
+assert run('sub("z+"; "y"), gsub("z+"; "y")', untouched) == [untouched, untouched]
+=== END AC regex-sub ===
+
+=== AC regex-rewrite-errors ===
+Intent: An invalid pattern given to sub or splits is a runtime error.
+
+import subprocess
+import sys
+
+for program in ('sub("("; "a")', 'splits("(")'):
+    result = subprocess.run(["./jq", "-c", program], input='"a"', capture_output=True, text=True)
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 5, program
+=== END AC regex-rewrite-errors ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve the order and number of outputs from replacement streams.
+- Use only the Python standard library.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Dates.md ===
+# FEATURE: Dates and Times
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Date parsing, formatting and conversion builtins. |
+| Depends On  | FEATURE-EarlyExit.md, FEATURE-Sequences.md, FEATURE-Formats.md |
+| Provides    | jq-date-builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Provide `now`, `gmtime`, `localtime`, `mktime`, `strptime`, `strftime`, `strflocaltime`, `fromdate`, `todate`, `fromdateiso8601` and `todateiso8601`.
+
+## Behavior
+
+### Broken-down time
+
+An array `[year, month, day, hour, minute, second, weekday, yearday]`. Month starts at 0, day at 1, weekday at 0 for Sunday, and yearday at 0.
+
+### Conversions
+
+- `now` is the current Unix time in seconds, with fraction.
+- `gmtime` converts seconds to broken-down UTC and keeps the fraction in the seconds field. `localtime` does the same in the local time zone. A non-number raises.
+- `mktime` reads broken-down time as UTC and returns seconds. Missing trailing fields are zero, out-of-range fields normalize, and weekday and yearday are ignored.
+- `strptime(fmt)` parses a string to broken-down time with weekday and yearday computed.
+- `strftime(fmt)` formats seconds or broken-down time as UTC. `strflocaltime(fmt)` uses local time for a number input. Names use the C locale.
+- The `fromdate` and `todate` family is defined as in `sources/builtin.jq`.
+
+### Errors
+
+These are catchable runtime errors with these messages:
+
+| Condition | Message |
+|-----------|---------|
+| `strftime` input is not a number or a numeric array | `strftime/1 requires parsed datetime inputs` |
+| `strflocaltime` input is not a number or a numeric array | `strflocaltime/1 requires parsed datetime inputs` |
+| `mktime` input is not a numeric array | `mktime requires parsed datetime inputs` |
+| `strftime` format is not a string | `strftime/1 requires a string format` |
+| `strflocaltime` format is not a string | `strflocaltime/1 requires a string format` |
+| `strptime` input or format is not a string | `strptime/1 requires string inputs and arguments` |
+| `strptime` input does not match | `date "<input>" does not match format "<format>"` |
+
+### Performance
+
+The corpus loop that round-trips about 24,000 dates must finish well within the harness timeout of 10 seconds per case. Keep the date operations native.
+
+## Tests
+
+The project test suite covers negative and fractional times, field normalization and a non-UTC time zone.
+
+## Questions
+
+- The manual calls the fields one-based unless stated, but its example and the corpus use a zero-based yearday. The corpus is followed.
+- The sources give no message for `strptime` failures. The jq-style messages above are used.
+
+## Programmatic Acceptance
+
+=== AC dates-corpus ===
+Intent: The corpus date cases pass, including invalid inputs and the long day-by-day loop.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"strftime|strflocaltime|strptime|mktime|gmtime"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC dates-corpus ===
+
+=== AC dates-iso8601 ===
+Intent: The ISO 8601 builtins convert the manual's timestamp to seconds and back.
+
+import json
+import subprocess
+import sys
+
+stamp = "2015-03-05T23:51:47Z"
+program = "fromdate, fromdateiso8601, (fromdate | todate), (fromdate | todateiso8601)"
+result = subprocess.run(
+    ["./jq", "-c", program], input=json.dumps(stamp), capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+rows = [json.loads(line) for line in result.stdout.split("\n") if line]
+assert rows == [1425599507, 1425599507, stamp, stamp], rows
+=== END AC dates-iso8601 ===
+
+=== AC dates-local-and-now ===
+Intent: Local-time builtins honor the TZ variable, gmtime stays in UTC, and now is the current time.
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+program = '[localtime, gmtime, strflocaltime("%H")], now'
+before = time.time()
+result = subprocess.run(
+    ["./jq", "-c", program],
+    input="0",
+    capture_output=True,
+    text=True,
+    env={**os.environ, "TZ": "XYZ-2"},
+)
+after = time.time()
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0
+fields, current = [json.loads(line) for line in result.stdout.split("\n") if line]
+local, utc, hour = fields
+assert local == [1970, 0, 1, 2, 0, 0, 4, 0], local
+assert utc == [1970, 0, 1, 0, 0, 0, 4, 0], utc
+assert hour == "02"
+assert before - 1 <= current <= after + 1
+=== END AC dates-local-and-now ===
+
+=== AC dates-errors ===
+Intent: Unparseable text and wrongly typed inputs are runtime errors.
+
+import subprocess
+import sys
+
+cases = [
+    ('strptime("%Y")', '"x"'),
+    ('strptime("%Y")', "0"),
+    ("fromdate", '"nope"'),
+    ("gmtime", '"a"'),
+    ("mktime", '"2015"'),
+]
+for program, stdin in cases:
+    result = subprocess.run(["./jq", "-c", program], input=stdin, capture_output=True, text=True)
+    print(program, stdin, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 5, (program, stdin)
+=== END AC dates-errors ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- UTC applies everywhere except `localtime` and `strflocaltime`.
+- Do not change the process locale or time zone.
+- Use only the Python standard library.
+=== END ARTIFACT ===

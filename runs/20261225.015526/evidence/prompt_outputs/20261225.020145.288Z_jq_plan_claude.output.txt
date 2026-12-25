@@ -1,0 +1,706 @@
+=== BEGIN ARTIFACT ARCHITECTURE.md ===
+# ARCHITECTURE: jq Interpreter
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Project layout, processing pipeline, module ownership and evaluation model of the standalone jq interpreter. |
+| Depends On  | — |
+| Provides    | jqi-package |
+| Phase       | 1 |
+
+## Purpose
+
+The product is an executable named `jq` at the application root, invoked as `./jq -c '<program>'`. It is written in Python 3.11 or newer with the standard library only. It reads JSON from standard input and writes one compact JSON value per line for each value the program produces.
+
+The foundation story creates the project root:
+
+- the package `jqi/` with `jqi/__init__.py`;
+- `pyproject.toml` with project name `jqi`, an empty runtime `dependencies` list, and pytest declared only in a development dependency group;
+- the committed `uv.lock`;
+- a `tests/` directory holding at least one test, run by `pytest -q`.
+
+The `.venv` environment is created by `uv venv`. The application has no third-party import, so no startup environment check is needed to run it. The foundation story does not create the root `jq` executable.
+
+## Pipeline
+
+1. The program argument is tokenized by the lexer.
+2. The parser builds an abstract syntax tree.
+3. Static resolution rejects unresolved names and other static errors.
+4. The tree is compiled into generator closures.
+5. Each JSON value read from standard input is evaluated in turn.
+6. The compact encoder writes each output value to standard output.
+
+A failure in steps 1 to 4 is a compile failure with exit status `3`. An uncaught error in step 5 has exit status `5`. A completed run has exit status `0`. Diagnostics go to standard error.
+
+## Value Model
+
+| jq type | Python representation |
+|---|---|
+| null | `None` |
+| boolean | `bool` |
+| number | `float`, or `jqi.values.JNum` (a `float` subclass that carries a source literal) |
+| string | `str` |
+| array | `list` |
+| object | `dict` with `str` keys, in insertion order |
+
+A boolean is never a number. Values are immutable by convention: an operation that changes an array or object builds a new one.
+
+## Evaluation Model
+
+A filter is never a function that returns one value. A compiled filter evaluates an input value in a lexical environment and offers two generator closures:
+
+- `values(value, env)` yields each output in order. Backtracking is resuming the generator.
+- `paths(value, path, env)` is path mode. It yields `(output, path)` pairs, where `path` is the sequence of keys and indices that led to the output, or `None` when the output was not reached by a path.
+
+Consequences that every later story keeps:
+
+- Outputs are produced lazily, so a consumer can stop early without evaluating the rest.
+- Outputs already yielded stay valid when a later step raises.
+- Combining two filters follows jq's generator order and multiplicity.
+- The environment is immutable. A new binding creates a new environment and leaves the outer one unchanged.
+
+## Module Ownership
+
+| Module | Owns |
+|---|---|
+| `jqi/values.py` | Number representation `JNum` |
+| `jqi/encoder.py` | Compact JSON encoding `dumps` |
+| `jqi/decoder.py` | JSON text decoding `read_values` and `JsonError` |
+| `jqi/errors.py` | `CompileError`, the runtime error `JqError` and error value descriptions |
+| `jqi/lexer.py` | Tokenizing |
+| `jqi/parser.py` | Syntax tree construction |
+| `jqi/compiler.py` | Static resolution and compilation into generator closures |
+| `jqi/ops/` | Operator evaluation: access, objects, arithmetic, comparison, interpolation |
+| `jqi/builtins` | Builtin registry `register` and native builtins |
+| `jqi/prelude.py` | Builtins written in jq source |
+| `jqi/main.py` | Argument handling, input loop, output and exit statuses |
+| `jq` | Root executable that delegates to `jqi/main.py` |
+
+Each module is created by the story that first needs it. The interpreter has no persistence, configuration, file-store or external-service boundary. Only `jqi/main.py` reads standard input and writes program output; diagnostic and halting builtins reach the process streams through an interface it supplies.
+
+## Programmatic Acceptance
+
+=== AC foundation-package ===
+Intent: The jqi package imports from the application root, not from anywhere else on the path.
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.getcwd())
+import jqi
+
+assert Path(jqi.__file__).resolve().parent == Path("jqi").resolve()
+=== END AC foundation-package ===
+
+=== AC foundation-no-runtime-dependency ===
+Intent: The project manifest and lockfile declare no runtime dependency.
+
+import tomllib
+from pathlib import Path
+
+project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+assert project.get("dependencies", []) == []
+
+lock = tomllib.loads(Path("uv.lock").read_text(encoding="utf-8"))
+roots = [package for package in lock["package"] if package["name"] == project["name"]]
+assert len(roots) == 1, len(roots)
+assert roots[0].get("dependencies", []) == []
+=== END AC foundation-no-runtime-dependency ===
+
+=== AC foundation-test-runner ===
+Intent: The project test runner collects and passes the project's own tests.
+Requires: python-package=pytest; scope=test
+
+import subprocess
+import sys
+
+result = subprocess.run([sys.executable, "-m", "pytest", "-q"], capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+assert result.returncode == 0, result.returncode
+=== END AC foundation-test-runner ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library at run time.
+- Do not use a third-party jq implementation or binding, and do not run a system `jq` executable.
+- Do not write, modify, regenerate or substitute any file under `sources/`.
+- No network access or package installation is needed to run the interpreter.
+- Preserve generator ordering, multiplicity, backtracking and partial output before a runtime error.
+- Keep compile failures (`3`) distinct from runtime failures (`5`).
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-HarnessReadiness.md ===
+# FEATURE: Harness Readiness
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | The staged conformance assets parse, agree with each other and are complete. |
+| Depends On  | ARCHITECTURE.md |
+| Provides    | conformance-harness |
+| Phase       | 1 |
+
+## Purpose
+
+Prove that the scoring assets staged under `sources/` are usable before any interpreter code depends on them. The assets are `run_conformance.py`, `jq.test`, `exclusions.txt` and `full_test.sh`. They are staged byte-for-byte and are read-only.
+
+The check runs in process. It puts `sources` on the import path, imports `run_conformance`, and calls `parse_corpus`, `parse_exclusions` and `apply_exclusions`. The corpus holds 550 cases, of which 13 are excluded. `apply_exclusions` raises on a stale entry, so a corpus and exclusion list that have drifted apart fail here. The harness is not launched.
+
+This story claims nothing about the interpreter.
+
+## Rule for Later Stories
+
+A behavioral criterion follows the COMPASS behavioral template:
+
+- it runs `sources/run_conformance.py` with only the `--select` and `--json` options;
+- it supplies `JQ` by extending the inherited environment;
+- it asserts a non-zero case count, zero `fail`, zero `error` and exit status `0`.
+
+It passes no other harness option and declares no probe. Only the terminal story runs `sh sources/full_test.sh`.
+
+## Questions
+
+- The STORY_GUIDANCE gate for this story conflicts with COMPASS. COMPASS takes precedence, so the check is the in-process parse described above.
+
+## Programmatic Acceptance
+
+=== AC harness-assets-consistent ===
+Intent: The corpus parses into the expected number of cases and every declared exclusion matches a case.
+
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+EXPECTED_CASES = 550
+EXPECTED_EXCLUSIONS = 13
+
+assert harness.CORPUS.samefile(Path("sources") / "jq.test")
+assert harness.EXCLUSIONS.samefile(Path("sources") / "exclusions.txt")
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+assert len(cases) == EXPECTED_CASES, len(cases)
+assert len(excluded) == EXPECTED_EXCLUSIONS, len(excluded)
+=== END AC harness-assets-consistent ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not modify, rewrite, trim, regenerate or substitute any file under `sources/`; importing the harness must not write bytecode there.
+- Report a harness defect instead of repairing it in place.
+- Do not launch the harness in this story.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-NumbersAndOutput.md ===
+# FEATURE: Numbers and Output
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | jq number representation and compact JSON encoding of values. |
+| Depends On  | ARCHITECTURE.md |
+| Provides    | jqi.values.JNum, jqi.encoder.dumps |
+| Phase       | 1 |
+
+## Purpose
+
+Represent numbers so that unmodified literals keep their spelling on standard output while every operation behaves as IEEE754 double arithmetic.
+
+## Number Representation
+
+`jqi.values.JNum(value, literal=None)` is a subclass of `float`.
+
+- The float value is the IEEE754 double of the number.
+- `literal` is the source spelling. It is set only for a number that came from an unmodified literal, and is `None` otherwise.
+- Arithmetic on a `JNum` yields a plain `float`, which is a computed number with no literal.
+- A boolean is never a number.
+
+The behaviour is that of a build without decimal-number support: `have_decnum` is false.
+
+## Encoding
+
+`jqi.encoder.dumps(value, *, literals=True)` returns the compact JSON text of one value as a `str`.
+
+- `literals=True` is the standard output form. A `JNum` whose literal is a valid JSON number is written in that spelling.
+- `literals=False` is the form used by `tojson`, `tostring` and error text. Every number is written from its double.
+- An `int` that is not a `bool` is accepted and treated as a computed number.
+
+### Formatting a double
+
+- NaN is written as `null`.
+- Infinity is written as the largest finite double with its sign.
+- Negative zero is written as `-0`.
+- Otherwise use the shortest digits that round-trip, `d1…dn`, with the value equal to `0.d1…dn × 10^p`.
+- Use exponent form only when `p <= -4` or `p > n + 15`. The form is `d1[.d2…dn]e±XX`, with a sign and at least two exponent digits, for example `1e+17` or `1e-05`.
+- Otherwise use plain decimal form, with no trailing `.0`.
+
+### Structure and strings
+
+- There is no whitespace between tokens. Object members keep insertion order.
+- Strings escape `"`, `\`, backspace, form feed, newline, carriage return and tab with their short forms. Other characters below U+0020, and U+007F, use `\u00XX`. All other characters are written as themselves.
+- Encoding does not use Python recursion.
+- The outermost value has depth 0 and each array or object adds one for its members. A value at a depth greater than 10000 is replaced by the unquoted marker `<skipped: too deep>`.
+
+## Questions
+
+- The large-number corpus cases depend on comparison operators, so they run with the comparison story. This interface is tested in process.
+
+## Programmatic Acceptance
+
+=== AC numbers-literal-preservation ===
+Intent: A valid JSON literal keeps its spelling in stdout form, while the tojson form and arithmetic use the double.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.encoder import dumps
+from jqi.values import JNum
+
+big = "1000000000000000002"
+number = JNum(float(big), big)
+assert number.literal == big
+assert dumps(number) == big
+assert dumps([number]) == "[" + big + "]"
+assert dumps(number, literals=False) == "1e+18"
+
+precise = "13911860366432393"
+value = JNum(float(precise), precise)
+assert dumps(value - 10) == str(int(float(precise) - 10))
+assert dumps(value, literals=False) == str(int(float(precise)))
+
+huge = "1E+1000"
+overflow = JNum(float(huge), huge)
+assert dumps(overflow) == huge
+assert dumps(overflow, literals=False) == repr(sys.float_info.max)
+=== END AC numbers-literal-preservation ===
+
+=== AC numbers-double-format ===
+Intent: Computed doubles use jq's plain or exponent form, and NaN, infinity and non-JSON spellings are normalized.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.encoder import dumps
+from jqi.values import JNum
+
+assert dumps(100.0) == str(100)
+assert dumps(5) == str(5)
+assert dumps(1e15) == str(10**15)
+assert dumps(1e16) == "1e+16"
+assert dumps(1e17) == "1e+17"
+assert dumps(0.0001) == "0.0001"
+assert dumps(0.00001) == "1e-05"
+assert dumps(-1.5) == "-1.5"
+assert dumps(-0.0) == "-0"
+assert dumps(float("nan")) == "null"
+assert dumps(float("inf")) == repr(sys.float_info.max)
+assert dumps(float("-inf")) == repr(-sys.float_info.max)
+assert dumps(JNum(float("nan"), "NaN")) == "null"
+assert dumps(JNum(float("inf"), "Infinity")) == repr(sys.float_info.max)
+assert dumps(JNum(float("1."), "1.")) == str(1)
+=== END AC numbers-double-format ===
+
+=== AC numbers-compact-structure ===
+Intent: Values encode compactly in insertion order, booleans stay booleans and control characters are escaped.
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.encoder import dumps
+
+value = {"b": [1.0, True, False, None, "x"], "a": {}, "c": []}
+plain = {"b": [1, True, False, None, "x"], "a": {}, "c": []}
+assert dumps(value) == json.dumps(plain, separators=(",", ":"))
+
+text = "q\"b\\s/\b\f\n\r\t\x00\x01"
+assert dumps(text) == json.dumps(text)
+
+delete = "\x7f"
+encoded = dumps(delete)
+assert delete not in encoded
+assert json.loads(encoded) == delete
+=== END AC numbers-compact-structure ===
+
+=== AC numbers-deep-encoding ===
+Intent: Deep arrays encode without recursion failure, and only a value deeper than 10000 is replaced by the marker.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.encoder import dumps
+
+value = []
+for _ in range(10000):
+    value = [value]
+limit = 10001
+assert dumps(value) == "[" * limit + "]" * limit
+
+text = dumps([value])
+assert text.startswith("[" * limit)
+assert text.endswith("]" * limit)
+middle = text[limit:-limit]
+assert "skipped" in middle and "deep" in middle, middle
+=== END AC numbers-deep-encoding ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never write a preserved spelling that is not valid JSON.
+- Never use a literal spelling for arithmetic, comparison, `tojson`, `tostring` or error text.
+- Do not treat a boolean as a number.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-JsonInput.md ===
+# FEATURE: JSON Input
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Lazy iterative decoding of the stream of JSON values on standard input. |
+| Depends On  | ARCHITECTURE.md, FEATURE-NumbersAndOutput.md |
+| Provides    | jqi.decoder.read_values |
+| Phase       | 1 |
+
+## Purpose
+
+Decode successive JSON texts from one string. The same reader serves the main input loop, `input`, `inputs` and `fromjson`.
+
+## Interface
+
+`jqi.decoder.read_values(text)` returns a lazy iterator over the values in `text`. A value is decoded only when requested, so the values before a malformed part are delivered before the error. Consumers that share the iterator each take the next unread value.
+
+`jqi.decoder.JsonError` is a subclass of `ValueError`. `str(error)` is the message.
+
+## Behavior
+
+- One leading U+FEFF byte order mark is skipped.
+- Texts may be separated by space, tab, carriage return or newline, or may be adjacent where the boundary is unambiguous. Text that is empty or only whitespace yields nothing.
+- Values use the value model in `ARCHITECTURE.md`. A repeated object key keeps its first position and takes its last value.
+- Every number is a `JNum` whose `literal` is its source spelling. Numbers follow the JSON grammar.
+- `NaN`, `nan`, `-NaN`, `-nan`, `Infinity` and `-Infinity` are accepted as numbers. A NaN with a payload, such as `NaN1`, is rejected.
+- Strings accept the JSON escapes. A surrogate pair decodes to one code point. An unpaired high surrogate escape is malformed, and an unpaired low surrogate escape decodes as U+FFFD. An unescaped character below U+0020 is malformed.
+- Parsing is iterative. At most 10000 arrays and objects may be nested. A deeper text raises an error whose message contains `Exceeds depth limit for parsing`.
+
+## Error Messages
+
+A message has the form `<reason> at line L, column C (while parsing '<text>')`, where `<text>` is the whole string given to `read_values`. Lines and columns start at 1.
+
+- A bare token is a run of characters that is not whitespace, a structural character or a double quote. It is checked when the next such delimiter ends it, or at the end of the text.
+- When a delimiter ends an invalid token, `C` is the column of the delimiter.
+- When the end of the text ends it, `C` is the column of the last character, and ` at EOF` follows the reason.
+- The reason for a token starting with `'` is `Invalid string literal; expected ", but got '`.
+- The reason for another invalid token starting with `t`, `f` or `n` is `Invalid literal`, except `nan` with a payload, which is numeric.
+- The reason for any other invalid token is `Invalid numeric literal`.
+
+Examples are `Invalid numeric literal at EOF at line 1, column 4 (while parsing 'NaN1')` and, for `{'a': 123}`, `Invalid string literal; expected ", but got ' at line 1, column 5 (while parsing '{'a': 123}')`. Other malformed input uses a short reason in the same form.
+
+## Questions
+
+- jq accepts some non-JSON number spellings such as `01` or `.5` in input. The sources do not require them, so they are rejected.
+
+## Programmatic Acceptance
+
+=== AC input-stream-values ===
+Intent: Successive values decode in order with their types, number spellings are kept and a byte order mark is skipped.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.decoder import read_values
+from jqi.values import JNum
+
+values = list(read_values('{"a":[1,true,null]} [] "x"\n{}[]'))
+assert values == [{"a": [1.0, True, None]}, [], "x", {}, []], values
+assert values[0]["a"][1] is True
+assert isinstance(values[0]["a"][0], JNum)
+
+spellings = ["1.000", "100e-2", "1000000000000000002", "1E+1000", "-0"]
+numbers = list(read_values(" ".join(spellings)))
+assert [number.literal for number in numbers] == spellings
+
+word = "x"
+assert list(read_values("\ufeff" + '"' + word + '"')) == [word]
+assert list(read_values(" \n\t ")) == []
+=== END AC input-stream-values ===
+
+=== AC input-strings-and-specials ===
+Intent: JSON escapes including surrogate pairs decode to the original string, and the NaN and Infinity forms are accepted.
+
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.decoder import read_values
+
+original = "q\"b\\s/\b\f\n\r\t\x00\u03bc\U0001F600"
+assert list(read_values(json.dumps(original))) == [original]
+
+numbers = list(read_values("NaN -NaN nan Infinity -Infinity"))
+assert len(numbers) == 5
+assert all(math.isnan(number) for number in numbers[:3])
+assert numbers[3] == math.inf
+assert numbers[4] == -math.inf
+=== END AC input-strings-and-specials ===
+
+=== AC input-errors ===
+Intent: Malformed texts raise JsonError with the corpus position forms, and earlier values are delivered first.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.decoder import JsonError, read_values
+
+
+def failure(text):
+    try:
+        list(read_values(text))
+    except JsonError as error:
+        return str(error)
+    raise AssertionError("accepted: " + repr(text))
+
+
+for bad in ["NaN1", "NaN10", "NaN100000"]:
+    message = failure(bad)
+    words = message.split()
+    assert "numeric" in words and "EOF" in words, message
+    assert words[words.index("column") + 1] == str(len(bad)), message
+    assert bad in message
+
+quoted = "{'a': 123}"
+message = failure(quoted)
+words = message.split()
+assert "string" in words and "EOF" not in words, message
+assert words[words.index("column") + 1] == str(quoted.index(":") + 1), message
+assert quoted in message
+
+for bad in ["[1,]", '{"a":1,}', "{1:2}", "[1 2]", '{"a" 1}', "01", ".5", "+1",
+            "tru", "[", "]", '"abc', '"\x01"', "-NaN1"]:
+    failure(bad)
+
+stream = read_values('[1] {"a":')
+assert next(stream) == [1.0]
+try:
+    next(stream)
+except JsonError:
+    pass
+else:
+    raise AssertionError("truncated object accepted")
+=== END AC input-errors ===
+
+=== AC input-depth-limit ===
+Intent: Ten thousand nested containers decode and one more raises the depth-limit error.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.decoder import JsonError, read_values
+
+limit = 10000
+values = list(read_values("[" * limit + "]" * limit))
+assert len(values) == 1
+
+too_deep = limit + 1
+for text in ["[" * too_deep + "]" * too_deep, '{"a":' * too_deep + "1" + "}" * too_deep]:
+    try:
+        list(read_values(text))
+    except JsonError as error:
+        words = str(error).split()
+        assert "depth" in words and "parsing" in words, words[:8]
+    else:
+        raise AssertionError("over-deep text accepted")
+=== END AC input-depth-limit ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not use recursion for nesting.
+- Do not decode later values before they are requested.
+- Do not lose a number's source spelling.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Lexer.md ===
+# FEATURE: Lexer
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Tokenization of jq programs as defined by upstream lexer.l. |
+| Depends On  | ARCHITECTURE.md, FEATURE-NumbersAndOutput.md |
+| Provides    | jqi.lexer.tokenize |
+| Phase       | 1 |
+
+## Purpose
+
+Turn a jq program into tokens. `sources/lexer.l` is the authority: the longest match wins, and among equal lengths the earlier rule wins.
+
+## Interface
+
+`jqi.lexer.tokenize(program)` returns a list of tokens, with no end-of-input token. Each token has `kind`, `value`, `start`, `end` and `line`. `start` and `end` are character offsets, with `end` exclusive. `line` is the 1-based line of `start`, which `$__loc__` uses.
+
+A lexical failure raises `jqi.errors.CompileError`.
+
+| Kind | Value |
+|---|---|
+| `IDENT` | the name, including any `::` namespaces |
+| `FIELD` | the name without the leading `.` |
+| `BINDING` | the name without the leading `$` |
+| `FORMAT` | the name without the leading `@` |
+| `LITERAL` | a `JNum` that keeps the source spelling |
+| `QQSTRING_TEXT` | the decoded text |
+| `QQSTRING_START`, `QQSTRING_INTERP_START`, `QQSTRING_INTERP_END`, `QQSTRING_END` | `None` |
+| keywords, operators and punctuation | `None`; `kind` is the exact spelling |
+
+The keywords are `as import include module def if then else elif and or end reduce foreach try catch label break $__loc__`. `true`, `false` and `null` are `IDENT`.
+
+The multi-character operators are `!= == // |= += -= *= /= %= //= <= >= .. ?//`. The single characters are `. ? = ; , : | + - * / % $ < > [ ] { } ( )`.
+
+## Behavior
+
+- Whitespace is space, carriage return, newline and tab.
+- A number is `([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?`.
+- A state stack tracks parentheses, brackets, braces, string interpolation, strings and comments. A closer that does not match the innermost opener is an invalid character.
+- `#` starts a comment outside strings. The comment ends at a newline. An odd number of backslashes before the newline continues it onto the next line.
+- Inside a string, `\(` starts an interpolation and its matching `)` returns to the string. A run of raw characters is one text token. A run of escapes is one text token decoded with JSON string rules. An invalid escape is a compile error.
+- An unterminated string or an unclosed bracket yields the tokens read so far, and the parser rejects the program.
+
+## Programmatic Acceptance
+
+=== AC lexer-tokens ===
+Intent: Keywords, names and multi-character operators split by longest match, and name tokens drop their prefixes.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.lexer import tokenize
+
+tokens = tokenize(".foo ?// $__loc__ != $a | m::f //= .. |= .if ? @base64")
+kinds = [token.kind for token in tokens]
+assert kinds == ["FIELD", "?//", "$__loc__", "!=", "BINDING", "|", "IDENT",
+                 "//=", "..", "|=", "FIELD", "?", "FORMAT"], kinds
+assert tokens[0].value == "foo"
+assert tokens[4].value == "a"
+assert tokens[6].value == "m::f"
+assert tokens[10].value == "if"
+assert tokens[12].value == "base64"
+
+assert [t.kind for t in tokenize(".E-1")] == ["FIELD", "-", "LITERAL"]
+assert [t.kind for t in tokenize("asx as $__loc__x true")] == ["IDENT", "as", "BINDING", "IDENT"]
+assert [t.kind for t in tokenize("$$$$v")] == ["$", "$", "$", "BINDING"]
+=== END AC lexer-tokens ===
+
+=== AC lexer-literals-and-positions ===
+Intent: Number literals keep their spelling and tokens record their offset and line.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.lexer import tokenize
+from jqi.values import JNum
+
+source = "1.000 100e-2 9E999999999 .5 1."
+tokens = tokenize(source)
+assert [t.kind for t in tokens] == ["LITERAL"] * 5
+assert all(isinstance(t.value, JNum) for t in tokens)
+assert [t.value.literal for t in tokens] == source.split()
+
+program = "1 |\n$__loc__"
+last = tokenize(program)[-1]
+assert last.line == 2
+assert last.start == program.index("$")
+assert last.end == len(program)
+=== END AC lexer-literals-and-positions ===
+
+=== AC lexer-strings ===
+Intent: Interpolation nests inside a string and escaped text decodes back to the original characters.
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.lexer import tokenize
+
+tail = "b#\n\t\"\\\u03bc"
+program = '"a\\(1+[(2)])' + json.dumps(tail)[1:]
+tokens = tokenize(program)
+kinds = [t.kind for t in tokens]
+split = kinds.index("QQSTRING_INTERP_END")
+assert kinds[:split] == ["QQSTRING_START", "QQSTRING_TEXT", "QQSTRING_INTERP_START",
+                         "LITERAL", "+", "[", "(", "LITERAL", ")", "]"], kinds
+assert kinds[-1] == "QQSTRING_END"
+assert tokens[1].value == "a"
+assert set(kinds[split + 1:-1]) == {"QQSTRING_TEXT"}
+assert "".join(t.value for t in tokens[split + 1:-1]) == tail
+=== END AC lexer-strings ===
+
+=== AC lexer-comments ===
+Intent: A comment continues past a newline only after an odd number of backslashes.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.lexer import tokenize
+
+backslash = "\\"
+for count in [0, 1, 2, 3]:
+    program = "1 # note " + backslash * count + "\n2\n3"
+    numbers = [float(t.value) for t in tokenize(program)]
+    expected = [1, 3] if count % 2 else [1, 2, 3]
+    assert numbers == expected, (count, numbers)
+=== END AC lexer-comments ===
+
+=== AC lexer-rejections ===
+Intent: Invalid characters, mismatched closers and invalid escapes are compile errors.
+
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+from jqi.errors import CompileError
+from jqi.lexer import tokenize
+
+for program in [")", "(]", "[}", "{)", "!", "`", "\\", r'"u\vw"', r'"\ "', r'"\u12"', r'"\(1]"']:
+    try:
+        tokenize(program)
+    except CompileError:
+        continue
+    raise AssertionError("accepted: " + repr(program))
+=== END AC lexer-rejections ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Follow `sources/lexer.l`; do not add token forms it does not define.
+- A lexical failure is a compile error, never a runtime error.
+- Do not read any file while tokenizing.
+=== END ARTIFACT ===

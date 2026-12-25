@@ -1,0 +1,461 @@
+{
+  "stories": [
+    {
+      "id": "HARN-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--list"
+      ],
+      "note": "INSTRUCTIONS.md: Test / verification process"
+    },
+    {
+      "id": "HARN-002",
+      "provenance": "plan",
+      "note": "INSTRUCTIONS.md: Interface contract"
+    },
+    {
+      "id": "LANG-001",
+      "provenance": "plan",
+      "note": "INSTRUCTIONS.md: Suggested implementation order, step 1"
+    },
+    {
+      "id": "LANG-002",
+      "provenance": "plan",
+      "note": "INSTRUCTIONS.md: Suggested implementation order, step 1"
+    },
+    {
+      "id": "LANG-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(\\{$|\\}$|\\{\\(0\\):1\\}|\\{1\\+2:3\\}|\\{non_const|\"u\\\\vw\"|module |include \"a\" |include \"\\\\|%::wat|\\. as \\[\\] \\||\\. as \\{\\} \\||\\. as \\$foo \\| |\\. as \\{\\(true\\))"
+      ],
+      "note": "INSTRUCTIONS.md: step 1 and Declared exclusions"
+    },
+    {
+      "id": "JSON-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\.$"
+      ],
+      "note": "jq.test: Simple value tests"
+    },
+    {
+      "id": "CORE-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(true|false|null|1|-1|\\[\\]|\\[\\.\\]|\\[\\[2\\]\\]|1,1|1,\\.|null,1,null)$"
+      ],
+      "note": "INSTRUCTIONS.md: step 2"
+    },
+    {
+      "id": "CORE-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(\\.foo|\\.foo \\| \\.bar|\\.foo\\.bar|\\.foo_bar|\\.\\[\"foo\"\\]\\.bar|\\.\"foo\"\\.\"bar\"|\\.\\[\\]|\\[\\.\\[\\]\\]|\\[\\.\\.\\]|\\[\\.\\[\\]\\|\\.foo\\?\\])$|^\\[\\.\\[3:2\\]"
+      ],
+      "note": "INSTRUCTIONS.md: step 2"
+    },
+    {
+      "id": "CORE-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(\\{\\}|\\[\\{\\}\\]|\\{a: 1\\}|\\{a,b,\\(\\.d\\):\\.a,e:\\.b\\}|\\{x: \\(1,2\\)\\},\\{x:3\\} \\| \\.x)$"
+      ],
+      "note": "jq.test: Dictionary construction syntax"
+    },
+    {
+      "id": "CORE-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(1\\+1|2-1|2-\\(-1\\)|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|42 - \\.|25 % 7|49732 % 472|1 \\+ 2 \\* 2 \\+ 10 / 2)$|^\\[16 / 4 / 2,"
+      ],
+      "note": "INSTRUCTIONS.md: step 2"
+    },
+    {
+      "id": "CORE-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[10 >= 0,|^\\[10 > 0,|^\\[ 10 == 10,|^\\[\"hello\" == |^\\[\\[1,2,3\\] == |^\\[\\{\"foo\":42\\} == |^\\[\\.\\[\\] \\| not\\]$|^\\.\\[\\] \\| \\[\\.\\[0\\] and "
+      ],
+      "note": "INSTRUCTIONS.md: step 2"
+    },
+    {
+      "id": "CORE-006",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\"inter|^\\{\"a\",b,"
+      ],
+      "note": "lexer.l: string states; parser.y: QQString"
+    },
+    {
+      "id": "JSON-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(9E999999999|5E500000000|1e-19 \\+ 1e-20|1 / 1e-17$|\\. - 10$|\\.\\[0\\] - 10$|\\.x - 10$)"
+      ],
+      "note": "INSTRUCTIONS.md: step 7"
+    },
+    {
+      "id": "PATH-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^path\\(\\.foo|^path\\(\\.\\)$|^path\\(\\.a\\[path|^delpaths\\(\\[\\[-200|^setpath\\(\\[-1\\]|^del\\(\\.\\[2:4\\]|^del\\(\\.\\[1\\], "
+      ],
+      "note": "INSTRUCTIONS.md: step 3"
+    },
+    {
+      "id": "PATH-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\.message = |^\\.foo = \\.bar$|^\\.foo \\|= \\.\\+1$|^\\.\\[\\] \\+= 2,|^\\.foo \\+= \\.foo$|^\\.\\[-[12]\\] = 5$|^\\.\\[2\\]\\[3\\] = 1$|^\\.foo\\[2\\]\\.bar = 1$|^\\.\\[0\\]\\.a \\|= "
+      ],
+      "note": "INSTRUCTIONS.md: step 3"
+    },
+    {
+      "id": "FLOW-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[if (1|empty|null)[ ,]|^if (true|false) then|^\\[\\.\\[\\] \\| if \\.(foo|baz) then"
+      ],
+      "note": "INSTRUCTIONS.md: step 4"
+    },
+    {
+      "id": "FLOW-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^try error\\(0\\) // 1$|^1, try error\\(2\\), 3$|^1 \\+ try 2 catch 3 \\+ 4$|^\\[-try \\.\\]$|^\\.\\[\\] \\| try error catch \\.$|^\\[\\.\\[\\]\\|\\(\\.a, \\.a\\)\\?\\]$"
+      ],
+      "note": "INSTRUCTIONS.md: step 4"
+    },
+    {
+      "id": "FLOW-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^reduce \\.\\[\\] as \\$x \\(0; |^\\[-foreach |^\\[foreach \\.\\[\\] / |^reduce \\. as \\$n|^\\[-reduce |^\\[reduce \\.\\[\\] / |^foreach \\.\\[\\] as \\$x \\(0, 1"
+      ],
+      "note": "INSTRUCTIONS.md: step 4"
+    },
+    {
+      "id": "FLOW-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\(label \\$here|^\\[limit\\([013];|^try limit\\(-1|^\\[skip\\(3;|^first\\(1,error|^nth\\(1;|^isempty\\(empty\\)$|^isempty\\(1,|^any\\(true, error|^all\\(false, error"
+      ],
+      "note": "INSTRUCTIONS.md: step 4"
+    },
+    {
+      "id": "FLOW-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[range\\(0;(10|-5)(;-?[0-9])?\\)\\]$|^\\[range\\(0,1;3,4\\)\\]$|^\\[while\\(\\.<100|^\\[\\.\\[\\]\\|\\[\\.,1\\]\\|until"
+      ],
+      "note": "INSTRUCTIONS.md: step 4"
+    },
+    {
+      "id": "FUNC-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^def f: \\. \\+ 1;|^def f: \\(1000,2000\\)|^def f\\(a;b;c;d;e;f\\)|^def a: 0;|^def fac:|^def f\\(x\\): x \\| x;|^def f: \\.\\+1; def g|^def id\\(x\\)"
+      ],
+      "note": "INSTRUCTIONS.md: step 5"
+    },
+    {
+      "id": "FUNC-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^1 as \\$x \\||^\\[1,2,3\\]\\[\\] as \\$x|^42 as \\$x|^1 \\+ 2 as|^\\[1, \\{c:3|^\\. as \\{as: \\$kw|^\\.\\[\\] as \\[\\$a, \\$b\\]|^\\. as \\{\\$a, \\$?b:|^\\. as \\[\\$i\\]|^\\. as \\$i \\|"
+      ],
+      "note": "INSTRUCTIONS.md: step 5"
+    },
+    {
+      "id": "FUNC-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "\\?//"
+      ],
+      "note": "INSTRUCTIONS.md: step 5"
+    },
+    {
+      "id": "BLTN-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\] \\| length\\]$|^utf8bytelength$|^map\\(keys\\)$|^map\\(has\\(|^\\[\\.\\[\\]\\|(arrays|objects|iterables|scalars|values|booleans|nulls)\\]$|^\\[contains\\(|^\\[\\(\"foo\" \\| contains|^\\{foo: \\{baz: 12|^\\[\\(\\{foo: 12, bar:13\\}|^map\\(\\.\\[1\\] as \\$needle"
+      ],
+      "note": "jq-manual.txt: Builtin operators and functions"
+    },
+    {
+      "id": "BLTN-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^map\\(add\\)$|^\\[add\\(null\\)|^map_values\\(\\.\\+1\\)$|^to_entries$|^from_entries$|^with_entries|^walk\\((\\.|1)\\)$|^\\[walk|^transpose$|^flatten"
+      ],
+      "note": "INSTRUCTIONS.md: step 6"
+    },
+    {
+      "id": "BLTN-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^sort$|^unique$|^\\[min, ?max|^bsearch\\(|^\\(sort_by"
+      ],
+      "note": "INSTRUCTIONS.md: step 6"
+    },
+    {
+      "id": "BLTN-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\] ?\\| ?split\\(|^split\\(\"\"\\)$|^\\[\\.\\[\\]\\|(ltrimstr|rtrimstr|trimstr|startswith|endswith)\\(|^join\\(\",\",\"/\"\\)$|^ascii_upcase$|^implode\\|explode$|^trim, ltrim, rtrim$|^map\\(trim\\)"
+      ],
+      "note": "INSTRUCTIONS.md: step 6"
+    },
+    {
+      "id": "BLTN-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^indices\\(|^\\[\\(index\\(|^\\[ index\\(|^index\\(|^\\.\\[:rindex"
+      ],
+      "note": "jq-manual.txt: indices, index, rindex"
+    },
+    {
+      "id": "BLTN-006",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^map\\(toboolean\\)$|^1 \\+ tonumber|^\\.\\[\\] \\| try toboolean|^\\[\\.\\[\\]\\|tojson\\|fromjson\\]$"
+      ],
+      "note": "jq-manual.txt: Convert to/from JSON"
+    },
+    {
+      "id": "BLTN-007",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\]\\|(floor|sqrt)\\]$|^atan |^\\[\\(3\\.141592|^fromjson \\| isnan$|^\\[nan % 1|^\\[\\(infinite, -infinite\\)|^\\[range\\(-52;52;1\\)\\]"
+      ],
+      "note": "jq-manual.txt: Math"
+    },
+    {
+      "id": "BLTN-008",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^@"
+      ],
+      "note": "jq-manual.txt: Format strings and escaping"
+    },
+    {
+      "id": "BLTN-009",
+      "provenance": "plan",
+      "note": "jq-manual.txt: Regular expressions"
+    },
+    {
+      "id": "BLTN-010",
+      "provenance": "plan",
+      "note": "jq-manual.txt: Regular expressions"
+    },
+    {
+      "id": "BLTN-011",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^strftime\\(|^strflocaltime\\(|^mktime$|^gmtime|^\\[strptime|^last\\(range\\(365"
+      ],
+      "note": "jq-manual.txt: Dates"
+    },
+    {
+      "id": "BLTN-012",
+      "provenance": "plan",
+      "note": "jq-manual.txt: Streaming"
+    },
+    {
+      "id": "BLTN-013",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^INDEX\\(|^JOIN\\(|IN\\(range"
+      ],
+      "note": "jq-manual.txt: SQL-Style Operators"
+    },
+    {
+      "id": "BLTN-014",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^try input catch \\.$|^debug$|^\\{ a, \\$__loc__|^builtins\\||^all\\(builtins"
+      ],
+      "note": "jq-manual.txt: I/O"
+    },
+    {
+      "id": "ROBUST-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "range\\((9999|10000|10001)\\)"
+      ],
+      "note": "jq.test: depth-limit regression tests"
+    },
+    {
+      "id": "DLVR-001",
+      "provenance": "plan",
+      "note": "INSTRUCTIONS.md: Definition of Done"
+    },
+    {
+      "id": "DLVR-002",
+      "provenance": "plan",
+      "gate": [
+        "sh",
+        "sources/full_test.sh"
+      ],
+      "note": "INSTRUCTIONS.md: exactly one acceptance check runs the whole corpus"
+    }
+  ]
+}

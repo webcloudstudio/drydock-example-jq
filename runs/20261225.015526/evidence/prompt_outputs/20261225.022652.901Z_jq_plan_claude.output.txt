@@ -1,0 +1,779 @@
+=== BEGIN ARTIFACT FEATURE-Access.md ===
+# FEATURE: Access
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Access fields, indexes, slices, iteration and recursive descent. |
+| Depends On  | ARCHITECTURE.md, FEATURE-EntryPoint.md |
+| Provides    | jqi.ops.access |
+| Phase       | 1 |
+
+## Purpose
+
+Implement the `Index`, `Slice`, `Iterate` nodes and `..` in `jqi.ops.access`. Every operation works in both value mode and the path mode of `ARCHITECTURE.md`.
+
+## Index
+
+| Input | Key | Result |
+|---|---|---|
+| object | string | the value, or `null` when missing |
+| array | number | the element; negative counts from the end; out of range is `null` |
+| array | NaN | `null` |
+| array | array | the start positions where the key occurs as a contiguous subarray; an empty key gives `[]` |
+| null | string, number or slice | `null` |
+| anything else | any | runtime error |
+
+- A fractional array index is truncated toward zero.
+- The error message has the form `Cannot index <type> with <key type> (<key JSON>)`, for example as in the corpus: `Cannot index number with string ("a")`.
+- For `T[k]`, the key filter is evaluated against the outer input, not against the output of `T`. Keys are the outer loop and targets the inner loop.
+
+## Slice
+
+- Applies to arrays and strings. `null` gives `null`. Other types raise.
+- Strings are indexed by codepoint.
+- A negative bound has the length added to it, and is then clamped to the valid range.
+- The start rounds down and the end rounds up.
+- A NaN or omitted start is 0. A NaN or omitted end is the length.
+- An end before the start gives an empty result.
+- The start filter is the outermost loop, then the end filter, then the target.
+
+## Iteration and Recursion
+
+- `.[]` yields array elements, or object values in insertion order. Other input, including `null`, raises `Cannot iterate over <type> (<JSON>)`.
+- `..` is `recurse/0`. It yields the input, then recursively every child, in pre-order. Scalars have no children.
+
+## Optional Forms
+
+`?` on an index, slice or iteration suppresses the error of that access only. It does not suppress errors raised by the target or key filters.
+
+## Deferred Corpus Cases
+
+Corpus cases that combine these accesses with arithmetic, `try`, assignment or builtins such as `range` belong to the stories that provide those constructs, and to cross-construct conformance.
+
+## Programmatic Acceptance
+
+=== AC access-corpus-slice ===
+Intent: The corpus access, iteration, slice and recursion cases that need only this and earlier stories pass.
+Suite: scoped
+Probe: selector-nonempty; command=sources/run_conformance.py --select '^\.foo$|^\.foo\x20\|\x20\.bar$|^\.foo\.bar$|^\.foo_bar$|^\.\["foo"\]\.bar$|^\."foo"\."bar"$|^\[\.\[\]\|\.foo\?\]$|^\[\.\[\]\|\.foo\?\.bar\?\]$|^\[\.\.\]$|^\[\.\[\]\|\.\[\]\?\]$|^\[\.\[\]\|\.\[1:3\]\?\]$|^\.\[\]$|^\[\.\[\]\]$|^\[\(\.,1\),\(\(\.,\.\[\]\),\(2,3\)\)\]$|^\[\(\[5,5\]\[\]\),\.,\.\[\]\]$|^\[\.\[-4,-3,-2,-1,0,1,2,3\]\]$|^\[\.\[3:2\],\x20\.\[-5:4\],\x20\.\[:-2\],\x20\.\[-2:\],\x20\.\[3:3\]\[1:\],\x20\.\[10:\]\]$|^\.foo\[\.baz\]$|^\[\]\[\.\]$' --json; asserts=count>0
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^\.foo$|^\.foo\x20\|\x20\.bar$|^\.foo\.bar$|^\.foo_bar$|^\.\["foo"\]\.bar$|^\."foo"\."bar"$|^\[\.\[\]\|\.foo\?\]$|^\[\.\[\]\|\.foo\?\.bar\?\]$|^\[\.\.\]$|^\[\.\[\]\|\.\[\]\?\]$|^\[\.\[\]\|\.\[1:3\]\?\]$|^\.\[\]$|^\[\.\[\]\]$|^\[\(\.,1\),\(\(\.,\.\[\]\),\(2,3\)\)\]$|^\[\(\[5,5\]\[\]\),\.,\.\[\]\]$|^\[\.\[-4,-3,-2,-1,0,1,2,3\]\]$|^\[\.\[3:2\],\x20\.\[-5:4\],\x20\.\[:-2\],\x20\.\[-2:\],\x20\.\[3:3\]\[1:\],\x20\.\[10:\]\]$|^\.foo\[\.baz\]$|^\[\]\[\.\]$'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC access-corpus-slice ===
+
+=== AC access-index-and-slice ===
+Intent: Index evaluation order, negative, fractional and NaN indexes, subarray search, slice rounding and codepoint slicing behave as specified.
+Encoding: utf-8
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+def run(program, value):
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, encoding="utf-8", timeout=30)
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+rows = [["a", "b"], ["c", "d"]]
+expected = [rows[r][k] for k in (0, 1) for r in (0, 1)]
+assert run("[(.[0], .[1])[0, 1]]", rows) == [expected]
+
+items = ["a", "b", "c", "d", "e"]
+assert run(".items[.i, .j]", {"items": items, "i": 1, "j": 3}) == [items[1], items[3]]
+assert run("[.[-1], .[1.7], .[10], .[-10]]", items) == [[items[-1], items[1], None, None]]
+assert run(".a[.i]", {"a": items, "i": float("nan")}) == [None]
+assert run(".[1.2:2.5]", items) == [items[1:3]]
+assert run(".a, .[0], .[1:2]", None) == [None, None, None]
+
+haystack = ["a", "b", "c", "b", "c"]
+needle = ["b", "c"]
+positions = [i for i in range(len(haystack)) if haystack[i:i + len(needle)] == needle]
+assert run('.[["b","c"]]', haystack) == [positions]
+
+text = "\u6b63xyz"
+assert run(".[0:2]", text) == [text[0:2]]
+=== END AC access-index-and-slice ===
+
+=== AC access-errors ===
+Intent: Accessing the wrong type exits 5, and the optional forms suppress that error.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+def run(program, value):
+    result = subprocess.run(["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30)
+    print(program, result.returncode, result.stdout, result.stderr)
+    return result.returncode, result.stdout.splitlines()
+
+cases = [(".a", 1), (".[]", 1), (".[]", None), (".[0]", {}), (".[0]", "ab"), (".[0:1]", 1)]
+for program, value in cases:
+    assert run(program, value) == (5, []), program
+
+for program, value in ((".a?", 1), (".[]?", 1), (".[0]?", {}), (".[0:1]?", 1)):
+    assert run(program, value) == (0, []), program
+=== END AC access-errors ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator order for multi-output keys and bounds.
+- Never mutate an input value.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Arithmetic.md ===
+# FEATURE: Arithmetic
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Binary arithmetic operators and unary negation with jq's per-type rules and error messages. |
+| Depends On  | FEATURE-ObjectConstruction.md |
+| Provides    | jqi.ops.arithmetic, jqi.errors.describe |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `+`, `-`, `*`, `/`, `%` and unary `-` in module `jqi.ops.arithmetic`, and publish `jqi.errors.describe`, which renders an operand inside an error message. Numbers are computed as IEEE754 doubles.
+
+## Operand Evaluation Order
+
+For `L op R`, both operands receive the same input. The right generator `R` is the outer loop and the left generator `L` is the inner loop: for each output `b` of `R`, run `L` again and yield `a op b` for each output `a`. So `(10,20) - (1,2)` yields `9, 19, 8, 18`.
+
+## Type Rules
+
+| Operator | Operands | Result |
+|---|---|---|
+| `+` | either side `null` | the other value |
+| `+` | numbers | sum |
+| `+` | strings | concatenation |
+| `+` | arrays | concatenation |
+| `+` | objects | shallow merge; the right side wins on a shared key |
+| `-` | numbers | difference |
+| `-` | arrays | the left array without any element equal to an element of the right array, order kept |
+| `*` | numbers | product |
+| `*` | string and number, in either order | string repetition |
+| `*` | objects | recursive merge: where both values for a key are objects, merge them; otherwise the right side wins |
+| `/` | numbers | quotient; a zero divisor raises |
+| `/` | strings | the left string split on the right string |
+| `%` | numbers | integer remainder |
+| unary `-` | number | negated value |
+
+Every other combination raises.
+
+- **String repetition.** A NaN or negative count yields `null`. Otherwise the count is truncated toward zero, so `0.5` yields `""`. If the UTF-8 byte length of the string times the count is 2147483647 or more, raise `Repeat string result too long` without allocating. An empty string repeated any number of times is `""`.
+- **String division.** An empty left string yields `[]`. An empty separator splits the left string into its codepoints. Otherwise every occurrence separates, and empty fields are kept.
+- **Remainder.** If either operand is NaN the result is NaN. Otherwise convert each operand to a signed 64-bit integer, truncating toward zero and saturating at the limits, so infinities become the limits. A converted divisor of `0` raises, a divisor of `-1` yields `0`, and otherwise the result takes the sign of the dividend, as in C.
+- **Overflow.** A result too large for a double is an infinity, not an internal failure.
+
+## Errors
+
+All errors are `jqi.errors.JqError` carrying a string value. `X` and `Y` below are `describe` of the left and right operands.
+
+| Condition | Message |
+|---|---|
+| unsupported `+` | `X and Y cannot be added` |
+| unsupported `-` | `X and Y cannot be subtracted` |
+| unsupported `*` | `X and Y cannot be multiplied` |
+| unsupported `/` | `X and Y cannot be divided` |
+| zero divisor in `/` | `X and Y cannot be divided because the divisor is zero` |
+| unsupported `%` | `X and Y cannot be divided (remainder)` |
+| zero divisor in `%` | `X and Y cannot be divided (remainder) because the divisor is zero` |
+| unary `-` on a non-number | `X cannot be negated` |
+
+## The `describe` Helper
+
+`jqi.errors.describe(value) -> str` returns the jq type name, a space, and a parenthesized dump of the value, for example `number (0)`.
+
+- The dump is compact JSON. Numbers use the double form that `tojson` uses, never the preserved source literal.
+- A dump of at most 29 UTF-8 bytes is used whole.
+- A longer dump is cut to the longest prefix of whole codepoints that fits the byte budget, followed by `...`. For a string, array or object the budget is 25 bytes and the closing `"`, `]` or `}` follows the `...`. For any other value the budget is 26 bytes.
+
+Later stories use this helper for every message that embeds a value.
+
+## Deferred Coverage
+
+Corpus cases that need variables, `try`, `nan`, `infinite` or other builtins run in the stories that add them.
+
+## Programmatic Acceptance
+
+=== AC core-004-corpus ===
+Intent: The corpus arithmetic cases that need only earlier constructs produce the specified streams.
+Suite: scoped
+Probe: selector-nonempty; command=sources/run_conformance.py --select '^(?:1\+1|2-1|2-\(-1\)|1e\+0\+0\.001e3|\.\+4|\.\+null|null\+\.|\.a\+\.b|\[1,2,3\]\x20\+\x20\[\.\]|\{"a":1\}\x20\+\x20\{"b":2\}\x20\+\x20\{"c":3\}|"asdf"\x20\+\x20"jkl\x3b"\x20\+\x20\.\x20\+\x20\.\x20\+\x20\.|"\\u0000\\u0020\\u0000"\x20\+\x20\.|42\x20-\x20\.|\[1,2,3,4,1\]\x20-\x20\[\.,3\]|\[10\x20\*\x2020,\x2020\x20/\x20\.\]|1\x20\+\x202\x20\*\x202\x20\+\x2010\x20/\x202|\[16\x20/\x204\x20/\x202,\x2016\x20/\x204\x20\*\x202,\x2016\x20-\x204\x20-\x202,\x2016\x20-\x204\x20\+\x202\]|1e-19\x20\+\x201e-20\x20-\x205e-21|1\x20/\x201e-17|25\x20%\x207|49732\x20%\x20472|\(\[1,2\]\x20\+\x20\[4,5\]\)|\[\.\[\]\x20%\x207\]|\{"k":\x20\{"a":\x201,\x20"b":\x202\}\}\x20\*\x20\.|\{"k":\x20\{"a":\x201,\x20"b":\x202\},\x20"hello":\x20\{"x":\x201\}\}\x20\*\x20\.|\{"k":\x20\{"a":\x201,\x20"b":\x202\},\x20"hello":\x201\}\x20\*\x20\.|\{"a":\x20\{"b":\x201\},\x20"c":\x20\{"d":\x202\},\x20"e":\x205\}\x20\*\x20\.|\[\.\[\]\x20\*\x203\]|\[\.\[\]\x20\*\x20"abc"\]|\.\x20\*\x20100000\x20\|\x20\[\.\[:10\],\.\[-10:\]\]|\.\x20\*\x201000000000|\[\.\[\]\x20/\x20","\]|\[\.\[\]\x20/\x20",\x20"\])$' --json; asserts=count>0
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r"^(?:"
+    r"1\+1|2-1|2-\(-1\)|1e\+0\+0\.001e3|\.\+4|\.\+null|null\+\.|\.a\+\.b"
+    r'|\[1,2,3\]\x20\+\x20\[\.\]|\{"a":1\}\x20\+\x20\{"b":2\}\x20\+\x20\{"c":3\}'
+    r'|"asdf"\x20\+\x20"jkl\x3b"\x20\+\x20\.\x20\+\x20\.\x20\+\x20\.|"\\u0000\\u0020\\u0000"\x20\+\x20\.'
+    r"|42\x20-\x20\.|\[1,2,3,4,1\]\x20-\x20\[\.,3\]|\[10\x20\*\x2020,\x2020\x20/\x20\.\]|1\x20\+\x202\x20\*\x202\x20\+\x2010\x20/\x202"
+    r"|\[16\x20/\x204\x20/\x202,\x2016\x20/\x204\x20\*\x202,\x2016\x20-\x204\x20-\x202,\x2016\x20-\x204\x20\+\x202\]"
+    r"|1e-19\x20\+\x201e-20\x20-\x205e-21|1\x20/\x201e-17|25\x20%\x207|49732\x20%\x20472|\(\[1,2\]\x20\+\x20\[4,5\]\)"
+    r"|\[\.\[\]\x20%\x207\]"
+    r'|\{"k":\x20\{"a":\x201,\x20"b":\x202\}\}\x20\*\x20\.'
+    r'|\{"k":\x20\{"a":\x201,\x20"b":\x202\},\x20"hello":\x20\{"x":\x201\}\}\x20\*\x20\.'
+    r'|\{"k":\x20\{"a":\x201,\x20"b":\x202\},\x20"hello":\x201\}\x20\*\x20\.'
+    r'|\{"a":\x20\{"b":\x201\},\x20"c":\x20\{"d":\x202\},\x20"e":\x205\}\x20\*\x20\.'
+    r'|\[\.\[\]\x20\*\x203\]|\[\.\[\]\x20\*\x20"abc"\]'
+    r"|\.\x20\*\x20100000\x20\|\x20\[\.\[:10\],\.\[-10:\]\]|\.\x20\*\x201000000000"
+    r'|\[\.\[\]\x20/\x20","\]|\[\.\[\]\x20/\x20",\x20"\]'
+    r")$"
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC core-004-corpus ===
+
+=== AC core-004-order-and-types ===
+Intent: The right operand is the outer loop, remainder follows the dividend's sign, and division and difference follow the per-type rules.
+
+import json
+import math
+import subprocess
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0, result.returncode
+    return json.loads(result.stdout)
+
+
+left, right = [10, 20], [1, 2]
+observed = run("[(.[0][]) - (.[1][])]", [left, right])
+assert observed == [a - b for b in right for a in left], observed
+
+for a, b in [(-7, 3), (7, -3), (-7, -3)]:
+    observed = run(".[0] % .[1]", [a, b])
+    assert observed == int(math.fmod(a, b)), (a, b, observed)
+
+text, separator = "a,b,,c", ","
+observed = run(".[0] / .[1]", [text, separator])
+assert observed == text.split(separator), observed
+assert run(". / \",\"", "") == []
+
+items, removed = [1, 2, 3, 2, 1], [2]
+observed = run(".[0] - .[1]", [items, removed])
+assert observed == [x for x in items if x not in removed], observed
+=== END AC core-004-order-and-types ===
+
+=== AC core-004-runtime-errors ===
+Intent: Unsupported operands, zero divisors and oversized repetition exit 5, and earlier output stays written.
+
+import json
+import subprocess
+
+cases = [
+    ("1 / .", 0),
+    ("1 % .", 0),
+    ("{} - 1", None),
+    (". * null", 1),
+    ("-.", "a"),
+    (". * 1000000000", "abc"),
+]
+for program, value in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout[:200], result.stderr)
+    assert result.returncode == 5, (program, result.returncode)
+    assert result.stdout == "", program
+
+result = subprocess.run(
+    ["./jq", "-c", "1, (1 / .)"], input="0", capture_output=True, text=True
+)
+print(result.returncode, result.stdout, result.stderr)
+assert result.returncode == 5, result.returncode
+assert [json.loads(line) for line in result.stdout.splitlines()] == [1]
+=== END AC core-004-runtime-errors ===
+
+=== AC core-004-describe ===
+Intent: The operand dump is kept whole when short and cut on a UTF-8 byte budget at a codepoint boundary when long.
+
+from jqi.errors import describe
+
+short = "abc"
+text = describe(short)
+assert short in text and "..." not in text, ascii(text)
+
+long_ascii = "a" * 40
+text = describe(long_ascii)
+assert "a" * 24 in text and "a" * 25 not in text, ascii(text)
+assert "..." in text, ascii(text)
+
+wide = "x" * 4 + "\u2606" * 8
+text = describe(wide)
+assert "x" * 4 + "\u2606" * 6 in text, ascii(text)
+assert "\u2606" * 7 not in text, ascii(text)
+=== END AC core-004-describe ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never convert between types implicitly.
+- Keep compile failures at exit 3 and runtime errors at exit 5. A zero divisor in constant operands, such as `1/0`, is a runtime error.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Assignment.md ===
+# FEATURE: Assignment
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261224 V1 |
+| Description | Plain, update, arithmetic and alternative assignment over path expressions. |
+| Depends On  | FEATURE-Paths.md |
+| Provides    | jq-assignment |
+| Phase       | 1 |
+
+## Purpose
+
+Implement the assignment operators `=`, `|=`, `+=`, `-=`, `*=`, `/=`, `%=` and `//=`. Each is defined over the path expressions delivered by `jq-paths`. The reference definitions are `_assign` and `_modify` in `sources/builtin.jq` and `gen_update` and `gen_definedor_assign` in `sources/parser.y`. Values are immutable, so an assignment never changes its original input.
+
+## Behavior
+
+### Plain assignment `a = b`
+
+- `b` is evaluated against the original input of the whole expression.
+- For each output of `b`, in order, start from the original input, set every path of `a` to that value and emit one result.
+- The paths of `a` are computed against the original input.
+- If `b` yields nothing, the expression yields nothing.
+- If `a` yields no paths, each output of `b` emits the input unchanged.
+
+### Update assignment `a |= f`
+
+- The paths of `a` are computed against the original input and visited in order.
+- At each path, `f` receives the value currently at that path in the accumulated result.
+- Only the first output of `f` is used and stored at the path. `f` is not evaluated further.
+- A path for which `f` yields nothing is remembered. All such paths are deleted together, with `delpaths` semantics, after every update has been applied.
+- The result is exactly one value.
+- The behavior follows `_modify`, but is implemented directly. It does not use the `label`, `break` or `$$$$name` internals of the reference definition.
+- An error raised by `a` or `f` propagates and is catchable by `try`.
+
+### Arithmetic and alternative update
+
+- `a op= b`, with op one of `+ - * / %`, evaluates `b` against the original input. For each output `$v` of `b`, it performs `a |= . op $v` on the original input and emits one result.
+- `a //= b` does the same with `. // $v`.
+- Operator type rules and error messages are those of the arithmetic story.
+
+### Writing through paths
+
+- Setting a missing key or index on `null` creates the containing object or array. An array index past the end pads with `null`.
+- A negative index counts from the end. One that falls before the start raises `Out of bounds negative array index`.
+- An array index above 536870911 raises `Array index too large`.
+- A non-integer numeric index is truncated towards zero. Writing at a NaN index raises `Cannot set array element at NaN index`.
+- Assigning an array to an array slice replaces that range, and the array may change length. A fractional start is floored and a fractional end is ceiled. Assigning a non-array to an array slice raises a runtime error.
+- Assigning to a string slice raises `Cannot update string slices`.
+- A left side that is not a path expression raises the `Invalid path expression` errors of `jq-paths`.
+- Writing a field or index into a value of the wrong type raises the corpus messages, such as `Cannot index number with string ("b")`.
+
+## Interfaces
+
+Provides `jq-assignment`: the eight assignment operators, available to any program and to the jq-source prelude. It consumes `jq-paths` for path evaluation, `setpath` and `delpaths`.
+
+## Programmatic Acceptance
+
+=== AC path002-semantics ===
+Intent: Plain assignment emits one result per right-hand value, while update assignment keeps only the first and deletes empty paths together. The multi-valued and all-deleting inputs tell these rules apart.
+
+import json
+import subprocess
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.stdout, result.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+first, second = 7, 8
+code, out = run(f"(.a,.b) = ({first},{second})", {"a": 1, "b": 2})
+assert code == 0
+assert out == [{"a": v, "b": v} for v in (first, second)]
+
+start, steps = 1, (10, 20)
+code, out = run(f".a += ({steps[0]},{steps[1]})", {"a": start})
+assert code == 0
+assert out == [{"a": start + step} for step in steps]
+
+code, out = run(f".a |= (. + {steps[0]}, . + {steps[1]})", {"a": start})
+assert code == 0
+assert out == [{"a": start + steps[0]}]
+
+code, out = run(".[] |= empty", [1, 2, 3, 4])
+assert code == 0
+assert out == [[]]
+
+code, out = run(".a = empty", {"a": start})
+assert code == 0
+assert out == []
+
+keep = 5
+code, out = run(f"(.a, .b) //= {keep}", {"a": start, "b": None})
+assert code == 0
+assert out == [{"a": start, "b": keep}]
+=== END AC path002-semantics ===
+
+=== AC path002-corpus ===
+Intent: The assignment cases of the corpus that need only earlier capabilities pass, including slices, null autovivification and index errors.
+Suite: scoped
+Probe: selector-nonempty; command=sources/run_conformance.py --select '^try\x20\(\.foo\[-[12]\]\x20=\x200\)|^\.\[-[12]\]\x20=\x205$|^try\x20\(\.\[999999999\]\x20=\x200\)|^\.\[2:4\]\x20=\x20|^\.message\x20=\x20|^\.foo\x20=\x20\.bar$|^\.foo\x20\|=\x20\.\+1$|^\.\[\]\x20\+=\x202,|^\.foo\x20\+=\x20\.foo$|^\.\[0\]\.a\x20\|=\x20|^def\x20inc\(x\)|^\.\[\]\x20\|\x20try\x20\(getpath|^\(\.\[\]\x20\|\x20select\(\.\x20>=\x202\)\)\x20\|=\x20empty$|^\.\[\]\x20\|=\x20select\(|^\.foo\[1,4,2,3\]\x20\|=\x20empty$|^\.\[2\]\[3\]\x20=\x201$|^\.foo\[2\]\.bar\x20=\x201$|^try\x20\(\(map\(select|^def\x20x:\x20\.\[1,2\]\x3b\x20x=10$|^\.\[\]\x20=\x201$|^\.\[\]\x20\|\x20\.error\x20=\x20|^\[\{a:1\}\]\x20\|\x20\.\[\]\x20\|\x20\.a=999$|^\(\.a\x20as\x20\$x\x20\|\x20\.b\)\x20=\x20|^\(\.\.\x20\|\x20select\(type\x20==\x20"object"|^\{foo:\x20"bar"\}\x20\|\x20\.foo\x20\|=\x20\.\?$|^\.\x20\|=\x20try\x20|^\.\[\]\x20//=\x20\.\[0\]$|^try\x20\("foobar"\x20\|\x20\.\[1\.5:3\.5\]\x20=\x20|^\(\.\[\{\}\]\x20=\x200\)\?$' --json; asserts=count>0
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r'^try\x20\(\.foo\[-[12]\]\x20=\x200\)|^\.\[-[12]\]\x20=\x205$|^try\x20\(\.\[999999999\]\x20=\x200\)|^\.\[2:4\]\x20=\x20'
+    r'|^\.message\x20=\x20|^\.foo\x20=\x20\.bar$|^\.foo\x20\|=\x20\.\+1$|^\.\[\]\x20\+=\x202,|^\.foo\x20\+=\x20\.foo$'
+    r'|^\.\[0\]\.a\x20\|=\x20|^def\x20inc\(x\)|^\.\[\]\x20\|\x20try\x20\(getpath|^\(\.\[\]\x20\|\x20select\(\.\x20>=\x202\)\)\x20\|=\x20empty$'
+    r'|^\.\[\]\x20\|=\x20select\(|^\.foo\[1,4,2,3\]\x20\|=\x20empty$|^\.\[2\]\[3\]\x20=\x201$|^\.foo\[2\]\.bar\x20=\x201$'
+    r'|^try\x20\(\(map\(select|^def\x20x:\x20\.\[1,2\]\x3b\x20x=10$|^\.\[\]\x20=\x201$|^\.\[\]\x20\|\x20\.error\x20=\x20'
+    r'|^\[\{a:1\}\]\x20\|\x20\.\[\]\x20\|\x20\.a=999$|^\(\.a\x20as\x20\$x\x20\|\x20\.b\)\x20=\x20|^\(\.\.\x20\|\x20select\(type\x20==\x20"object"'
+    r'|^\{foo:\x20"bar"\}\x20\|\x20\.foo\x20\|=\x20\.\?$|^\.\x20\|=\x20try\x20|^\.\[\]\x20//=\x20\.\[0\]$'
+    r'|^try\x20\("foobar"\x20\|\x20\.\[1\.5:3\.5\]\x20=\x20|^\(\.\[\{\}\]\x20=\x200\)\?$'
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+tally = json.loads(result.stdout)["summary"]
+print(tally)
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC path002-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve the number and order of outputs.
+- Never mutate a value that another output or binding can still observe.
+- Deletions under `|=` are applied together after all updates, never one at a time during the visit.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Bindings.md ===
+# FEATURE: Bindings
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Bind the outputs of an expression to variables, destructuring arrays and objects through patterns. |
+| Depends On  | FEATURE-Interpolation.md |
+| Provides    | jq-bindings |
+| Phase       | 1 |
+
+## Purpose
+
+Evaluate `exp as pattern | body` with lexical scope. The patterns defined here are also the ones that `reduce`, `foreach` and `?//` use in later stories.
+
+## Behavior
+
+### Binding
+
+- `exp` is evaluated against the current input.
+- For each output of `exp`, in order, the pattern is matched and `body` runs.
+- `body` receives the original input of the whole expression, not the bound value.
+- If `exp` produces no output, the expression produces no output.
+- A binding is visible in `body` only, including nested scopes. An inner binding of the same name hides the outer one inside its own scope and leaves the outer one unchanged.
+- `$name` produces the bound value. It works wherever an expression does, including `{$name}`, `{$name: value}`, indexes and interpolation.
+- Words that are keywords, such as `$label`, `$foreach` and `$and`, are valid variable names.
+
+### Patterns
+
+| Pattern | Meaning |
+|---|---|
+| `$a` | bind the value |
+| `[p0, p1, ...]` | match `p0` against `.[0]`, `p1` against `.[1]`, and so on |
+| `{key: p}` | match `p` against the value at `key`, where `key` is an identifier or keyword |
+| `{"key": p}` | the same with a string key, which may be interpolated |
+| `{(exp): p}` | the key is computed by `exp`, evaluated with the value being matched as its input |
+| `{$a}` | bind `$a` to the value at key `a` |
+| `{$a: p}` | bind `$a` to the value at key `a` and also match `p` against that value |
+
+- Patterns nest to any depth.
+- A pattern element indexes the value under the same rules as `.[key]`. A missing element or key, and any element of `null`, binds `null`.
+- Indexing a value of the wrong type, such as an array pattern over an object, raises the ordinary index error. The program exits `5` and `try` can catch it.
+- A computed key with several outputs matches once per output, in order.
+
+## Interfaces
+
+- Pattern matching is one reusable compiler component. It takes a pattern node and a value and yields one set of bindings per match, so that folds and `?//` can call it.
+- `$ENV` is not defined here. The introspection story supplies it.
+
+## Programmatic Acceptance
+
+=== AC bindings-corpus ===
+Intent: The corpus cases for variable binding and destructuring pass.
+Suite: scoped
+Probe: selector-nonempty; command=sources/run_conformance.py --select '^1\x20as\x20\$|^\[1,2,3\]\[\]\x20as\x20\$x|^42\x20as\x20\$x|^1\x20\+\x202\x20as|^\[1,\x20\{c:3|^\.\x20as\x20\{as:\x20\$kw|^\.\[\]\x20as\x20\[\$a,\x20\$b\]|^\.\x20as\x20\{\$a,\x20\$?b:|^\.\x20as\x20\[\$i\]|^\.\x20as\x20\$i\x20\||^"x"\x20as\x20\$x|^\[-1\x20as\x20\$x|^123\x20as\x20\$label' --json; asserts=count>0
+Requires: executable=python3; scope=test
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^1\x20as\x20\$|^\[1,2,3\]\[\]\x20as\x20\$x|^42\x20as\x20\$x|^1\x20\+\x202\x20as|^\[1,\x20\{c:3|^\.\x20as\x20\{as:\x20\$kw|^\.\[\]\x20as\x20\[\$a,\x20\$b\]|^\.\x20as\x20\{\$a,\x20\$?b:|^\.\x20as\x20\[\$i\]|^\.\x20as\x20\$i\x20\||^"x"\x20as\x20\$x|^\[-1\x20as\x20\$x|^123\x20as\x20\$label'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC bindings-corpus ===
+
+=== AC bindings-scope-and-input ===
+Intent: The body runs once per bound value against the original input, and an inner binding hides the outer one only inside its own scope.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+doc = {"a": 1, "b": 2, "c": 3}
+code, out = run("(.a, .b) as $x | [$x, .c]", doc)
+assert code == 0
+assert out == [[doc["a"], doc["c"]], [doc["b"], doc["c"]]]
+
+code, out = run("1 as $x | (2 as $x | $x), $x", None)
+assert code == 0
+assert out == [2, 1]
+=== END AC bindings-scope-and-input ===
+
+=== AC bindings-patterns ===
+Intent: Nested, string-keyed, computed-key and `{$a: pattern}` forms bind the matching parts, missing parts bind null, and a type mismatch is a runtime error.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True, timeout=30
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+doc = {"a": [1, 2], "k k": 3, "de": 4}
+code, out = run('. as {$a: [$b], "k k": $c, ("d" + "e"): $d} | [$a, $b, $c, $d]', doc)
+assert code == 0
+assert out == [[doc["a"], doc["a"][0], doc["k k"], doc["de"]]]
+
+short = [1]
+code, out = run(". as [$a, $b, {c: $c}] | [$a, $b, $c]", short)
+assert code == 0
+assert out == [[short[0], None, None]]
+
+code, out = run(". as [$a] | $a", {"a": 1})
+assert code == 5
+assert out == []
+
+code, out = run(". as {a: $a} | $a", 5)
+assert code == 5
+assert out == []
+=== END AC bindings-patterns ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering and multiplicity across bound values.
+- Variables are immutable and lexically scoped.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Collections.md ===
+# FEATURE: Collections
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261224 V1 |
+| Description | Builtins that transform arrays and objects. |
+| Depends On  | FEATURE-Assignment.md, FEATURE-Sequences.md, FEATURE-Folds.md |
+| Provides    | jq-collection-builtins |
+| Phase       | 1 |
+
+## Purpose
+
+Provide the array and object transformation builtins with the semantics of their definitions in `sources/builtin.jq`, preferably as entries in the jq-source prelude.
+
+## Behavior
+
+| Builtin | Behavior |
+|---|---|
+| `add` | `reduce .[] as $x (null; . + $x)`; an empty input gives `null` |
+| `add(f)` | The same fold over the outputs of `f` |
+| `map_values(f)` | `.[] \|= f`: first output wins, and no output removes the element or key |
+| `to_entries` | One `{key, value}` object per entry, in `keys_unsorted` order |
+| `from_entries` | The key is `.key // .Key // .name // .Name`; the value is `.value` when the entry has `value`, otherwise `.Value`; an empty input gives `{}` |
+| `with_entries(f)` | `to_entries \| map(f) \| from_entries` |
+| `walk(f)` | Applies `f` bottom-up: object values through `map_values`, array elements through `map`, then `f` on the result |
+| `flatten` | Flattens all nesting levels |
+| `flatten(d)` | Flattens `d` levels for each output of `d`; a negative depth raises `flatten depth must not be negative` |
+| `transpose` | Returns a rectangular matrix, padding short rows with `null`; an empty input gives `[]` |
+| `reverse` | Returns the elements in reverse order |
+| `combinations` | Emits each cartesian product of the input arrays with the last position varying fastest; an empty input emits `[]` once |
+| `combinations(n)` | Combinations of `n` copies of the input |
+
+- `walk(f)` keeps generator behavior. Inside an array, `map` collects every output of `f`. Inside an object, only the first output is kept. At the top level, every output is emitted.
+- `transpose` computes the longest row length without `max`, which this story does not depend on.
+- If `map` is not yet in the prelude, this story adds it with the `builtin.jq` definition.
+
+## Interfaces
+
+Provides `jq-collection-builtins`, registered in the prelude or through `jqi.builtins.register`. It consumes `jq-assignment`, `jq-sequences` and `jq-folds`.
+
+## Programmatic Acceptance
+
+=== AC bltn002-combinations-reverse ===
+Intent: Combinations are emitted in cartesian product order and reverse inverts order. The corpus has no combinations case.
+
+import itertools
+import json
+import subprocess
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.stdout, result.stderr)
+    assert result.returncode == 0
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+rows = [[1, 2], [3, 4, 5]]
+assert run("combinations", rows) == [list(c) for c in itertools.product(*rows)]
+
+pool, count = [0, 1], 3
+assert run(f"combinations({count})", pool) == [
+    list(c) for c in itertools.product(pool, repeat=count)
+]
+
+assert run("combinations", []) == [[]]
+
+values = [1, 2, 3, 4]
+assert run("reverse", values) == [values[::-1]]
+=== END AC bltn002-combinations-reverse ===
+
+=== AC bltn002-corpus ===
+Intent: The collection cases of the corpus pass, together with the assignment cases that needed range or reverse.
+Suite: scoped
+Probe: "selector-nonempty; command=sources/run_conformance.py --select '^map\(add\)$|^\[add\(null\)|^\.sum\x20=\x20add\(|^add\(\{|^map_values\(|^to_entries$|^from_entries$|^with_entries\(|^flatten(\(|$)|^try\x20flatten\(|^transpose$|^walk\((\.|1)\)$|^\[walk\(|^try\x20\(def\x20x:\x20reverse|^reduce\x20range\(65540|^try\x20\(\[range\(10\)\]\x20\||^\[range\(5\)\]\x20\|\x20\.\[1\.1\]\x20=\x205$' --json; asserts=count>0"
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = (
+    r'^map\(add\)$|^\[add\(null\)|^\.sum\x20=\x20add\(|^add\(\{|^map_values\(|^to_entries$|^from_entries$'
+    r'|^with_entries\(|^flatten(\(|$)|^try\x20flatten\(|^transpose$|^walk\((\.|1)\)$|^\[walk\('
+    r'|^try\x20\(def\x20x:\x20reverse|^reduce\x20range\(65540|^try\x20\(\[range\(10\)\]\x20\||^\[range\(5\)\]\x20\|\x20\.\[1\.1\]\x20=\x205$'
+)
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+tally = json.loads(result.stdout)["summary"]
+print(tally)
+assert sum(tally.values()) > 0, SELECT
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC bltn002-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering and multiplicity.
+- Object key order follows insertion order.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===

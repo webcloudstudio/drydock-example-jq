@@ -1,0 +1,40 @@
+Baseline is green (495 passed). Now I'll write the CLI module.I left some stray scaffolding at the bottom of that file and no fallback if the thread cannot start. Fixing both.Now the root `jq` executable, which only selects the interpreter and delegates.Core behavior matches the contract. One wording issue: malformed input is reported as "internal failure". I'll give it its own diagnostic, then write the tests.The file change notice is my own edit from the previous step, so that is expected. Now the project tests, using the same subprocess-and-read-back style as the acceptance criteria.That failure is my test, not the implementation: `.[]` belongs to a later story. I'll rewrite it using only constructs this story's scope supports (comma).Now the declared acceptance criteria, run exactly as written in the specification (with the staged corpus harness), plus the full suite.All three declared criteria pass and the full project suite is green. Let me confirm nothing under `sources/` changed and review the final file set.RESULT: SUCCESS
+
+FILES CHANGED:
+- jq
+- jqi/cli.py
+- tests/test_entry_point.py
+
+SUMMARY:
+Built the HARN-002 entry point: an executable `jq` at the application root, backed by `jqi.cli.main(argv) -> int`.
+
+- **`jq`** (mode 755, `#!/usr/bin/env python3`): re-executes under `.venv/bin/python` when that exists beside it and is not already running, falls back to `python3` otherwise, and delegates to `jqi.cli.main`. Nothing is installed at run time.
+- **`jqi/cli.py`**:
+  - Accepts exactly `-c <program>`. Any other invocation prints usage to stderr, writes nothing to stdout, and returns 2.
+  - Compiles once before reading input; a `CompileError` returns 3.
+  - Reads stdin as UTF-8 and runs the program per value in order, writing each output as one compact line, encoded UTF-8 and flushed immediately.
+  - Empty or whitespace-only stdin returns 0 with no output.
+  - Runtime errors, malformed JSON, and bad UTF-8 return 5 after earlier output is kept. Each diagnostic is one line on stderr.
+  - Any other exception (including `RecursionError`) becomes a one-line "internal failure" diagnostic and exit 5, never a traceback.
+  - Evaluation runs in a worker thread with the largest accepted stack size and a recursion limit of 200,000.
+
+Verification, all run in this session:
+- Declared acceptance criteria, run as written in the spec:
+  - `entry-corpus-slice` (`--select ... --json`): PASS, 14 pass, 0 fail, 0 error, 0 skip.
+  - `entry-process-contract`: PASS.
+  - `entry-internal-failure`: PASS (run with `PYTHONPATH` set to the application root).
+- Full project suite, `.venv/bin/python -m pytest -q`: 527 passed, including 32 new tests in `tests/test_entry_point.py`. The new tests drive the real executable as a subprocess and read back exit status and parsed stdout.
+- I did not run the whole-corpus terminal gate; this is not the terminal story.
+- `sources/` is untouched, and I did not run `git add`/`commit`.
+
+Choices I made that the spec left open:
+- If the platform refuses the enlarged thread, evaluation falls back to the calling thread.
+- Malformed input gets its own "malformed input" diagnostic, separate from internal failures.
+- Recursion exhaustion itself is not exercised end to end, because no recursive construct (`def`, `..`) is implemented yet. It is covered by the mocked internal-failure criterion instead.
+
+BLOCKERS:
+- None.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-EntryPoint.md","severity":"Low","subject":"Worker-thread fallback and stack sizing","decision":"If the platform rejects the enlarged thread stack, evaluation runs on the calling thread with the default stack. The recursion limit is set to 200,000 when a large stack is accepted. Is that acceptable, or should the fallback fail with exit 5?"}]
+</blueprint-decisions>

@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""The jq executable: selects the interpreter, locates the jqi package and delegates.
+
+It re-executes under ``.venv/bin/python`` when that exists beside this script and is not already
+the running interpreter. Otherwise it continues under ``python3``. Nothing is installed at run time.
+"""
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VENV_PYTHON = os.path.join(HERE, ".venv", "bin", "python")
+
+
+def _reexec_under_venv() -> None:
+    """Replace this process with the project's virtual-environment interpreter, if present."""
+    if not os.path.exists(VENV_PYTHON):
+        return
+    if os.path.abspath(sys.executable) == os.path.abspath(VENV_PYTHON):
+        return
+    try:
+        os.execv(VENV_PYTHON, [VENV_PYTHON, os.path.abspath(__file__), *sys.argv[1:]])
+    except OSError:
+        # A broken venv must not stop the product; continue under the current interpreter.
+        return
+
+
+if __name__ == "__main__":
+    _reexec_under_venv()
+    sys.path.insert(0, HERE)
+    from jqi.cli import main
+
+    sys.exit(main(sys.argv[1:]))

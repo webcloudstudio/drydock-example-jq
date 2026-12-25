@@ -1,0 +1,120 @@
+```text
+<requirement name="tokenize-comparison-and-boolean-operators" stories="LANG-001,CORE-005">
+"!=" { return NEQ; }
+"==" { return EQ; }
+"//" { return DEFINEDOR; }
+"<=" { return LESSEQ; }
+">=" { return GREATEREQ; }
+</requirement>
+<requirement name="tokenize-arithmetic-and-punctuation" stories="LANG-001,CORE-004">
+"."|"?"|"="|";"|","|":"|"|"|"+"|"-"|"*"|"/"|"%"|"\$"|"<"|">" { return yytext[0];}
+</requirement>
+<requirement name="tokenize-recursive-descent" stories="LANG-001,CORE-002">
+".." { return REC; }
+</requirement>
+<requirement name="tokenize-update-assignment-operators" stories="LANG-001,PATH-002">
+"|=" { return SETPIPE; }
+"+=" { return SETPLUS; }
+"-=" { return SETMINUS; }
+"*=" { return SETMULT; }
+"/=" { return SETDIV; }
+"%=" { return SETMOD; }
+"//=" { return SETDEFINEDOR; }
+</requirement>
+<requirement name="tokenize-alternation-operator" stories="LANG-001,FUNC-003">
+"?//" { return ALTERNATION; }
+</requirement>
+<requirement name="tokenize-control-keywords" stories="LANG-001,FLOW-001,FLOW-002,FLOW-003,FLOW-004">
+"if" { return IF; }
+"then" { return THEN; }
+"else" { return ELSE; }
+"elif" { return ELSE_IF; }
+"and" { return AND; }
+"or" { return OR; }
+"end" { return END; }
+"reduce" { return REDUCE; }
+"foreach" { return FOREACH; }
+"try" { return TRY; }
+"catch" { return CATCH; }
+"label" { return LABEL; }
+"break" { return BREAK; }
+</requirement>
+<requirement name="tokenize-definition-and-module-keywords" stories="LANG-001,FUNC-001,FUNC-002">
+"import" { return IMPORT; }
+"include" { return INCLUDE; }
+"module" { return MODULE; }
+"def" { return DEF; }
+"as" { return AS; }
+</requirement>
+<requirement name="tokenize-string-literals" stories="LANG-001,CORE-006">
+"\"" {
+  yy_push_state(IN_QQSTRING, yyscanner);
+  return QQSTRING_START;
+}
+"\\(" {
+    return enter(QQSTRING_INTERP_START, YY_START, yyscanner);
+  }
+</requirement>
+<requirement name="tokenize-format-strings" stories="LANG-001,BLTN-008">
+"@"[a-zA-Z0-9_]+ {
+  yylval->literal = jv_string_sized(yytext + 1, yyleng - 1); return FORMAT;
+}
+</requirement>
+<requirement name="tokenize-numeric-literals" stories="LANG-001,JSON-002">
+([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)? {
+   yylval->literal = jv_parse_sized(yytext, yyleng); return LITERAL;
+}
+</requirement>
+<requirement name="tokenize-field-references" stories="LANG-001,CORE-002">
+\.[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return FIELD;}
+</requirement>
+<requirement name="tokenize-variable-bindings" stories="LANG-001,FUNC-002">
+\$([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return BINDING;}
+</requirement>
+<requirement name="tokenize-loc-keyword" stories="LANG-001,BLTN-014">
+"$__loc__" { return LOC; }
+</requirement>
+<requirement name="tokenize-identifiers" stories="LANG-001,FUNC-001">
+([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext); return IDENT;}
+</requirement>
+<requirement name="skip-comments-and-whitespace" stories="LANG-001">
+"#" { yy_push_state(IN_COMMENT, yyscanner); }
+[ \r\n\t]+  {}
+</requirement>
+<requirement name="track-delimiter-nesting" stories="LANG-001">
+"["|"{"|"(" {
+  return enter(yytext[0], YY_START, yyscanner);
+}
+"]"|"}"|")" {
+  return try_exit(yytext[0], YY_START, yyscanner);
+}
+</requirement>
+<requirement name="reject-invalid-characters" stories="LANG-001,LANG-003">
+. { return INVALID_CHARACTER; }
+</requirement>
+<unattached story="foundation"/>
+<unattached story="HARN-001"/>
+<unattached story="JSON-001"/>
+<unattached story="LANG-002"/>
+<unattached story="CORE-001"/>
+<unattached story="HARN-002"/>
+<unattached story="CORE-003"/>
+<unattached story="FLOW-005"/>
+<unattached story="BLTN-001"/>
+<unattached story="BLTN-003"/>
+<unattached story="BLTN-005"/>
+<unattached story="BLTN-006"/>
+<unattached story="PATH-001"/>
+<unattached story="BLTN-013"/>
+<unattached story="BLTN-012"/>
+<unattached story="BLTN-004"/>
+<unattached story="BLTN-007"/>
+<unattached story="BLTN-009"/>
+<unattached story="BLTN-002"/>
+<unattached story="BLTN-010"/>
+<unattached story="BLTN-011"/>
+<unattached story="ROBUST-001"/>
+<unattached story="cross-construct-conformance"/>
+<unattached story="DLVR-001"/>
+<unattached story="DLVR-002"/>
+```

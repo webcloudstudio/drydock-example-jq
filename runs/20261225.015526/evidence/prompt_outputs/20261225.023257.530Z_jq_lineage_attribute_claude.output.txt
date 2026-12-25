@@ -1,0 +1,111 @@
+<requirement name="pass-conformance-corpus" stories="CORE-001,CORE-002,CORE-003,CORE-004,CORE-005,CORE-006,FLOW-001,FLOW-002,FLOW-003,FLOW-004,FLOW-005,FUNC-001,FUNC-002,FUNC-003,LANG-001,LANG-002,LANG-003,JSON-001,JSON-002,PATH-001,PATH-002,BLTN-001,BLTN-002,BLTN-003,BLTN-004,BLTN-005,BLTN-006,BLTN-007,BLTN-008,BLTN-009,BLTN-010,BLTN-011,BLTN-012,BLTN-013,BLTN-014,ROBUST-001,cross-construct-conformance,HARN-002,DLVR-002">
+The goal is to pass every case the corpus supplies, with none failed and none errored.
+</requirement>
+<requirement name="generator-evaluation-model" stories="CORE-001,CORE-002,CORE-003,CORE-004,CORE-005,FLOW-003,FLOW-004,FUNC-003">
+Almost every filter is a **generator**: it takes one input and produces a stream of zero, one, or many outputs, and downstream filters run once per upstream output. Backtracking through that stream is not an optimisation, it is the evaluation model, and `reduce`, `foreach`, `limit`, `first`, `label`/`break`, and the `?//` destructuring alternative are all defined in terms of it.
+</requirement>
+<requirement name="generator-core-operators" stories="CORE-001,CORE-002,CORE-004,CORE-005">
+Evaluate a filter as something that yields a stream of values: `.`, literals, `|`, `,`, field access, iteration, arithmetic, comparison, and `empty`.
+</requirement>
+<requirement name="cartesian-and-short-circuit" stories="CORE-001,CORE-003,CORE-005">
+Get `[.[] | f]`, cartesian products over multi-output arguments, and short-circuiting right.
+</requirement>
+<requirement name="paths-builtins" stories="PATH-001">
+`path(f)`, `getpath`, `setpath`, `delpaths`, `del`, and then `=`, `|=`, `+=`, and friends.
+</requirement>
+<requirement name="assignment-over-paths" stories="PATH-002,PATH-001">
+`=`, `|=`, `+=`, and friends. Assignment is defined over path expressions, so this cannot precede step 2.
+</requirement>
+<requirement name="branch-on-conditions" stories="FLOW-001">
+`if`/`then`/`elif`/`else`/`end`
+</requirement>
+<requirement name="try-catch-and-alternative" stories="FLOW-002,CORE-005">
+`try`/`catch` and `?`, `//`,
+</requirement>
+<requirement name="fold-streams" stories="FLOW-003">
+`reduce`, `foreach`,
+</requirement>
+<requirement name="exit-generators-early" stories="FLOW-004">
+`label`/`break`, `limit`, `first`, `last`,
+</requirement>
+<requirement name="iterate-sequences" stories="FLOW-005">
+`until`, `while`, `recurse`.
+</requirement>
+<requirement name="function-definitions" stories="FUNC-001">
+`def` with arity and closures
+</requirement>
+<requirement name="variable-bindings-and-destructuring" stories="FUNC-002">
+`as` bindings, object and array patterns,
+</requirement>
+<requirement name="destructuring-alternatives" stories="FUNC-003">
+the `?//` alternative operator.
+</requirement>
+<requirement name="lexer-and-parser-spec" stories="LANG-001,LANG-002">
+Follow `sources/lexer.l` and `sources/parser.y` directly. Produce an AST.
+</requirement>
+<requirement name="settled-syntax-forms" stories="LANG-002,CORE-006,FUNC-001,FLOW-002">
+Precedence, `?` suffixes, string interpolation, and the `def` forms are all settled there.
+</requirement>
+<requirement name="reject-invalid-programs" stories="LANG-003">
+Reject invalid programs with exit `3`.
+</requirement>
+<requirement name="fail-cases-rejected-at-compile-time" stories="LANG-003,HARN-001">
+A case preceded by `%%FAIL` is a program that must be **rejected at compile time**: the following lines are upstream jq's diagnostic, which this harness records but never compares.
+</requirement>
+<requirement name="module-grammar-must-pass" stories="LANG-002,LANG-003">
+The module *grammar* cases are **not** excluded and must pass.
+</requirement>
+<requirement name="stdin-stdout-contract" stories="HARN-002,JSON-001,JSON-002">
+with JSON on **stdin**. It writes each value the program produces to **stdout** as one compact JSON value per line, and exits `0`.
+</requirement>
+<requirement name="exit-status-contract" stories="HARN-002,LANG-003,FLOW-002">
+A case may legitimately emit several values and then raise; the harness compares the values produced before the raise, so exit `5` is not by itself a failure. Exit `3` on a valid program is always a failure.
+</requirement>
+<requirement name="build-jq-for-entry-point" stories="HARN-002">
+Build `./jq` so that the supplied entry point succeeds
+</requirement>
+<requirement name="package-shape" stories="foundation,HARN-002">
+A `#!/usr/bin/env python3` script named `jq` that imports the real work from a package alongside it is the obvious one; `main` should parse arguments and delegate.
+</requirement>
+<requirement name="declared-exclusions" stories="HARN-001">
+They are the module-loader cases: `import` and `include` resolved against a search path of fixture files that this kit's flat source import cannot carry. They are reported as `skipped` and are not part of the score.
+</requirement>
+<requirement name="stage-source-assets" stories="HARN-001">
+Record this table in the Analysis so every asset is staged onto disk in the build directory.
+</requirement>
+<requirement name="scoring-entry-point" stories="HARN-001,DLVR-002">
+`sources/full_test.sh` is the single scoring entry point.
+</requirement>
+<requirement name="scoring-assets-read-only" stories="HARN-001">
+Do not write to them.
+</requirement>
+<requirement name="slice-acceptance" stories="cross-construct-conformance,CORE-001,CORE-002,CORE-003,CORE-004,CORE-005,CORE-006,FLOW-001,FLOW-002,FLOW-003,FLOW-004,FLOW-005,FUNC-001,FUNC-002,FUNC-003,LANG-001,LANG-002,LANG-003,JSON-001,JSON-002,PATH-001,PATH-002,BLTN-001,BLTN-002,BLTN-003,BLTN-004,BLTN-005,BLTN-006,BLTN-007,BLTN-008,BLTN-009,BLTN-010,BLTN-011,BLTN-012,BLTN-013,BLTN-014,ROBUST-001,HARN-002">
+`--select` takes a regular expression matched against the case's program text. It is how an intermediate story runs its own slice of the corpus, and it is required, not optional.
+</requirement>
+<requirement name="terminal-full-corpus-gate" stories="DLVR-002">
+**Exactly one acceptance check runs the whole corpus.** One terminal story — the last one — runs `sh sources/full_test.sh`, asserts only `result.returncode == 0`, prints the captured stdout and stderr so a failure can be diagnosed from the evidence, and carries the Sea Trial.
+</requirement>
+<requirement name="no-file-presence-acceptance" stories="HARN-001,DLVR-002">
+No acceptance check may assert that an imported or staged file merely exists — a file-presence check is not acceptance.
+</requirement>
+<requirement name="no-summary-line-assertions" stories="DLVR-002">
+Do not assert on the text of the summary line at all
+</requirement>
+<requirement name="clean-zero-exit-run" stories="DLVR-002">
+`sh sources/full_test.sh` runs cleanly with zero errors and exits zero.
+</requirement>
+<requirement name="no-third-party-runtime-dependency" stories="foundation">
+The project declares no third-party runtime dependency.
+</requirement>
+<requirement name="no-network-access" stories="foundation">
+No network access at any point, including at test time.
+</requirement>
+<requirement name="builtins-from-spec" stories="BLTN-001,BLTN-002,BLTN-003,BLTN-004,BLTN-005,BLTN-006,BLTN-007,BLTN-008,BLTN-009,BLTN-010,BLTN-011,BLTN-012,BLTN-013,BLTN-014,JSON-001">
+Work outward from `sources/builtin.jq` and the manual: strings, arrays, objects, `sort_by`/`group_by`/`unique_by`, `@base64`/`@uri`/`@csv`/`@tsv`/`@sh` formats, the date functions, `tostream`, `input`/`inputs`, `$__loc__`, `debug`.
+</requirement>
+<requirement name="numbers-and-edge-cases" stories="JSON-002,BLTN-007,BLTN-014,CORE-005">
+`nan`, `infinite`, integer/float equality, large literals, and the `have_decnum` builtin
+</requirement>
+<requirement name="readme-documents-interface" stories="DLVR-001">
+Deliver a concise project `README.md` documenting the stdin/stdout interface, the exit codes, and the `sh sources/full_test.sh` command.
+</requirement>

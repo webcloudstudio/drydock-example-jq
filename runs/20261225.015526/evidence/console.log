@@ -1,0 +1,586 @@
+
+[34m── DRYDOCK INIT JQ ───────────────────────────────────────────────────────────────── 20:55:26 ──[0m
+[2m   drydock init jq
+[0m[2m │ [0mTarget: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/targets/jq
+[2m │ [0m  CREATED  METADATA.md
+[2m │ [0m  CREATED  QuarterDeck/console.yaml
+[2m │ [0mSkills: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/.claude/skills
+[2m │ [0m  INSTALLED  ddk-refit
+[2m │ [0mSkills: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/.agents/skills
+[2m │ [0m  INSTALLED  ddk-refit
+[32m── DRYDOCK INIT JQ ──────────────────────────────────────────────────────────────── OK   0.1s ──[0m
+
+[34m── DRYDOCK IMPORT JQ /HOME/BARLO/PROJECTS/DRYDOCK/UAT/JQ/RUNS/20261225.015526/SOURCES ─ 20:55:26 ──[0m
+[2m   drydock import jq /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/sources --format markdown
+[0m[2m │ [0mSource: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/sources
+[2m │ [0mTarget: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/targets/jq/blueprint/sources/
+[2m │ [0mINSTRUCTIONS.md
+[2m │ [0mbuiltin.jq
+[2m │ [0mexclusions.txt
+[2m │ [0mfull_test.sh
+[2m │ [0mjq-manual.txt
+[2m │ [0mjq.test
+[2m │ [0mlexer.l
+[2m │ [0mparser.y
+[2m │ [0mrun_conformance.py
+[32m── DRYDOCK IMPORT JQ /HOME/BARLO/PROJECTS/DRYDOCK/UAT/JQ/RUNS/20261225.015526/SOURCES ─ OK   0.1s ──[0m
+
+[34m── DRYDOCK ANALYZE JQ ────────────────────────────────────────────────────────────── 20:55:26 ──[0m
+[2m   drydock analyze jq
+[0m[2m │ [0mAnalyzing Blueprint: jq
+[2m │ [0mRunning analysis...
+[2m │ [0m2026-12-24 20:55:26 EST  Calling CLAUDE/sonnet (analyze)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (124,320 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (analyze)  rc=0
+[2m │ [0m
+[2m │ [0m  ANALYSIS.md   →  ANALYSIS.md
+[2m │ [0m  SEA_TRIALS.md →  SEA_TRIALS.md
+[2m │ [0m  commanders_chair  →  QuarterDeck/commanders_chair.html  (lifecycle: analyzed)
+[2m │ [0m
+[2m │ [0mQuality: ✓  Ready  (10 features · 40 stories · 0 questionnaires · 0 blockers)
+[2m │ [0m
+[2m │ [0mNext step: drydock plan jq
+[32m── DRYDOCK ANALYZE JQ ────────────────────────────────────────────────────────── OK   3m 5.6s ──[0m
+
+[34m── DRYDOCK PLAN JQ ───────────────────────────────────────────────────────────────── 20:58:32 ──[0m
+[2m   drydock plan jq --override
+[0m[2m │ [0m2026-12-24 20:58:32 EST  Calling CLAUDE/sonnet (plan · topology)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (183,548 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · topology)  rc=0
+[2m │ [0m[34mPlan: STAGE 1 · TOPOLOGY | Blueprints 0 / 42 | Topology accepted
+[2m │ [0m[0m[plan] blueprint prompt: 166,502 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:01:45 EST  Calling CLAUDE/sonnet (plan · blueprint batch 1)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,502 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 1)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 1 | Blueprints 5 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,413 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:04:26 EST  Calling CLAUDE/sonnet (plan · blueprint batch 2)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,413 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 2)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 2 | Blueprints 10 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,125 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:07:27 EST  Calling CLAUDE/sonnet (plan · blueprint batch 3)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,125 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 3)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 3 | Blueprints 15 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,147 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:10:31 EST  Calling CLAUDE/sonnet (plan · blueprint batch 4)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,147 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 4)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 4 | Blueprints 20 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,020 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:13:13 EST  Calling CLAUDE/sonnet (plan · blueprint batch 5)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,020 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 5)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 5 | Blueprints 25 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 165,967 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:16:11 EST  Calling CLAUDE/sonnet (plan · blueprint batch 6)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (165,967 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 6)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 6 | Blueprints 30 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,097 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:18:06 EST  Calling CLAUDE/sonnet (plan · blueprint batch 7)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,097 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 7)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 7 | Blueprints 35 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 166,241 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:20:28 EST  Calling CLAUDE/sonnet (plan · blueprint batch 8)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (166,241 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 8)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 8 | Blueprints 40 / 42 | Accepted 5 Blueprint(s)
+[2m │ [0m[0m[plan] blueprint prompt: 165,633 estimated tokens (target 50,000)
+[2m │ [0m[plan] WARNING: blueprint prompt exceeds 80,000 tokens; largest: sources/jq-manual.txt 50,186, BLUEPRINTS_CONTRACT.md 28,264, sources/jq.test 20,084, ANALYSIS.md 10,408, sources/parser.y 8,649
+[2m │ [0m2026-12-24 21:23:53 EST  Calling CLAUDE/sonnet (plan · blueprint batch 9)...
+[2m │ [0m  upgraded=prompt_limit haiku->sonnet (165,633 > 98% of 100,000)
+[2m │ [0m  Completed CLAUDE/claude-sonnet-5-6 (plan · blueprint batch 9)  rc=0
+[2m │ [0m[34mPlan: STAGE 2 · BLUEPRINT BATCH 9 | Blueprints 42 / 42 | Accepted 2 Blueprint(s)
+[2m │ [0m[0m2026-12-24 21:24:28 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m2026-12-24 21:25:26 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m2026-12-24 21:26:52 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m2026-12-24 21:29:03 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m2026-12-24 21:30:23 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m2026-12-24 21:31:50 EST  Calling CLAUDE/haiku (plan · artifact repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan · artifact repair)  rc=0
+[2m │ [0m[34mPlan: STAGE 3 · MANIFEST | Blueprints 42 / 42 | Manifest validated and serialized
+[2m │ [0m[0m2026-12-24 21:32:57 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:34:29 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:35:05 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:35:31 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:35:50 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:36:06 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:36:13 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:36:38 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m2026-12-24 21:36:42 EST  Calling CLAUDE/haiku (lineage_attribute)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (lineage_attribute)  rc=0
+[2m │ [0m
+[2m │ [0mMode: OVERWRITE (Blueprint specs regenerated from analysis)
+[2m │ [0mProvider: claude / haiku
+[2m │ [0mGraph: 0 features, 42 stories, 0 spikes, 0 acceptance gates
+[2m │ [0mWarnings: 0
+[2m │ [0mOutcome: updated
+[2m │ [0mExecution: 20261225.015832.660Z-87ae7b4a
+[2m │ [0mElapsed: 38 minutes 40 seconds
+[2m │ [0mReview: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/targets/jq/QuarterDeck
+[2m │ [0m
+[2m │ [0m⚠  Plan written but not buildable — the Manifest is draft and Build refuses it.
+[2m │ [0mplan verify: jq
+[2m │ [0m  29 criteria cannot run as written
+[2m │ [0m  ✗  FEATURE-Access.md [access-corpus-slice]: line 8: sources/run_conformance.py --select '^\\.foo$|^\\.foo\\x20\\|\\x20\\.bar$|^\\.foo\\.bar$|^\\.foo_bar$|^\\.\\["foo"\\]\\.bar$|^\\."foo"\\."bar"$|^\\[\\.\\[\\]\\|\\.foo\\?\\]$|^\\[\\.\\[\\]\\|\\.foo\\?\\.bar\\?\\]$|^\\[\\.\\.\\]$|^\\[\\.\\[\\]\\|\\.\\[\\]\\?\\]$|^\\[\\.\\[\\]\\|\\.\\[1:3\\]\\?\\]$|^\\.\\[\\]$|^\\[\\.\\[\\]\\]$|^\\[\\(\\.,1\\),\\(\\(\\.,\\.\\[\\]\\),\\(2,3\\)\\)\\]$|^\\[\\(\\[5,5\\]\\[\\]\\),\\.,\\.\\[\\]\\]$|^\\[\\.\\[-4,-3,-2,-1,0,1,2,3\\]\\]$|^\\[\\.\\[3:2\\],\\x20\\.\\[-5:4\\],\\x20\\.\\[:-2\\],\\x20\\.\\[-2:\\],\\x20\\.\\[3:3\\]\\[1:\\],\\x20\\.\\[10:\\]\\]$|^\\.foo\\[\\.baz\\]$|^\\[\\]\\[\\.\\]$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^\\.foo$|^\\.foo\\x20\\|\\x20\\.bar$|^\\.foo\\.bar$|^\\.foo_bar$|^\\.\\["foo"\\]\\.bar$|^\\."foo"\\."bar"$|^\\[\\.\\[\\]\\|\\.foo\\?\\]$|^\\[\\.\\[\\]\\|\\.foo\\?\\.bar\\?\\]$|^\\[\\.\\.\\]$|^\\[\\.\\[\\]\\|\\.\\[\\]\\?\\]$|^\\[\\.\\[\\]\\|\\.\\[1:3\\]\\?\\]$|^\\.\\[\\]$|^\\[\\.\\[\\]\\]$|^\\[\\(\\.,1\\),\\(\\(\\.,\\.\\[\\]\\),\\(2,3\\)\\)\\]$|^\\[\\(\\[5,5\\]\\[\\]\\),\\.,\\.\\[\\]\\]$|^\\[\\.\\[-4,-3,-2,-1,0,1,2,3\\]\\]$|^\\[\\.\\[3:2\\],\\x20\\.\\[-5:4\\],\\x20\\.\\[:-2\\],\\x20\\.\\[-2:\\],\\x20\\.\\[3:3\\]\\[1:\\],\\x20\\.\\[10:\\]\\]$|^\\.foo\\[\\.baz\\]$|^\\[\\]\\[\\.\\]$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Arithmetic.md [core-004-corpus]: line 8: sources/run_conformance.py --select '^(?:1\\+1|2-1|2-\\(-1\\)|1e\\+0\\+0\\.001e3|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|\\[1,2,3\\]\\x20\\+\\x20\\[\\.\\]|\\{"a":1\\}\\x20\\+\\x20\\{"b":2\\}\\x20\\+\\x20\\{"c":3\\}|"asdf"\\x20\\+\\x20"jkl\\x3b"\\x20\\+\\x20\\.\\x20\\+\\x20\\.\\x20\\+\\x20\\.|"\\\\u0000\\\\u0020\\\\u0000"\\x20\\+\\x20\\.|42\\x20-\\x20\\.|\\[1,2,3,4,1\\]\\x20-\\x20\\[\\.,3\\]|\\[10\\x20\\*\\x2020,\\x2020\\x20/\\x20\\.\\]|1\\x20\\+\\x202\\x20\\*\\x202\\x20\\+\\x2010\\x20/\\x202|\\[16\\x20/\\x204\\x20/\\x202,\\x2016\\x20/\\x204\\x20\\*\\x202,\\x2016\\x20-\\x204\\x20-\\x202,\\x2016\\x20-\\x204\\x20\\+\\x202\\]|1e-19\\x20\\+\\x201e-20\\x20-\\x205e-21|1\\x20/\\x201e-17|25\\x20%\\x207|49732\\x20%\\x20472|\\(\\[1,2\\]\\x20\\+\\x20\\[4,5\\]\\)|\\[\\.\\[\\]\\x20%\\x207\\]|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x20\\{"x":\\x201\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x201\\}\\x20\\*\\x20\\.|\\{"a":\\x20\\{"b":\\x201\\},\\x20"c":\\x20\\{"d":\\x202\\},\\x20"e":\\x205\\}\\x20\\*\\x20\\.|\\[\\.\\[\\]\\x20\\*\\x203\\]|\\[\\.\\[\\]\\x20\\*\\x20"abc"\\]|\\.\\x20\\*\\x20100000\\x20\\|\\x20\\[\\.\\[:10\\],\\.\\[-10:\\]\\]|\\.\\x20\\*\\x201000000000|\\[\\.\\[\\]\\x20/\\x20","\\]|\\[\\.\\[\\]\\x20/\\x20",\\x20"\\])$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^(?:1\\+1|2-1|2-\\(-1\\)|1e\\+0\\+0\\.001e3|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|\\[1,2,3\\]\\x20\\+\\x20\\[\\.\\]|\\{"a":1\\}\\x20\\+\\x20\\{"b":2\\}\\x20\\+\\x20\\{"c":3\\}|"asdf"\\x20\\+\\x20"jkl\\x3b"\\x20\\+\\x20\\.\\x20\\+\\x20\\.\\x20\\+\\x20\\.|"\\\\u0000\\\\u0020\\\\u0000"\\x20\\+\\x20\\.|42\\x20-\\x20\\.|\\[1,2,3,4,1\\]\\x20-\\x20\\[\\.,3\\]|\\[10\\x20\\*\\x2020,\\x2020\\x20/\\x20\\.\\]|1\\x20\\+\\x202\\x20\\*\\x202\\x20\\+\\x2010\\x20/\\x202|\\[16\\x20/\\x204\\x20/\\x202,\\x2016\\x20/\\x204\\x20\\*\\x202,\\x2016\\x20-\\x204\\x20-\\x202,\\x2016\\x20-\\x204\\x20\\+\\x202\\]|1e-19\\x20\\+\\x201e-20\\x20-\\x205e-21|1\\x20/\\x201e-17|25\\x20%\\x207|49732\\x20%\\x20472|\\(\\[1,2\\]\\x20\\+\\x20\\[4,5\\]\\)|\\[\\.\\[\\]\\x20%\\x207\\]|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x20\\{"x":\\x201\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x201\\}\\x20\\*\\x20\\.|\\{"a":\\x20\\{"b":\\x201\\},\\x20"c":\\x20\\{"d":\\x202\\},\\x20"e":\\x205\\}\\x20\\*\\x20\\.|\\[\\.\\[\\]\\x20\\*\\x203\\]|\\[\\.\\[\\]\\x20\\*\\x20"abc"\\]|\\.\\x20\\*\\x20100000\\x20\\|\\x20\\[\\.\\[:10\\],\\.\\[-10:\\]\\]|\\.\\x20\\*\\x201000000000|\\[\\.\\[\\]\\x20/\\x20","\\]|\\[\\.\\[\\]\\x20/\\x20",\\x20"\\])$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Assignment.md [path002-corpus]: line 8: sources/run_conformance.py --select '^try\\x20\\(\\.foo\\[-[12]\\]\\x20=\\x200\\)|^\\.\\[-[12]\\]\\x20=\\x205$|^try\\x20\\(\\.\\[999999999\\]\\x20=\\x200\\)|^\\.\\[2:4\\]\\x20=\\x20|^\\.message\\x20=\\x20|^\\.foo\\x20=\\x20\\.bar$|^\\.foo\\x20\\|=\\x20\\.\\+1$|^\\.\\[\\]\\x20\\+=\\x202,|^\\.foo\\x20\\+=\\x20\\.foo$|^\\.\\[0\\]\\.a\\x20\\|=\\x20|^def\\x20inc\\(x\\)|^\\.\\[\\]\\x20\\|\\x20try\\x20\\(getpath|^\\(\\.\\[\\]\\x20\\|\\x20select\\(\\.\\x20>=\\x202\\)\\)\\x20\\|=\\x20empty$|^\\.\\[\\]\\x20\\|=\\x20select\\(|^\\.foo\\[1,4,2,3\\]\\x20\\|=\\x20empty$|^\\.\\[2\\]\\[3\\]\\x20=\\x201$|^\\.foo\\[2\\]\\.bar\\x20=\\x201$|^try\\x20\\(\\(map\\(select|^def\\x20x:\\x20\\.\\[1,2\\]\\x3b\\x20x=10$|^\\.\\[\\]\\x20=\\x201$|^\\.\\[\\]\\x20\\|\\x20\\.error\\x20=\\x20|^\\[\\{a:1\\}\\]\\x20\\|\\x20\\.\\[\\]\\x20\\|\\x20\\.a=999$|^\\(\\.a\\x20as\\x20\\$x\\x20\\|\\x20\\.b\\)\\x20=\\x20|^\\(\\.\\.\\x20\\|\\x20select\\(type\\x20==\\x20"object"|^\\{foo:\\x20"bar"\\}\\x20\\|\\x20\\.foo\\x20\\|=\\x20\\.\\?$|^\\.\\x20\\|=\\x20try\\x20|^\\.\\[\\]\\x20//=\\x20\\.\\[0\\]$|^try\\x20\\("foobar"\\x20\\|\\x20\\.\\[1\\.5:3\\.5\\]\\x20=\\x20|^\\(\\.\\[\\{\\}\\]\\x20=\\x200\\)\\?$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^try\\x20\\(\\.foo\\[-[12]\\]\\x20=\\x200\\)|^\\.\\[-[12]\\]\\x20=\\x205$|^try\\x20\\(\\.\\[999999999\\]\\x20=\\x200\\)|^\\.\\[2:4\\]\\x20=\\x20|^\\.message\\x20=\\x20|^\\.foo\\x20=\\x20\\.bar$|^\\.foo\\x20\\|=\\x20\\.\\+1$|^\\.\\[\\]\\x20\\+=\\x202,|^\\.foo\\x20\\+=\\x20\\.foo$|^\\.\\[0\\]\\.a\\x20\\|=\\x20|^def\\x20inc\\(x\\)|^\\.\\[\\]\\x20\\|\\x20try\\x20\\(getpath|^\\(\\.\\[\\]\\x20\\|\\x20select\\(\\.\\x20>=\\x202\\)\\)\\x20\\|=\\x20empty$|^\\.\\[\\]\\x20\\|=\\x20select\\(|^\\.foo\\[1,4,2,3\\]\\x20\\|=\\x20empty$|^\\.\\[2\\]\\[3\\]\\x20=\\x201$|^\\.foo\\[2\\]\\.bar\\x20=\\x201$|^try\\x20\\(\\(map\\(select|^def\\x20x:\\x20\\.\\[1,2\\]\\x3b\\x20x=10$|^\\.\\[\\]\\x20=\\x201$|^\\.\\[\\]\\x20\\|\\x20\\.error\\x20=\\x20|^\\[\\{a:1\\}\\]\\x20\\|\\x20\\.\\[\\]\\x20\\|\\x20\\.a=999$|^\\(\\.a\\x20as\\x20\\$x\\x20\\|\\x20\\.b\\)\\x20=\\x20|^\\(\\.\\.\\x20\\|\\x20select\\(type\\x20==\\x20"object"|^\\{foo:\\x20"bar"\\}\\x20\\|\\x20\\.foo\\x20\\|=\\x20\\.\\?$|^\\.\\x20\\|=\\x20try\\x20|^\\.\\[\\]\\x20//=\\x20\\.\\[0\\]$|^try\\x20\\("foobar"\\x20\\|\\x20\\.\\[1\\.5:3\\.5\\]\\x20=\\x20|^\\(\\.\\[\\{\\}\\]\\x20=\\x200\\)\\?$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Bindings.md [bindings-corpus]: line 8: sources/run_conformance.py --select '^1\\x20as\\x20\\$|^\\[1,2,3\\]\\[\\]\\x20as\\x20\\$x|^42\\x20as\\x20\\$x|^1\\x20\\+\\x202\\x20as|^\\[1,\\x20\\{c:3|^\\.\\x20as\\x20\\{as:\\x20\\$kw|^\\.\\[\\]\\x20as\\x20\\[\\$a,\\x20\\$b\\]|^\\.\\x20as\\x20\\{\\$a,\\x20\\$?b:|^\\.\\x20as\\x20\\[\\$i\\]|^\\.\\x20as\\x20\\$i\\x20\\||^"x"\\x20as\\x20\\$x|^\\[-1\\x20as\\x20\\$x|^123\\x20as\\x20\\$label' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^1\\x20as\\x20\\$|^\\[1,2,3\\]\\[\\]\\x20as\\x20\\$x|^42\\x20as\\x20\\$x|^1\\x20\\+\\x202\\x20as|^\\[1,\\x20\\{c:3|^\\.\\x20as\\x20\\{as:\\x20\\$kw|^\\.\\[\\]\\x20as\\x20\\[\\$a,\\x20\\$b\\]|^\\.\\x20as\\x20\\{\\$a,\\x20\\$?b:|^\\.\\x20as\\x20\\[\\$i\\]|^\\.\\x20as\\x20\\$i\\x20\\||^"x"\\x20as\\x20\\$x|^\\[-1\\x20as\\x20\\$x|^123\\x20as\\x20\\$label\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Collections.md [bltn002-corpus]: line 8: sources/run_conformance.py --select '^map\\(add\\)$|^\\[add\\(null\\)|^\\.sum\\x20=\\x20add\\(|^add\\(\\{|^map_values\\(|^to_entries$|^from_entries$|^with_entries\\(|^flatten(\\(|$)|^try\\x20flatten\\(|^transpose$|^walk\\((\\.|1)\\)$|^\\[walk\\(|^try\\x20\\(def\\x20x:\\x20reverse|^reduce\\x20range\\(65540|^try\\x20\\(\\[range\\(10\\)\\]\\x20\\||^\\[range\\(5\\)\\]\\x20\\|\\x20\\.\\[1\\.1\\]\\x20=\\x205$' selects a subset of a staged corpus: Probe: "selector-nonempty; command=sources/run_conformance.py --select '^map\\(add\\)$|^\\[add\\(null\\)|^\\.sum\\x20=\\x20add\\(|^add\\(\\{|^map_values\\(|^to_entries$|^from_entries$|^with_entries\\(|^flatten(\\(|$)|^try\\x20flatten\\(|^transpose$|^walk\\((\\.|1)\\)$|^\\[walk\\(|^try\\x20\\(def\\x20x:\\x20reverse|^reduce\\x20range\\(65540|^try\\x20\\(\\[range\\(10\\)\\]\\x20\\||^\\[range\\(5\\)\\]\\x20\\|\\x20\\.\\[1\\.1\\]\\x20=\\x205$' --json; asserts=count>0" is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-ComparisonLogic.md [core-005-corpus]: line 24: sources/run_conformance.py --select '^(?:\\[\\.\\[\\] \\| not\\]|\\.\\[\\] \\| \\[\\.\\[0\\] and \\.\\[1\\], \\.\\[0\\] or \\.\\[1\\]\\]|\\[10 > 0, 10 > 10, 10 > 20, 10 < 0, 10 < 10, 10 < 20\\]|\\[10 >= 0, 10 >= 10, 10 >= 20, 10 <= 0, 10 <= 10, 10 <= 20\\]|\\[ 10 == 10, 10 != 10, 10 != 11, 10 == 11\\]|\\["hello" == "hello", "hello" != "hello", "hello" == "world", "hello" != "world" \\]|\\[\\[1,2,3\\] == \\[1,2,3\\], .*|\\[\\{"foo":42\\} == .*|\\[\\{"foo":\\[1,2,\\{"bar":18\\},"world"\\]\\} == .*|\\{x: 1 \\+ 2, y: false or true, z: null // 3\\}|\\[\\.\\[\\] \\| \\[\\.foo\\[\\] // \\.bar\\]\\]|9E999999999, .*|5E500000000 > .*|\\(1e999999999, 10e999999999\\) > .*|1e-19 \\+ 1e-20 - 5e-21|1 / 1e-17|\\. - 10|\\.\\[0\\] - 10|\\.x - 10)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Conditionals.md [flow-001-corpus]: line 16: sources/run_conformance.py --select '^(?:\\[\\.\\[\\] \\| if \\.(?:foo|baz) then .*|\\[if (?:1,null,2|empty|1|null|true|false) then .*|\\[-if true then 1 else 2 end\\]|\\{x: if true then 1 else 2 end\\}|if true then \\[\\.\\] else \\. end \\[\\])$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Conversions.md [bltn006-corpus]: line 8: sources/run_conformance.py --select '^1 \\+ tonumber|\\| try tonumber catch|^map\\(toboolean\\)$|try toboolean catch|^\\[\\.\\[\\]\\|tojson\\|fromjson\\]$|^tojson \\| fromjson$|^try fromjson catch \\.$|^\\.\\[\\] as \\$n \\| \\$n\\+0' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Dates.md [dates-corpus]: line 8: sources/run_conformance.py --select 'strftime|strflocaltime|strptime|mktime|gmtime' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-DepthLimits.md [depth-corpus]: line 8: sources/run_conformance.py --select 'range\\((9999|10000|10001)\\)' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-DestructuringAlternatives.md [func003-corpus]: line 8: sources/run_conformance.py --select '\\?//' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-EarlyExit.md [flow004-corpus]: line 8: sources/run_conformance.py --select '^\\[\\(label \\$here|^\\[label \\$out|^\\[ label \\$if|^\\[limit\\(|^try limit\\(|^\\[skip\\(|^try skip\\(|^nth\\(|^\\[nth\\(|^\\[first\\(|^first\\(|^isempty\\(|^any\\(true|^any\\(not|^all\\(false|^all\\(not|^\\[any,all\\]|^\\. as \\$dot\\|(any|all)\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-EntryPoint.md [entry-corpus-slice]: line 8: sources/run_conformance.py --select '^\\.$|^(true|false|null|1|-1|\\[\\]|\\[\\.\\]|\\[\\[2\\]\\]|1,1|1,\\.|null,1,null)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-ErrorHandling.md [flow-002-corpus]: line 31: sources/run_conformance.py --select '^(?:try \\["OK", \\(\\.\\[\\] \\| error\\)\\] catch \\["KO", \\.\\]|\\[\\.\\[\\]\\|try if \\. == 0 then error\\("foo"\\) .*|\\[\\.\\[\\]\\|\\(\\.a, \\.a\\)\\?\\]|\\[\\[\\.\\[\\]\\|\\[\\.a,\\.a\\]\\]\\?\\]|\\[if error then 1 else 2 end\\?\\]|try error\\(0\\) // 1|1, try error\\(2\\), 3|1 \\+ try 2 catch 3 \\+ 4|\\[-try \\.\\]|try -\\.\\? catch \\.|try -\\. catch \\.|try \\(\\.-\\.\\) catch \\.|\\{x: try 1, y: try error catch 2, z: if true then 3 end\\}|\\.\\[\\] \\| try error catch \\.|"foo" \\| try \\(\\(try \\. catch "caught too much"\\) \\| error\\) catch "caught just right"|\\.\\[\\]\\|\\(try .*|try \\(\\["hi","ho"\\]\\|\\.\\[\\]\\|\\(try .*|try \\(\\(?try error catch "inner catch .*|try \\((?:1/\\.|1/0|0/0|1%\\.|1%0)\\) catch \\.|try \\("foobar" \\| \\.\\[1\\.5\\]\\) catch \\.)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Folds.md [flow003-corpus]: line 8: sources/run_conformance.py --select '^reduce (\\.|\\[\\[)|^foreach \\.|^\\[reduce |^\\[-reduce |^\\[-foreach |^\\[foreach \\.|^\\[ foreach ' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Formats.md [formats-corpus]: line 8: sources/run_conformance.py --select '^@' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Functions.md [functions-corpus]: line 8: sources/run_conformance.py --select '^def f: \\. \\+ 1;|^def f: \\(1000,2000\\)|^def f\\(a;b;c;d;e;f\\)|^def f\\(a;b;c;d;e;f;g|^def a: 0;|^def fac:|^def f\\(x\\): x \\| x;|^def f: \\.\\+1; def g|^def id\\(x\\)|^def f: 1; def g: f|^def x\\(a;b\\)|^\\[\\[20,10\\]|^map\\(\\. == 1\\)$|^map\\(try \\.a\\[\\]' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Inspection.md [inspection-corpus]: line 8: sources/run_conformance.py --select '^\\[\\.\\[\\] \\| length\\]$|^utf8bytelength$|^\\[\\.\\[\\] \\| try utf8bytelength|^keys$|^map\\(keys\\)$|^has\\(nan\\)$|^map\\(has\\(|^\\[\\.\\[\\]\\|(arrays|objects|iterables|scalars|values|booleans|nulls)\\]$|^\\[contains\\(|^\\[\\("foo" \\| contains|^\\{foo: \\{baz: 12|^\\[\\(\\{foo: 12, bar:13\\}|^map\\(\\.\\[1\\] as \\$needle' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Interpolation.md [core-006-corpus]: line 8: sources/run_conformance.py --select '^(?:"inter\\\\\\("pol" \\+ "ation"\\)"|\\{"a",b,"a\\$\\\\\\(1\\+1\\)"\\})$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Introspection.md [introspection-corpus]: line 8: sources/run_conformance.py --select '^try input catch \\.$|^debug$|\\$__loc__|^builtins\\||^all\\(builtins' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Math.md [math-corpus]: line 8: sources/run_conformance.py --select '^\\[\\.\\[\\]\\|(floor|sqrt)\\]$|^atan |^\\[\\(3\\.141592 / 2\\)|^\\[\\(infinite, -infinite\\) % |^\\[nan % 1|^abs$|^map\\(abs\\)$|^map\\(fabs\\)$|^\\[range\\(-52;52;1\\)\\]|^\\[range\\(-99/2;99/2;1\\)\\]|^fromjson \\| isnan$|^has\\(nan\\)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-ObjectConstruction.md [objects-corpus-slice]: line 8: sources/run_conformance.py --select '^\\{\\}$|^\\[\\{\\}\\]$|^\\{a: 1\\}$|^\\{a,b,\\(\\.d\\):\\.a,e:\\.b\\}$|^\\{x: \\(1,2\\)\\},\\{x:3\\} \\| \\.x$|^\\{if:0,and:1,or:2,' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Ordering.md [ordering-corpus]: line 8: sources/run_conformance.py --select '^sort$|^unique$|^\\[min, ?max|^bsearch\\(|^\\(sort_by|^try \\["OK", bsearch' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Paths.md [path001-corpus]: line 8: sources/run_conformance.py --select '^path\\(|^try path\\(|^\\[paths\\]$|^\\[\\"foo\\",1\\] as \\$p|^map\\(getpath|^map\\(delpaths|^delpaths\\(\\[\\[-200|^try delpaths\\(0\\)|^del\\(\\.\\), |^del\\(\\.\\[2:4\\]|^del\\(\\.\\[1\\], |^setpath\\(\\[-1\\]|^pick\\(\\.a|^try \\[\\"(ok|OK)\\", setpath\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Search.md [bltn005-corpus]: line 8: sources/run_conformance.py --select 'indices\\(|index\\(|_strindices' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Sequences.md [flow005-corpus]: line 8: sources/run_conformance.py --select '^\\[range\\([-0-9,;]+\\)\\]$|^\\[while\\(|\\|until\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-SqlOperators.md [sql-corpus]: line 8: sources/run_conformance.py --select '^INDEX\\(|^JOIN\\(|IN\\(range' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-StaticChecks.md [static-corpus]: line 8: sources/run_conformance.py --select '^(\\{$|\\}$|\\{\\(0\\):1\\}|\\{1\\+2:3\\}|\\{non_const|"u\\\\vw"|module |include "a" |include "\\\\|%::wat|\\. as \\[\\] \\||\\. as \\{\\} \\||\\. as \\$foo \\| |\\. as \\{\\(true\\))' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Strings.md [bltn004-corpus]: line 11: sources/run_conformance.py --select '^split\\(""\\)$|^\\[\\.\\[\\] ?\\| ?split\\(|(startswith|endswith|ltrimstr|rtrimstr|trimstr)\\(|^trim, ltrim, rtrim$|^map\\(trim\\)|^try trim |join\\(|^ascii_upcase$|implode' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-numbers]: line 20: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-errors]: line 31: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-logic-and-keywords]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-builtin-errors]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-indexes]: line 26: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-paths-and-assignment]: line 34: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-values]: line 28: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-generators-and-functions]: line 30: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-GeneratorCore.md [core-streams]: captures a program's output and prints none of it; print its pass/fail counts before asserting so repair can see progress
+[2m │ [0m  Run: drydock plan repair jq
+[2m │ [0mNext step: follow the recovery command(s) in the verification result above.
+[32m── DRYDOCK PLAN JQ ─────────────────────────────────────────────────────────── OK   38m 40.4s ──[0m
+
+[34m── DRYDOCK PLAN VERIFY JQ ────────────────────────────────────────────────────────── 21:37:12 ──[0m
+[2m   drydock plan verify jq
+[0m[2m │ [0mplan verify: jq
+[2m │ [0m  29 criteria cannot run as written
+[2m │ [0m  ✗  FEATURE-Access.md [access-corpus-slice]: line 8: sources/run_conformance.py --select '^\\.foo$|^\\.foo\\x20\\|\\x20\\.bar$|^\\.foo\\.bar$|^\\.foo_bar$|^\\.\\["foo"\\]\\.bar$|^\\."foo"\\."bar"$|^\\[\\.\\[\\]\\|\\.foo\\?\\]$|^\\[\\.\\[\\]\\|\\.foo\\?\\.bar\\?\\]$|^\\[\\.\\.\\]$|^\\[\\.\\[\\]\\|\\.\\[\\]\\?\\]$|^\\[\\.\\[\\]\\|\\.\\[1:3\\]\\?\\]$|^\\.\\[\\]$|^\\[\\.\\[\\]\\]$|^\\[\\(\\.,1\\),\\(\\(\\.,\\.\\[\\]\\),\\(2,3\\)\\)\\]$|^\\[\\(\\[5,5\\]\\[\\]\\),\\.,\\.\\[\\]\\]$|^\\[\\.\\[-4,-3,-2,-1,0,1,2,3\\]\\]$|^\\[\\.\\[3:2\\],\\x20\\.\\[-5:4\\],\\x20\\.\\[:-2\\],\\x20\\.\\[-2:\\],\\x20\\.\\[3:3\\]\\[1:\\],\\x20\\.\\[10:\\]\\]$|^\\.foo\\[\\.baz\\]$|^\\[\\]\\[\\.\\]$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^\\.foo$|^\\.foo\\x20\\|\\x20\\.bar$|^\\.foo\\.bar$|^\\.foo_bar$|^\\.\\["foo"\\]\\.bar$|^\\."foo"\\."bar"$|^\\[\\.\\[\\]\\|\\.foo\\?\\]$|^\\[\\.\\[\\]\\|\\.foo\\?\\.bar\\?\\]$|^\\[\\.\\.\\]$|^\\[\\.\\[\\]\\|\\.\\[\\]\\?\\]$|^\\[\\.\\[\\]\\|\\.\\[1:3\\]\\?\\]$|^\\.\\[\\]$|^\\[\\.\\[\\]\\]$|^\\[\\(\\.,1\\),\\(\\(\\.,\\.\\[\\]\\),\\(2,3\\)\\)\\]$|^\\[\\(\\[5,5\\]\\[\\]\\),\\.,\\.\\[\\]\\]$|^\\[\\.\\[-4,-3,-2,-1,0,1,2,3\\]\\]$|^\\[\\.\\[3:2\\],\\x20\\.\\[-5:4\\],\\x20\\.\\[:-2\\],\\x20\\.\\[-2:\\],\\x20\\.\\[3:3\\]\\[1:\\],\\x20\\.\\[10:\\]\\]$|^\\.foo\\[\\.baz\\]$|^\\[\\]\\[\\.\\]$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Arithmetic.md [core-004-corpus]: line 8: sources/run_conformance.py --select '^(?:1\\+1|2-1|2-\\(-1\\)|1e\\+0\\+0\\.001e3|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|\\[1,2,3\\]\\x20\\+\\x20\\[\\.\\]|\\{"a":1\\}\\x20\\+\\x20\\{"b":2\\}\\x20\\+\\x20\\{"c":3\\}|"asdf"\\x20\\+\\x20"jkl\\x3b"\\x20\\+\\x20\\.\\x20\\+\\x20\\.\\x20\\+\\x20\\.|"\\\\u0000\\\\u0020\\\\u0000"\\x20\\+\\x20\\.|42\\x20-\\x20\\.|\\[1,2,3,4,1\\]\\x20-\\x20\\[\\.,3\\]|\\[10\\x20\\*\\x2020,\\x2020\\x20/\\x20\\.\\]|1\\x20\\+\\x202\\x20\\*\\x202\\x20\\+\\x2010\\x20/\\x202|\\[16\\x20/\\x204\\x20/\\x202,\\x2016\\x20/\\x204\\x20\\*\\x202,\\x2016\\x20-\\x204\\x20-\\x202,\\x2016\\x20-\\x204\\x20\\+\\x202\\]|1e-19\\x20\\+\\x201e-20\\x20-\\x205e-21|1\\x20/\\x201e-17|25\\x20%\\x207|49732\\x20%\\x20472|\\(\\[1,2\\]\\x20\\+\\x20\\[4,5\\]\\)|\\[\\.\\[\\]\\x20%\\x207\\]|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x20\\{"x":\\x201\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x201\\}\\x20\\*\\x20\\.|\\{"a":\\x20\\{"b":\\x201\\},\\x20"c":\\x20\\{"d":\\x202\\},\\x20"e":\\x205\\}\\x20\\*\\x20\\.|\\[\\.\\[\\]\\x20\\*\\x203\\]|\\[\\.\\[\\]\\x20\\*\\x20"abc"\\]|\\.\\x20\\*\\x20100000\\x20\\|\\x20\\[\\.\\[:10\\],\\.\\[-10:\\]\\]|\\.\\x20\\*\\x201000000000|\\[\\.\\[\\]\\x20/\\x20","\\]|\\[\\.\\[\\]\\x20/\\x20",\\x20"\\])$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^(?:1\\+1|2-1|2-\\(-1\\)|1e\\+0\\+0\\.001e3|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|\\[1,2,3\\]\\x20\\+\\x20\\[\\.\\]|\\{"a":1\\}\\x20\\+\\x20\\{"b":2\\}\\x20\\+\\x20\\{"c":3\\}|"asdf"\\x20\\+\\x20"jkl\\x3b"\\x20\\+\\x20\\.\\x20\\+\\x20\\.\\x20\\+\\x20\\.|"\\\\u0000\\\\u0020\\\\u0000"\\x20\\+\\x20\\.|42\\x20-\\x20\\.|\\[1,2,3,4,1\\]\\x20-\\x20\\[\\.,3\\]|\\[10\\x20\\*\\x2020,\\x2020\\x20/\\x20\\.\\]|1\\x20\\+\\x202\\x20\\*\\x202\\x20\\+\\x2010\\x20/\\x202|\\[16\\x20/\\x204\\x20/\\x202,\\x2016\\x20/\\x204\\x20\\*\\x202,\\x2016\\x20-\\x204\\x20-\\x202,\\x2016\\x20-\\x204\\x20\\+\\x202\\]|1e-19\\x20\\+\\x201e-20\\x20-\\x205e-21|1\\x20/\\x201e-17|25\\x20%\\x207|49732\\x20%\\x20472|\\(\\[1,2\\]\\x20\\+\\x20\\[4,5\\]\\)|\\[\\.\\[\\]\\x20%\\x207\\]|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x20\\{"x":\\x201\\}\\}\\x20\\*\\x20\\.|\\{"k":\\x20\\{"a":\\x201,\\x20"b":\\x202\\},\\x20"hello":\\x201\\}\\x20\\*\\x20\\.|\\{"a":\\x20\\{"b":\\x201\\},\\x20"c":\\x20\\{"d":\\x202\\},\\x20"e":\\x205\\}\\x20\\*\\x20\\.|\\[\\.\\[\\]\\x20\\*\\x203\\]|\\[\\.\\[\\]\\x20\\*\\x20"abc"\\]|\\.\\x20\\*\\x20100000\\x20\\|\\x20\\[\\.\\[:10\\],\\.\\[-10:\\]\\]|\\.\\x20\\*\\x201000000000|\\[\\.\\[\\]\\x20/\\x20","\\]|\\[\\.\\[\\]\\x20/\\x20",\\x20"\\])$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Assignment.md [path002-corpus]: line 8: sources/run_conformance.py --select '^try\\x20\\(\\.foo\\[-[12]\\]\\x20=\\x200\\)|^\\.\\[-[12]\\]\\x20=\\x205$|^try\\x20\\(\\.\\[999999999\\]\\x20=\\x200\\)|^\\.\\[2:4\\]\\x20=\\x20|^\\.message\\x20=\\x20|^\\.foo\\x20=\\x20\\.bar$|^\\.foo\\x20\\|=\\x20\\.\\+1$|^\\.\\[\\]\\x20\\+=\\x202,|^\\.foo\\x20\\+=\\x20\\.foo$|^\\.\\[0\\]\\.a\\x20\\|=\\x20|^def\\x20inc\\(x\\)|^\\.\\[\\]\\x20\\|\\x20try\\x20\\(getpath|^\\(\\.\\[\\]\\x20\\|\\x20select\\(\\.\\x20>=\\x202\\)\\)\\x20\\|=\\x20empty$|^\\.\\[\\]\\x20\\|=\\x20select\\(|^\\.foo\\[1,4,2,3\\]\\x20\\|=\\x20empty$|^\\.\\[2\\]\\[3\\]\\x20=\\x201$|^\\.foo\\[2\\]\\.bar\\x20=\\x201$|^try\\x20\\(\\(map\\(select|^def\\x20x:\\x20\\.\\[1,2\\]\\x3b\\x20x=10$|^\\.\\[\\]\\x20=\\x201$|^\\.\\[\\]\\x20\\|\\x20\\.error\\x20=\\x20|^\\[\\{a:1\\}\\]\\x20\\|\\x20\\.\\[\\]\\x20\\|\\x20\\.a=999$|^\\(\\.a\\x20as\\x20\\$x\\x20\\|\\x20\\.b\\)\\x20=\\x20|^\\(\\.\\.\\x20\\|\\x20select\\(type\\x20==\\x20"object"|^\\{foo:\\x20"bar"\\}\\x20\\|\\x20\\.foo\\x20\\|=\\x20\\.\\?$|^\\.\\x20\\|=\\x20try\\x20|^\\.\\[\\]\\x20//=\\x20\\.\\[0\\]$|^try\\x20\\("foobar"\\x20\\|\\x20\\.\\[1\\.5:3\\.5\\]\\x20=\\x20|^\\(\\.\\[\\{\\}\\]\\x20=\\x200\\)\\?$' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^try\\x20\\(\\.foo\\[-[12]\\]\\x20=\\x200\\)|^\\.\\[-[12]\\]\\x20=\\x205$|^try\\x20\\(\\.\\[999999999\\]\\x20=\\x200\\)|^\\.\\[2:4\\]\\x20=\\x20|^\\.message\\x20=\\x20|^\\.foo\\x20=\\x20\\.bar$|^\\.foo\\x20\\|=\\x20\\.\\+1$|^\\.\\[\\]\\x20\\+=\\x202,|^\\.foo\\x20\\+=\\x20\\.foo$|^\\.\\[0\\]\\.a\\x20\\|=\\x20|^def\\x20inc\\(x\\)|^\\.\\[\\]\\x20\\|\\x20try\\x20\\(getpath|^\\(\\.\\[\\]\\x20\\|\\x20select\\(\\.\\x20>=\\x202\\)\\)\\x20\\|=\\x20empty$|^\\.\\[\\]\\x20\\|=\\x20select\\(|^\\.foo\\[1,4,2,3\\]\\x20\\|=\\x20empty$|^\\.\\[2\\]\\[3\\]\\x20=\\x201$|^\\.foo\\[2\\]\\.bar\\x20=\\x201$|^try\\x20\\(\\(map\\(select|^def\\x20x:\\x20\\.\\[1,2\\]\\x3b\\x20x=10$|^\\.\\[\\]\\x20=\\x201$|^\\.\\[\\]\\x20\\|\\x20\\.error\\x20=\\x20|^\\[\\{a:1\\}\\]\\x20\\|\\x20\\.\\[\\]\\x20\\|\\x20\\.a=999$|^\\(\\.a\\x20as\\x20\\$x\\x20\\|\\x20\\.b\\)\\x20=\\x20|^\\(\\.\\.\\x20\\|\\x20select\\(type\\x20==\\x20"object"|^\\{foo:\\x20"bar"\\}\\x20\\|\\x20\\.foo\\x20\\|=\\x20\\.\\?$|^\\.\\x20\\|=\\x20try\\x20|^\\.\\[\\]\\x20//=\\x20\\.\\[0\\]$|^try\\x20\\("foobar"\\x20\\|\\x20\\.\\[1\\.5:3\\.5\\]\\x20=\\x20|^\\(\\.\\[\\{\\}\\]\\x20=\\x200\\)\\?$\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Bindings.md [bindings-corpus]: line 8: sources/run_conformance.py --select '^1\\x20as\\x20\\$|^\\[1,2,3\\]\\[\\]\\x20as\\x20\\$x|^42\\x20as\\x20\\$x|^1\\x20\\+\\x202\\x20as|^\\[1,\\x20\\{c:3|^\\.\\x20as\\x20\\{as:\\x20\\$kw|^\\.\\[\\]\\x20as\\x20\\[\\$a,\\x20\\$b\\]|^\\.\\x20as\\x20\\{\\$a,\\x20\\$?b:|^\\.\\x20as\\x20\\[\\$i\\]|^\\.\\x20as\\x20\\$i\\x20\\||^"x"\\x20as\\x20\\$x|^\\[-1\\x20as\\x20\\$x|^123\\x20as\\x20\\$label' selects a subset of a staged corpus: Probe: 'selector-nonempty; command=sources/run_conformance.py --select \'^1\\x20as\\x20\\$|^\\[1,2,3\\]\\[\\]\\x20as\\x20\\$x|^42\\x20as\\x20\\$x|^1\\x20\\+\\x202\\x20as|^\\[1,\\x20\\{c:3|^\\.\\x20as\\x20\\{as:\\x20\\$kw|^\\.\\[\\]\\x20as\\x20\\[\\$a,\\x20\\$b\\]|^\\.\\x20as\\x20\\{\\$a,\\x20\\$?b:|^\\.\\x20as\\x20\\[\\$i\\]|^\\.\\x20as\\x20\\$i\\x20\\||^"x"\\x20as\\x20\\$x|^\\[-1\\x20as\\x20\\$x|^123\\x20as\\x20\\$label\' --json; asserts=count>0' is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-Collections.md [bltn002-corpus]: line 8: sources/run_conformance.py --select '^map\\(add\\)$|^\\[add\\(null\\)|^\\.sum\\x20=\\x20add\\(|^add\\(\\{|^map_values\\(|^to_entries$|^from_entries$|^with_entries\\(|^flatten(\\(|$)|^try\\x20flatten\\(|^transpose$|^walk\\((\\.|1)\\)$|^\\[walk\\(|^try\\x20\\(def\\x20x:\\x20reverse|^reduce\\x20range\\(65540|^try\\x20\\(\\[range\\(10\\)\\]\\x20\\||^\\[range\\(5\\)\\]\\x20\\|\\x20\\.\\[1\\.1\\]\\x20=\\x205$' selects a subset of a staged corpus: Probe: "selector-nonempty; command=sources/run_conformance.py --select '^map\\(add\\)$|^\\[add\\(null\\)|^\\.sum\\x20=\\x20add\\(|^add\\(\\{|^map_values\\(|^to_entries$|^from_entries$|^with_entries\\(|^flatten(\\(|$)|^try\\x20flatten\\(|^transpose$|^walk\\((\\.|1)\\)$|^\\[walk\\(|^try\\x20\\(def\\x20x:\\x20reverse|^reduce\\x20range\\(65540|^try\\x20\\(\\[range\\(10\\)\\]\\x20\\||^\\[range\\(5\\)\\]\\x20\\|\\x20\\.\\[1\\.1\\]\\x20=\\x205$' --json; asserts=count>0" is empty or not a plain flag literal
+[2m │ [0m  ✗  FEATURE-ComparisonLogic.md [core-005-corpus]: line 24: sources/run_conformance.py --select '^(?:\\[\\.\\[\\] \\| not\\]|\\.\\[\\] \\| \\[\\.\\[0\\] and \\.\\[1\\], \\.\\[0\\] or \\.\\[1\\]\\]|\\[10 > 0, 10 > 10, 10 > 20, 10 < 0, 10 < 10, 10 < 20\\]|\\[10 >= 0, 10 >= 10, 10 >= 20, 10 <= 0, 10 <= 10, 10 <= 20\\]|\\[ 10 == 10, 10 != 10, 10 != 11, 10 == 11\\]|\\["hello" == "hello", "hello" != "hello", "hello" == "world", "hello" != "world" \\]|\\[\\[1,2,3\\] == \\[1,2,3\\], .*|\\[\\{"foo":42\\} == .*|\\[\\{"foo":\\[1,2,\\{"bar":18\\},"world"\\]\\} == .*|\\{x: 1 \\+ 2, y: false or true, z: null // 3\\}|\\[\\.\\[\\] \\| \\[\\.foo\\[\\] // \\.bar\\]\\]|9E999999999, .*|5E500000000 > .*|\\(1e999999999, 10e999999999\\) > .*|1e-19 \\+ 1e-20 - 5e-21|1 / 1e-17|\\. - 10|\\.\\[0\\] - 10|\\.x - 10)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Conditionals.md [flow-001-corpus]: line 16: sources/run_conformance.py --select '^(?:\\[\\.\\[\\] \\| if \\.(?:foo|baz) then .*|\\[if (?:1,null,2|empty|1|null|true|false) then .*|\\[-if true then 1 else 2 end\\]|\\{x: if true then 1 else 2 end\\}|if true then \\[\\.\\] else \\. end \\[\\])$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Conversions.md [bltn006-corpus]: line 8: sources/run_conformance.py --select '^1 \\+ tonumber|\\| try tonumber catch|^map\\(toboolean\\)$|try toboolean catch|^\\[\\.\\[\\]\\|tojson\\|fromjson\\]$|^tojson \\| fromjson$|^try fromjson catch \\.$|^\\.\\[\\] as \\$n \\| \\$n\\+0' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Dates.md [dates-corpus]: line 8: sources/run_conformance.py --select 'strftime|strflocaltime|strptime|mktime|gmtime' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-DepthLimits.md [depth-corpus]: line 8: sources/run_conformance.py --select 'range\\((9999|10000|10001)\\)' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-DestructuringAlternatives.md [func003-corpus]: line 8: sources/run_conformance.py --select '\\?//' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-EarlyExit.md [flow004-corpus]: line 8: sources/run_conformance.py --select '^\\[\\(label \\$here|^\\[label \\$out|^\\[ label \\$if|^\\[limit\\(|^try limit\\(|^\\[skip\\(|^try skip\\(|^nth\\(|^\\[nth\\(|^\\[first\\(|^first\\(|^isempty\\(|^any\\(true|^any\\(not|^all\\(false|^all\\(not|^\\[any,all\\]|^\\. as \\$dot\\|(any|all)\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-EntryPoint.md [entry-corpus-slice]: line 8: sources/run_conformance.py --select '^\\.$|^(true|false|null|1|-1|\\[\\]|\\[\\.\\]|\\[\\[2\\]\\]|1,1|1,\\.|null,1,null)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-ErrorHandling.md [flow-002-corpus]: line 31: sources/run_conformance.py --select '^(?:try \\["OK", \\(\\.\\[\\] \\| error\\)\\] catch \\["KO", \\.\\]|\\[\\.\\[\\]\\|try if \\. == 0 then error\\("foo"\\) .*|\\[\\.\\[\\]\\|\\(\\.a, \\.a\\)\\?\\]|\\[\\[\\.\\[\\]\\|\\[\\.a,\\.a\\]\\]\\?\\]|\\[if error then 1 else 2 end\\?\\]|try error\\(0\\) // 1|1, try error\\(2\\), 3|1 \\+ try 2 catch 3 \\+ 4|\\[-try \\.\\]|try -\\.\\? catch \\.|try -\\. catch \\.|try \\(\\.-\\.\\) catch \\.|\\{x: try 1, y: try error catch 2, z: if true then 3 end\\}|\\.\\[\\] \\| try error catch \\.|"foo" \\| try \\(\\(try \\. catch "caught too much"\\) \\| error\\) catch "caught just right"|\\.\\[\\]\\|\\(try .*|try \\(\\["hi","ho"\\]\\|\\.\\[\\]\\|\\(try .*|try \\(\\(?try error catch "inner catch .*|try \\((?:1/\\.|1/0|0/0|1%\\.|1%0)\\) catch \\.|try \\("foobar" \\| \\.\\[1\\.5\\]\\) catch \\.)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Folds.md [flow003-corpus]: line 8: sources/run_conformance.py --select '^reduce (\\.|\\[\\[)|^foreach \\.|^\\[reduce |^\\[-reduce |^\\[-foreach |^\\[foreach \\.|^\\[ foreach ' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Formats.md [formats-corpus]: line 8: sources/run_conformance.py --select '^@' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Functions.md [functions-corpus]: line 8: sources/run_conformance.py --select '^def f: \\. \\+ 1;|^def f: \\(1000,2000\\)|^def f\\(a;b;c;d;e;f\\)|^def f\\(a;b;c;d;e;f;g|^def a: 0;|^def fac:|^def f\\(x\\): x \\| x;|^def f: \\.\\+1; def g|^def id\\(x\\)|^def f: 1; def g: f|^def x\\(a;b\\)|^\\[\\[20,10\\]|^map\\(\\. == 1\\)$|^map\\(try \\.a\\[\\]' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Inspection.md [inspection-corpus]: line 8: sources/run_conformance.py --select '^\\[\\.\\[\\] \\| length\\]$|^utf8bytelength$|^\\[\\.\\[\\] \\| try utf8bytelength|^keys$|^map\\(keys\\)$|^has\\(nan\\)$|^map\\(has\\(|^\\[\\.\\[\\]\\|(arrays|objects|iterables|scalars|values|booleans|nulls)\\]$|^\\[contains\\(|^\\[\\("foo" \\| contains|^\\{foo: \\{baz: 12|^\\[\\(\\{foo: 12, bar:13\\}|^map\\(\\.\\[1\\] as \\$needle' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Interpolation.md [core-006-corpus]: line 8: sources/run_conformance.py --select '^(?:"inter\\\\\\("pol" \\+ "ation"\\)"|\\{"a",b,"a\\$\\\\\\(1\\+1\\)"\\})$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Introspection.md [introspection-corpus]: line 8: sources/run_conformance.py --select '^try input catch \\.$|^debug$|\\$__loc__|^builtins\\||^all\\(builtins' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Math.md [math-corpus]: line 8: sources/run_conformance.py --select '^\\[\\.\\[\\]\\|(floor|sqrt)\\]$|^atan |^\\[\\(3\\.141592 / 2\\)|^\\[\\(infinite, -infinite\\) % |^\\[nan % 1|^abs$|^map\\(abs\\)$|^map\\(fabs\\)$|^\\[range\\(-52;52;1\\)\\]|^\\[range\\(-99/2;99/2;1\\)\\]|^fromjson \\| isnan$|^has\\(nan\\)$' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-ObjectConstruction.md [objects-corpus-slice]: line 8: sources/run_conformance.py --select '^\\{\\}$|^\\[\\{\\}\\]$|^\\{a: 1\\}$|^\\{a,b,\\(\\.d\\):\\.a,e:\\.b\\}$|^\\{x: \\(1,2\\)\\},\\{x:3\\} \\| \\.x$|^\\{if:0,and:1,or:2,' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Ordering.md [ordering-corpus]: line 8: sources/run_conformance.py --select '^sort$|^unique$|^\\[min, ?max|^bsearch\\(|^\\(sort_by|^try \\["OK", bsearch' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Paths.md [path001-corpus]: line 8: sources/run_conformance.py --select '^path\\(|^try path\\(|^\\[paths\\]$|^\\[\\"foo\\",1\\] as \\$p|^map\\(getpath|^map\\(delpaths|^delpaths\\(\\[\\[-200|^try delpaths\\(0\\)|^del\\(\\.\\), |^del\\(\\.\\[2:4\\]|^del\\(\\.\\[1\\], |^setpath\\(\\[-1\\]|^pick\\(\\.a|^try \\[\\"(ok|OK)\\", setpath\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Search.md [bltn005-corpus]: line 8: sources/run_conformance.py --select 'indices\\(|index\\(|_strindices' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Sequences.md [flow005-corpus]: line 8: sources/run_conformance.py --select '^\\[range\\([-0-9,;]+\\)\\]$|^\\[while\\(|\\|until\\(' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-SqlOperators.md [sql-corpus]: line 8: sources/run_conformance.py --select '^INDEX\\(|^JOIN\\(|IN\\(range' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-StaticChecks.md [static-corpus]: line 8: sources/run_conformance.py --select '^(\\{$|\\}$|\\{\\(0\\):1\\}|\\{1\\+2:3\\}|\\{non_const|"u\\\\vw"|module |include "a" |include "\\\\|%::wat|\\. as \\[\\] \\||\\. as \\{\\} \\||\\. as \\$foo \\| |\\. as \\{\\(true\\))' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ✗  FEATURE-Strings.md [bltn004-corpus]: line 11: sources/run_conformance.py --select '^split\\(""\\)$|^\\[\\.\\[\\] ?\\| ?split\\(|(startswith|endswith|ltrimstr|rtrimstr|trimstr)\\(|^trim, ltrim, rtrim$|^map\\(trim\\)|^try trim |join\\(|^ascii_upcase$|implode' selects a subset of a staged corpus with no declared Probe: to prove the selection is non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-numbers]: line 20: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-errors]: line 31: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-logic-and-keywords]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-builtin-errors]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-indexes]: line 26: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-paths-and-assignment]: line 34: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-values]: line 28: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-generators-and-functions]: line 30: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-GeneratorCore.md [core-streams]: captures a program's output and prints none of it; print its pass/fail counts before asserting so repair can see progress
+[2m │ [0m  Run: drydock plan repair jq
+[31m╭─ STEP ERROR: DRYDOCK PLAN VERIFY JQ ─╮[0m
+[31m│ Command exited 1 | 1.4s              │[0m
+[31m╰──────────────────────────────────────╯[0m
+
+[34m── DRYDOCK PLAN REPAIR JQ ────────────────────────────────────────────────────────── 21:37:14 ──[0m
+[2m   drydock plan repair jq
+[0m[2m │ [0mrepair: FEATURE-Access.md, FEATURE-Arithmetic.md, FEATURE-Assignment.md, FEATURE-Bindings.md, FEATURE-Collections.md, FEATURE-ComparisonLogic.md, FEATURE-Conditionals.md, FEATURE-Conversions.md, FEATURE-Dates.md, FEATURE-DepthLimits.md, FEATURE-DestructuringAlternatives.md, FEATURE-EarlyExit.md, FEATURE-EntryPoint.md, FEATURE-ErrorHandling.md, FEATURE-Folds.md, FEATURE-Formats.md, FEATURE-Functions.md, FEATURE-Inspection.md, FEATURE-Interpolation.md, FEATURE-Introspection.md, FEATURE-Math.md, FEATURE-ObjectConstruction.md, FEATURE-Ordering.md, FEATURE-Paths.md, FEATURE-Search.md, FEATURE-Sequences.md, FEATURE-SqlOperators.md, FEATURE-StaticChecks.md, FEATURE-Strings.md · 29 criteria · 1 of 1 attempt
+[2m │ [0m2026-12-24 21:37:15 EST  Calling CLAUDE/haiku (plan repair)...
+[2m │ [0m  Completed CLAUDE/claude-haiku-5-5 (plan repair)  rc=0
+[2m │ [0m  ✓  FEATURE-Access.md [access-corpus-slice]: repaired
+[2m │ [0m  ✓  FEATURE-Arithmetic.md [core-004-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Assignment.md [path002-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Bindings.md [bindings-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Collections.md [bltn002-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-ComparisonLogic.md [core-005-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Conditionals.md [flow-001-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Conversions.md [bltn006-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Dates.md [dates-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-DepthLimits.md [depth-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-DestructuringAlternatives.md [func003-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-EarlyExit.md [flow004-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-EntryPoint.md [entry-corpus-slice]: repaired
+[2m │ [0m  ✓  FEATURE-ErrorHandling.md [flow-002-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Folds.md [flow003-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Formats.md [formats-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Functions.md [functions-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Inspection.md [inspection-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Interpolation.md [core-006-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Introspection.md [introspection-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Math.md [math-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-ObjectConstruction.md [objects-corpus-slice]: repaired
+[2m │ [0m  ✓  FEATURE-Ordering.md [ordering-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Paths.md [path001-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Search.md [bltn005-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Sequences.md [flow005-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-SqlOperators.md [sql-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-StaticChecks.md [static-corpus]: repaired
+[2m │ [0m  ✓  FEATURE-Strings.md [bltn004-corpus]: repaired
+[2m │ [0mplan repair: jq
+[2m │ [0m  29 repaired, 0 outstanding, 29 files changed
+[2m │ [0mplan verify: jq
+[2m │ [0m  129 acceptance criteria in 42 files: every one can run
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-numbers]: line 20: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-errors]: line 31: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-logic-and-keywords]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-builtin-errors]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-indexes]: line 26: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-paths-and-assignment]: line 34: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-values]: line 28: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-generators-and-functions]: line 30: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-GeneratorCore.md [core-streams]: captures a program's output and prints none of it; print its pass/fail counts before asserting so repair can see progress
+[32m── DRYDOCK PLAN REPAIR JQ ───────────────────────────────────────────────────── OK   1m 12.5s ──[0m
+
+[34m── DRYDOCK PLAN VERIFY JQ [2] ────────────────────────────────────────────────────── 21:38:26 ──[0m
+[2m   drydock plan verify jq
+[0m[2m │ [0mplan verify: jq
+[2m │ [0m  129 acceptance criteria in 42 files: every one can run
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-numbers]: line 20: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-errors]: line 31: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-logic-and-keywords]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-builtin-errors]: line 27: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-indexes]: line 26: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-paths-and-assignment]: line 34: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-values]: line 28: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-CrossConstructConformance.md [cross-generators-and-functions]: line 30: sources/run_conformance.py is invoked with a selector Drydock cannot statically resolve, so its selection cannot be proven non-empty before build
+[2m │ [0m  ⚠  FEATURE-GeneratorCore.md [core-streams]: captures a program's output and prints none of it; print its pass/fail counts before asserting so repair can see progress
+[32m── DRYDOCK PLAN VERIFY JQ [2] ───────────────────────────────────────────────────── OK   2.3s ──[0m
+
+[34m── DRYDOCK BUILD STATUS JQ ───────────────────────────────────────────────────────── 21:38:29 ──[0m
+[2m   drydock build status jq
+[0m[2m │ [0m  [2m· pending[0m story  Establish the Python project root, package skeleton, environment manifest and test runner.  [foundation]  <- next
+[2m │ [0m  [2m· pending[0m story  Prove the staged conformance assets parse, agree and are complete.  [HARN-001]
+[2m │ [0m  [2m· pending[0m story  Represent jq numbers and encode values as compact JSON.  [JSON-002]
+[2m │ [0m  [2m· pending[0m story  Decode the stream of JSON values on standard input.  [JSON-001]
+[2m │ [0m  [2m· pending[0m story  Tokenize jq programs.  [LANG-001]
+[2m │ [0m  [2m· pending[0m story  Parse tokens into an abstract syntax tree.  [LANG-002]
+[2m │ [0m  [2m· pending[0m story  Evaluate identity, literals, pipe, comma, empty and array collection as generators.  [CORE-001]
+[2m │ [0m  [2m· pending[0m story  Provide the executable jq with its stdin, stdout and exit-status contract.  [HARN-002]
+[2m │ [0m  [2m· pending[0m story  Access fields, indexes, slices, iteration and recursive descent.  [CORE-002]
+[2m │ [0m  [2m· pending[0m story  Construct objects with cartesian products over keys and values.  [CORE-003]
+[2m │ [0m  [2m· pending[0m story  Apply arithmetic operators and negation by type.  [CORE-004]
+[2m │ [0m  [2m· pending[0m story  Compare values and apply boolean and alternative operators.  [CORE-005]
+[2m │ [0m  [2m· pending[0m story  Interpolate expressions inside strings.  [CORE-006]
+[2m │ [0m  [2m· pending[0m story  Evaluate if, elif and else.  [FLOW-001]
+[2m │ [0m  [2m· pending[0m story  Raise and catch errors with error, try, catch and ?.  [FLOW-002]
+[2m │ [0m  [2m· pending[0m story  Bind variables and destructure arrays and objects.  [FUNC-002]
+[2m │ [0m  [2m· pending[0m story  Define and call jq functions and load a jq-source prelude.  [FUNC-001]
+[2m │ [0m  [2m· pending[0m story  Try destructuring alternatives with ?//.  [FUNC-003]
+[2m │ [0m  [2m· pending[0m story  Reject invalid programs at compile time with exit status 3.  [LANG-003]
+[2m │ [0m  [2m· pending[0m story  Fold streams with reduce and foreach.  [FLOW-003]
+[2m │ [0m  [2m· pending[0m story  Generate sequences with range, while, until, repeat and recurse.  [FLOW-005]
+[2m │ [0m  [2m· pending[0m story  Inspect value types, lengths, keys and containment.  [BLTN-001]
+[2m │ [0m  [2m· pending[0m story  Sort, group, deduplicate, take extremes and binary-search arrays.  [BLTN-003]
+[2m │ [0m  [2m· pending[0m story  Locate subsequences with indices, index and rindex.  [BLTN-005]
+[2m │ [0m  [2m· pending[0m story  Exit generators early with label and break, limit, first, nth, any and all.  [FLOW-004]
+[2m │ [0m  [2m· pending[0m story  Convert between strings, numbers, booleans and JSON text.  [BLTN-006]
+[2m │ [0m  [2m· pending[0m story  Evaluate path expressions and the path builtins.  [PATH-001]
+[2m │ [0m  [2m· pending[0m story  Apply plain and update assignment operators.  [PATH-002]
+[2m │ [0m  [2m· pending[0m story  Apply the SQL-style operators INDEX, JOIN and IN.  [BLTN-013]
+[2m │ [0m  [2m· pending[0m story  Convert values to and from their streamed form.  [BLTN-012]
+[2m │ [0m  [2m· pending[0m story  Split, join, trim, affix, case and codepoint string builtins.  [BLTN-004]
+[2m │ [0m  [2m· pending[0m story  Compute math functions and special-number predicates.  [BLTN-007]
+[2m │ [0m  [2m· pending[0m story  Apply format strings and escaping.  [BLTN-008]
+[2m │ [0m  [2m· pending[0m story  Match regular expressions with test, match, capture and scan.  [BLTN-009]
+[2m │ [0m  [2m· pending[0m story  Expose input, diagnostics, halting, environment and introspection builtins.  [BLTN-014]
+[2m │ [0m  [2m· pending[0m story  Transform arrays and objects.  [BLTN-002]
+[2m │ [0m  [2m· pending[0m story  Split and substitute by regular expression.  [BLTN-010]
+[2m │ [0m  [2m· pending[0m story  Parse, format and convert dates and times.  [BLTN-011]
+[2m │ [0m  [2m· pending[0m story  Enforce nesting-depth limits without crashing.  [ROBUST-001]
+[2m │ [0m  [2m· pending[0m story  Run the corpus cases that combine constructs from several stories.  [cross-construct-conformance]
+[2m │ [0m  [2m· pending[0m story  Document the command-line interface.  [DLVR-001]
+[2m │ [0m  [2m· pending[0m story  Verify complete conformance with the supplied scoring script.  [DLVR-002]
+[2m │ [0mSteps: 42 total — 0 done, 0 built (await verify), 0 in review, 42 pending, 0 blocked by questions, 0 failed (0% complete)
+[2m │ [0mBuildable now: block-1
+[32m── DRYDOCK BUILD STATUS JQ ──────────────────────────────────────────────────────── OK   0.1s ──[0m
+
+[34m── DRYDOCK STATUS JQ ─────────────────────────────────────────────────────────────── 21:38:29 ──[0m
+[2m   drydock status jq --ready
+[0m[2m │ [0mREADY TO BUILD: jq  (frontier: block-1)
+[32m── DRYDOCK STATUS JQ ────────────────────────────────────────────────── READY TO BUILD   0.1s ──[0m
+
+[34m── DRYDOCK BUILD JQ ──────────────────────────────────────────────────────────────── 21:38:29 ──[0m
+[2m   drydock build jq --override --repair-attempts 6
+[0m[2m │ [0mBuild: jq
+[2m │ [0mscope: entire project
+[2m │ [0mfrontier: foundation
+[2m │ [0m
+[2m │ [0mBLOCK block-1  name="Block 1 · Foundational"  calls_max=7
+[2m │ [0m  story=foundation  "Establish the Python project root, package skeleton, environment manifest and test runner."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.023837.992Z-5108ff6d
+[2m │ [0m    status  3/3 checks passed
+[2m │ [0m      story=foundation  3/3 checks passed
+[2m │ [0m        check=9075f52b-754f-5cfe-9a31-c5b1ba03929e  PASS
+[2m │ [0m        check=579ed0e4-3a13-5543-9372-13baeef0a66f  PASS
+[2m │ [0m        check=3d57f853-c0f5-54fb-977f-dba43357d583  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=foundation  state=closed/implemented  execution=20261225.023837.992Z-5108ff6d  elapsed=36.1s
+[2m │ [0m
+[2m │ [0mBLOCK block-2  name="Block 2 · Service"  calls_max=7
+[2m │ [0m  story=HARN-001  "Prove the staged conformance assets parse, agree and are complete."
+[2m │ [0m  story=JSON-002  "Represent jq numbers and encode values as compact JSON."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.023911.857Z-8cd8f5cf
+[2m │ [0m    status  4/5 checks passed
+[2m │ [0m      story=HARN-001  0/1 checks passed
+[2m │ [0m        check=9f6b2935-27f4-5435-8507-a69633b9b0f8  UNVERIFIED
+[2m │ [0m      story=JSON-002  4/4 checks passed
+[2m │ [0m        check=b660d75f-24b0-5f45-a9f3-6bff4e4af60e  PASS
+[2m │ [0m        check=f8d33a0d-2174-52b6-914d-8fb80a7fe2e7  PASS
+[2m │ [0m        check=97ced2e8-d94e-5259-b6a7-f838aca89bcd  PASS
+[2m │ [0m        check=ffed8594-7155-50d6-a2d5-3481a32924fa  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=HARN-001  state=closed/implemented  execution=20261225.023911.857Z-8cd8f5cf  elapsed=2m02s
+[2m │ [0m
+[2m │ [0mBLOCK block-3  name="Block 3 · Service"  calls_max=7
+[2m │ [0m  story=JSON-001  "Decode the stream of JSON values on standard input."
+[2m │ [0m  story=LANG-001  "Tokenize jq programs."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.024117.568Z-60dbbd20
+[2m │ [0m    status  9/9 checks passed
+[2m │ [0m      story=JSON-001  4/4 checks passed
+[2m │ [0m        check=ca3a1532-f985-504a-b5df-d0a398d15edd  PASS
+[2m │ [0m        check=fac93602-3592-5aa9-99fb-a9380e2714e9  PASS
+[2m │ [0m        check=2d46cf71-6819-5361-b9a9-021b7b42b779  PASS
+[2m │ [0m        check=59fd5702-830c-5b4b-a403-2ad0cdda4b5c  PASS
+[2m │ [0m      story=LANG-001  5/5 checks passed
+[2m │ [0m        check=9d8b4e93-4d2a-55df-9c8d-f77ec7a96b5d  PASS
+[2m │ [0m        check=ce432bd7-8ff0-5992-b803-562573c1a989  PASS
+[2m │ [0m        check=f9aa5fce-027a-561f-9b41-1210371cdb26  PASS
+[2m │ [0m        check=220b2a99-c8b5-599a-ad8f-ea32832cdf20  PASS
+[2m │ [0m        check=8440e65c-9c6d-5a79-b792-059ec6aee734  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=JSON-001  state=closed/implemented  execution=20261225.024117.568Z-60dbbd20  elapsed=3m53s
+[2m │ [0m
+[2m │ [0mBLOCK block-4  name="Block 4 · Service"  calls_max=7
+[2m │ [0m  story=LANG-002  "Parse tokens into an abstract syntax tree."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.024505.448Z-a8f7f2ef
+[2m │ [0m    status  3/3 checks passed
+[2m │ [0m      story=LANG-002  3/3 checks passed
+[2m │ [0m        check=d7dfd0d7-8465-56e7-bc3b-a981e315fb33  PASS
+[2m │ [0m        check=19faa735-7c0d-5228-a694-cf9e40dfc5c6  PASS
+[2m │ [0m        check=233e8047-f553-556d-8cec-4c0fffcec9f7  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=LANG-002  state=closed/implemented  execution=20261225.024505.448Z-a8f7f2ef  elapsed=4m14s
+[2m │ [0m
+[2m │ [0mBLOCK block-5  name="Block 5 · Service"  calls_max=7
+[2m │ [0m  story=CORE-001  "Evaluate identity, literals, pipe, comma, empty and array collection as generators."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.024920.349Z-0e1c0a0a
+[2m │ [0m    status  2/2 checks passed
+[2m │ [0m      story=CORE-001  2/2 checks passed
+[2m │ [0m        check=071d2f89-be32-5f5d-9ebf-c9a30a596c26  PASS
+[2m │ [0m        check=1cac6c34-ecc4-5c9c-aca0-794cfb3ef716  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=CORE-001  state=closed/implemented  execution=20261225.024920.349Z-0e1c0a0a  elapsed=1m54s
+[2m │ [0m
+[2m │ [0mBLOCK block-6  name="Block 6 · Service"  calls_max=7
+[2m │ [0m  story=HARN-002  "Provide the executable jq with its stdin, stdout and exit-status contract."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.025119.448Z-5573cbfa
+[2m │ [0m    status  3/3 checks passed
+[2m │ [0m      story=HARN-002  3/3 checks passed
+[2m │ [0m        check=8dd7e2e8-ff4b-5478-af0e-742f54d581a1  PASS
+[2m │ [0m        check=847c3ca7-9671-58ac-bb95-d047584b9c23  PASS
+[2m │ [0m        check=3e347cf0-0f75-5b16-a0bc-3334d386b933  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=HARN-002  state=closed/implemented  execution=20261225.025119.448Z-5573cbfa  elapsed=1m46s
+[2m │ [0m
+[2m │ [0mBLOCK block-7  name="Block 7 · Service"  calls_max=7
+[2m │ [0m  story=CORE-002  "Access fields, indexes, slices, iteration and recursive descent."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.025310.097Z-94550101
+[2m │ [0m    status  3/3 checks passed
+[2m │ [0m      story=CORE-002  3/3 checks passed
+[2m │ [0m        check=04507640-0d6c-5dd5-84c6-19e8c3d3d61e  PASS
+[2m │ [0m        check=1f00acf7-4661-5834-b340-8f7a49a8684b  PASS
+[2m │ [0m        check=c31dc829-2dcb-5aaa-b14f-91b5fee0c6ed  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=CORE-002  state=closed/implemented  execution=20261225.025310.097Z-94550101  elapsed=3m30s
+[2m │ [0m
+[2m │ [0mBLOCK block-8  name="Block 8 · Service"  calls_max=7
+[2m │ [0m  story=CORE-003  "Construct objects with cartesian products over keys and values."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.025635.492Z-a8965890
+[2m │ [0m    status  2/2 checks passed
+[2m │ [0m      story=CORE-003  2/2 checks passed
+[2m │ [0m        check=6024c088-6345-5560-82e1-5c3028028299  PASS
+[2m │ [0m        check=e5f94b4c-a424-5d55-b5fa-f51f47c4cc53  PASS
+[2m │ [0m
+[2m │ [0m  DONE  story=CORE-003  state=closed/implemented  execution=20261225.025635.492Z-a8965890  elapsed=1m58s
+[2m │ [0m
+[2m │ [0mBLOCK block-9  name="Block 9 · Service"  calls_max=7
+[2m │ [0m  story=CORE-004  "Apply arithmetic operators and negation by type."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[2m │ [0m    result=ok  rc=0  execution=20261225.025843.449Z-d12380ee
+[2m │ [0m    status  4/4 checks passed
+[2m │ [0m      story=CORE-004  4/4 checks passed
+[2m │ [0m        check=f3f57038-8f12-5c67-9ed7-5a30bec94331  PASS  cases=34/34 passed
+[2m │ [0m        check=3a1093ac-e87c-51a0-8063-15349fd02721  PASS
+[2m │ [0m        check=9d187408-da51-594b-8184-a0bac723bac7  PASS
+[2m │ [0m        check=3f610094-63d8-5c49-a4d3-2762f0ea29c6  PASS
+[2m │ [0m      Case counts are per check; scopes may overlap and are not additive.
+[2m │ [0m
+[2m │ [0m  DONE  story=CORE-004  state=closed/implemented  execution=20261225.025843.449Z-d12380ee  elapsed=3m36s
+[2m │ [0m
+[2m │ [0mBLOCK block-10  name="Block 10 · Service"  calls_max=7
+[2m │ [0m  story=CORE-005  "Compare values and apply boolean and alternative operators."
+[2m │ [0m
+[2m │ [0m  [call 1/7]  kind=initial  llm=claude/haiku
+[31m ! [0m******************************************************************************
+[31m ! [0m* FATAL ERROR - LLM AUTHENTICATION REQUIRED
+[31m ! [0m*
+[31m ! [0m* Drydock could not run 'build' with the claude provider.
+[31m ! [0m*
+[31m ! [0m* Details:
+[31m ! [0m*   provider error: Failed to authenticate: OAuth session expired and could not be refreshed
+[31m ! [0m*
+[31m ! [0m* Required action:
+[31m ! [0m*   Refresh the CLI login, then rerun the Drydock command:
+[31m ! [0m*   claude
+[31m ! [0m*
+[31m ! [0m* execution_id: 20261225.030214.889Z-2cd074be
+[31m ! [0m******************************************************************************
+[2m │ [0m    result=failed  rc=1  execution=20261225.030214.889Z-2cd074be
+[2m │ [0m    status  not measured — provider error
+[2m │ [0m
+[2m │ [0m  FAILED  block=block-10  state=closed/failed  execution=20261225.030214.889Z-2cd074be  elapsed=9.5s
+[2m │ [0mcleanup: removed 1 temporary build working copy
+[2m │ [0m
+[2m │ [0mresult: 11 built, 1 failed, 0 unchanged
+[2m │ [0melapsed: 23 minutes 46 seconds
+[2m │ [0mtime: agent 21m59s (10 calls) · checks 1m34s (29 runs, 105 checks) · other 13s
+[2m │ [0m
+[2m │ [0m========================================================================
+[2m │ [0mBUILD FAILED: jq  (1 step)
+[2m │ [0m========================================================================
+[2m │ [0m
+[2m │ [0m  Failure
+[2m │ [0m    Provenance
+[2m │ [0m      Target: jq
+[2m │ [0m      Block: Block 10 · Service [block-10]
+[2m │ [0m      Story: Compare values and apply boolean and alternative operators. [CORE-005]
+[2m │ [0m    Cause: provider error
+[2m │ [0m    provider error: Failed to authenticate: OAuth session expired and could not be refreshed
+[2m │ [0m    execution: 20261225.030214.889Z-2cd074be
+[2m │ [0m    evidence: /home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace/targets/jq/evidence/block-10.md
+[2m │ [0m
+[2m │ [0m  Next
+[2m │ [0m    rerun drydock build to continue this step (repairs in place);
+[2m │ [0m    add --reset to discard its work and rebuild from scratch
+[2m │ [0m========================================================================
+[2m │ [0m
+[2m │ [0m========================================================================
+[2m │ [0mPOST-LLM FAILURE  ·  build  ·  provider error
+[2m │ [0m========================================================================
+[2m │ [0m
+[2m │ [0m  provider error: Failed to authenticate: OAuth session expired and
+[2m │ [0m  could not be refreshed
+[2m │ [0m
+[2m │ [0m  Recovery
+[2m │ [0m    Inspect the execution evidence, correct the execution issue,
+[2m │ [0m    then run: drydock build jq --step block-10
+[2m │ [0m
+[2m │ [0m========================================================================
+[2m │ [0mRun Failed - Next Steps
+[2m │ [0m  Target   jq
+[2m │ [0m  Failed   CORE-005 — closed/failed: provider error
+[2m │ [0m  Next     DRYDOCK_WORKSPACE=/home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace drydock diagnose jq --no-apply
+[31m ! [0merror: build failed for jq: 1 step(s)
+[31m ! [0m  Run Failed - Next Steps
+[31m ! [0m  Target   jq
+[31m ! [0m  Failed   CORE-005 — closed/failed: provider error
+[31m ! [0m  Next     DRYDOCK_WORKSPACE=/home/barlo/projects/drydock/uat/jq/runs/20261225.015526/workspace drydock diagnose jq --no-apply
+[31m╭─ A BLOCKER WAS FOUND ──────────────────────────────────────────────────────────────────────╮[0m
+[31m│ Command: drydock build jq --override --repair-attempts 6                                   │[0m
+[31m│ Time: 2026-12-24T22:02:16-05:00                                                            │[0m
+[31m│ Description: Provider login expired                                                        │[0m
+[31m│   provider error: Failed to authenticate: OAuth session expired and could not be refreshed │[0m
+[31m│ Repair: Log in again: claude                                                               │[0m
+[31m╰────────────────────────────────────────────────────────────────────────────────────────────╯[0m
+[31m ! [0mError: jq: provider authentication required: provider error: Failed to authenticate: OAuth session expired and could not be refreshed
+[31m╭─ STEP ERROR: DRYDOCK BUILD JQ ─────────────────────────────────────────────────╮[0m
+[31m│ Command exited 1 | 23m 46.6s                                                   │[0m
+[31m│ ****************************************************************************** │[0m
+[31m│ * FATAL ERROR - LLM AUTHENTICATION REQUIRED                                    │[0m
+[31m│ *                                                                              │[0m
+[31m│ * Drydock could not run 'build' with the claude provider.                      │[0m
+[31m╰────────────────────────────────────────────────────────────────────────────────╯[0m
+
+[31m╭─ UAT FAILED: jq ─────────────────────────────────────────────────────────────────────────────────╮[0m
+[31m│ Run: 20261225.015526 | Execution: ERROR | Acceptance: NOT_RUN                                    │[0m
+[31m│ Verdict: expected PASSED, observed ERROR                                                         │[0m
+[31m│ BLOCKED: jq | Login Required                                                                     │[0m
+[31m│ Last failed command: step 12: initial-build-1 (exit 1)                                           │[0m
+[31m│ drydock build jq --override --repair-attempts 6                                                  │[0m
+[31m│ ******************************************************************************                   │[0m
+[31m│ * FATAL ERROR - LLM AUTHENTICATION REQUIRED                                                      │[0m
+[31m│ *                                                                                                │[0m
+[31m│ Error: jq: stopped at build: provider authentication required: provider error: Failed to         │[0m
+[31m│ authenticate: OAuth session expired and could not be refreshed (execution                        │[0m
+[31m│ 20261225.030214.889Z-2cd074be)                                                                   │[0m
+[31m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
