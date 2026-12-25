@@ -1,0 +1,1034 @@
+=== BEGIN ARTIFACT ARCHITECTURE.md ===
+# ARCHITECTURE: jq Interpreter
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Project layout, stage pipeline, module boundaries and evaluation invariants of the jq interpreter. |
+
+## Purpose
+
+The product is an executable file named `jq` at the application root, run as
+`./jq -c '<program>'` with JSON on standard input. It is a jq interpreter written in Python
+3.11 or newer using only the standard library. `sources/jq-manual.txt` is the normative
+specification. `sources/parser.y`, `sources/lexer.l` and `sources/builtin.jq` settle syntax and
+builtin semantics, and `sources/jq.test` is the conformance corpus.
+
+## Project Layout
+
+| Path | Content |
+|------|---------|
+| `jq` | Executable Python script. Selects the interpreter and delegates to `jqi.cli`. |
+| `jqi/` | The interpreter package. Holds all implementation and builtin definitions. |
+| `tests/` | The project test suite, run by `pytest -q`. |
+| `bin/` | Launchers required by the language foundation. `bin/test` runs the project tests. |
+| `pyproject.toml` | Project metadata with an empty runtime dependency list. |
+| `uv.lock` | Committed lockfile. |
+| `README.md` | Completed by the terminal story. |
+| `sources/` | Staged, read-only scoring assets and reference files. |
+
+### Launcher
+
+`jq` is a `#!/usr/bin/env python3` script with the executable bit set. When
+`.venv/bin/python` exists beside the script and is not the running interpreter, the script
+re-executes under it. Otherwise it continues under the system `python3`. It resolves `jqi/`
+relative to its own location, so it works from any working directory. It installs nothing,
+needs no network and reads no file under `sources/`.
+
+## Stage Pipeline
+
+| Order | Stage | Module |
+|-------|-------|--------|
+| 1 | Program argument | `jqi/cli.py` |
+| 2 | Lexer | `jqi/lexer.py` |
+| 3 | Parser, producing a syntax tree | `jqi/parser.py`, `jqi/ast.py` |
+| 4 | Static checks and name resolution | `jqi/compiler.py` |
+| 5 | Compiled generator program | `jqi/compiler.py` |
+| 6 | Evaluator over each stdin value | `jqi/eval/` or modules imported by the compiler |
+| 7 | Compact JSON writer | `jqi/jsonio.py` |
+
+The program is compiled completely before any input is read or any output is written.
+
+## Module Ownership
+
+| Boundary | Owning module | Permitted low-level access |
+|----------|---------------|----------------------------|
+| Process arguments, standard streams, exit status | `jqi/cli.py` | `sys.argv`, `sys.stdin`, `sys.stdout`, `sys.stderr`, `threading` |
+| JSON text input and output | `jqi/jsonio.py` | none |
+| Value model and number carrier | `jqi/values.py` | none |
+| Error and control signals | `jqi/errors.py` | none |
+| Builtin registry and definitions | `jqi/builtins/` | Environment variables and clock, only in the builtins that specify them |
+| Persistence, configuration, file store, external services | none | The product has none of these. |
+
+## Value Model
+
+| jq type | Python representation |
+|---------|-----------------------|
+| null | `None` |
+| boolean | `bool` |
+| number | `float`, or `jqi.values.JNumber`, a `float` subclass with a `literal` attribute |
+| string | `str` |
+| array | `list` |
+| object | `dict` with string keys, preserving insertion order |
+
+A `JNumber` comes only from a number literal in the input or the program. Arithmetic returns a
+plain `float`, so a computed value carries no literal. Numbers are never stored as Python `int`.
+Equality and ordering never treat a boolean as a number.
+
+## Evaluation Model
+
+Every compiled node is one object with two methods:
+
+- `run(value, env)` returns a lazy Python generator of output values.
+- `paths(value, path, env)` is path mode. It returns a lazy generator of `(value, path)` pairs.
+  `path` is a tuple of keys, or `None` for a value that no path reaches. Using a `None` path
+  where a path is required raises the runtime error for an invalid path expression.
+
+`env` is an immutable lexical environment holding variables, functions and labels. A filter
+argument is a closure of a node and its defining environment, so it works in both modes.
+
+### Invariants kept by every story
+
+1. Outputs keep jq order and multiplicity. A node never collects a stream that jq produces lazily.
+2. Values produced before an error are already written.
+3. Errors raised downstream of a `try` are never caught by it. A `try` guards only the pull of the
+   next value from its body, never the `yield` to its consumer.
+4. `break` is not catchable by `try`, `?` or `//`.
+5. jq values are immutable. An update builds new containers and never mutates a shared one.
+6. Path mode uses the same node interface as value mode, so functions and filter arguments work
+   inside path expressions.
+7. Compilation and execution run in a dedicated thread with an enlarged stack (at least 256 MiB
+   where the platform allows) and a raised recursion limit.
+
+## Errors and Signals
+
+| Class in `jqi/errors.py` | Meaning |
+|--------------------------|---------|
+| `CompileError` | The program does not compile. Exit `3`. |
+| `JqError` | Runtime error carrying any jq value. Catchable by `try`. Uncaught, exit `5`. |
+| `Break` | Non-local exit to one lexical label. Not an error. |
+| `Halt` | Stops the program with a given status and message. |
+
+## Interfaces Between Stages
+
+| Interface | Contract |
+|-----------|----------|
+| `jqi.cli.main(argv) -> int` | Parses arguments, runs the program and returns the exit status. |
+| `jqi.jsonio` | Reads JSON values from text and writes compact JSON. |
+| `jqi.lexer.tokenize(source)` | Returns the token list. |
+| `jqi.parser.parse(source)` | Returns the syntax tree or raises `CompileError`. |
+| `jqi.compiler.compile_program(source)` | Returns a compiled program with `run(value)`, or raises `CompileError`. |
+| `jqi.builtins.registry` | Builtins keyed by name and arity. |
+
+## Acceptance Rules For All Stories
+
+- Scoped stories run their selected slice in-process. Each imports the harness, selects cases with
+  its module-level `SELECT` literal, and runs each case through `harness.run_case` with the `JQ`
+  argument given as `os.path.abspath("jq")`. The three checks of the COMPASS.md template are kept.
+  Only the terminal story runs `sh sources/full_test.sh` as a process.
+- The selector is a module-level literal. Each scoped criterion declares `Probe:` in a comment and
+  counts its selection in-process before any candidate runs. It does not use the enumeration flag.
+- Every selector matches at least one case.
+- A case that needs a later construct is left out of the slice and tested by a later integration
+  story.
+- Nothing under `sources/` is edited.
+
+## Questions
+
+- The technology stack describes a startup environment check for third-party imports. The product
+  has no third-party import, so the launcher performs no check that could stop startup.
+- Project tests are written so `pytest -q` collects them. `pytest` is a development tool and is not
+  a runtime dependency.
+
+## Programmatic Acceptance
+
+=== AC foundation-staging ===
+# Intent: The staged harness imports, the corpus parses into the case count COMPASS.md states,
+# and every declared exclusion still matches a case.
+
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+EXPECTED_CASES = 550
+EXPECTED_EXCLUSIONS = 13
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+print(f"{len(cases)} cases, {len(excluded)} excluded")
+assert len(cases) == EXPECTED_CASES, len(cases)
+assert len(excluded) == EXPECTED_EXCLUSIONS, len(excluded)
+=== END AC foundation-staging ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library.
+- Do not shell out to a system `jq`, and do not use a third-party jq implementation or binding.
+- Do not modify, rewrite, trim, regenerate or substitute any file under `sources/`.
+- Read no file under `sources/` at run time.
+- Install nothing and use no network.
+=== END ARTIFACT ===
+
+=== BEGIN ARTIFACT FEATURE-CliRun.md ===
+# FEATURE: CLI Run
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Run identity and literal programs over a stream of JSON values on stdin. |
+
+## Purpose
+
+Deliver the command-line filter interface, the JSON reader and writer, and the value model that
+all later stories use. See `ARCHITECTURE.md`.
+
+## Invocation
+
+`./jq -c <program>` is the only accepted form. The second argument is the program text verbatim,
+even when it begins with `-`. Any other invocation writes a usage line to stderr, writes nothing
+to stdout and exits `2`.
+
+This story evaluates `.`, the literals `true`, `false`, `null`, numbers and strings, `[]` and
+`{}`. Any other program is rejected with exit `3` until the story that implements it.
+
+## Sequence
+
+1. Compile the program.
+2. Read stdin as UTF-8 and skip a leading byte order mark.
+3. Parse each JSON value in order. Values may be separated by any whitespace, and structural
+   characters need no separator.
+4. Run the program once for each value.
+5. Write each output as one compact JSON value per line and flush, so output written before a
+   failure remains.
+6. Exit `0`.
+
+Empty or whitespace-only stdin produces no output and exit `0`.
+
+## JSON Reader
+
+The reader is written in `jqi/jsonio.py`; `json` alone is not sufficient.
+
+- It accepts `NaN`, `-NaN`, `Infinity` and `-Infinity`.
+- It preserves object key order. A repeated key keeps the last value.
+- It keeps the literal text of every number in a `JNumber`.
+- It yields values one at a time, so values before a malformed one are still processed.
+- It raises an error for malformed text. The exit status for that error is specified by the CLI
+  error story.
+
+## JSON Writer
+
+`jqi.jsonio.dumps(value) -> str` returns compact JSON with no spaces.
+
+- Non-ASCII characters are written as themselves in UTF-8. Control characters are escaped, using
+  `\b`, `\t`, `\n`, `\f`, `\r` where they apply and `\u00XX` otherwise. U+007F is written as
+  `\u007f`.
+- A number with a literal is written with its original value. The literal text is used, adjusted
+  only as far as JSON syntax requires (for example `.5` becomes `0.5`).
+- A computed number uses shortest round-trip digits. It switches to exponent form only when the
+  decimal point position is `-4` or lower, or exceeds the digit count plus `15`. The exponent has
+  a sign and at least two digits. An integral value has no `.0`.
+- NaN is written as `null`. Positive and negative infinity are written as plus and minus
+  `1.7976931348623157e+308`. These rules apply to values with a literal too.
+- The writer handles deeply nested values.
+
+## Programmatic Acceptance
+
+=== AC clirun-slice ===
+# Intent: The literal and identity corpus cases pass, including the byte order mark input.
+# Suite: scoped
+# Probe: the selector matches at least one corpus case before any candidate runs.
+
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^(true|false|null|1|\{\}|\[\]|\.)$"
+JQ_ARGV = [os.path.abspath("jq")]
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selector = re.compile(SELECT)
+selected = [case for case in cases if selector.search(case.program)]
+print(f"probe: {len(selected)} cases selected")
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+
+tally = {harness.PASS: 0, harness.FAIL: 0, harness.ERROR: 0, harness.SKIP: 0}
+for case in selected:
+    if case.line in excluded:
+        tally[harness.SKIP] += 1
+        continue
+    result = harness.run_case(case, JQ_ARGV, harness.DEFAULT_TIMEOUT)
+    tally[result.status] += 1
+    if result.status in (harness.FAIL, harness.ERROR):
+        print(harness._render_failure(result))
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC clirun-slice ===
+
+=== AC clirun-stream ===
+# Intent: Each stdin value is run in order and written compactly on its own line, keeping key order
+# and unmodified number literals.
+
+import subprocess
+
+lines = [
+    "1",
+    "true",
+    "null",
+    '"abc"',
+    "[]",
+    "{}",
+    '{"b":1,"a":[2,{"c":null}]}',
+    "12345678909876543212345",
+    "0.12345678901234567890123456789",
+    "1.000",
+]
+payload = " \n\t ".join(lines)
+result = subprocess.run(["./jq", "-c", "."], input=payload, capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr)
+assert result.returncode == 0, result.returncode
+assert result.stdout.splitlines() == lines
+=== END AC clirun-stream ===
+
+=== AC clirun-literals ===
+# Intent: A literal program produces its value once per input, and empty input produces nothing.
+
+import json
+import subprocess
+
+value = "hello"
+for program_value in (value, 7, True, None, [], {}):
+    program = json.dumps(program_value)
+    result = subprocess.run(
+        ["./jq", "-c", program], input="null null null", capture_output=True, text=True
+    )
+    print(program, result.stdout, result.stderr)
+    assert result.returncode == 0, result.returncode
+    outputs = [json.loads(line) for line in result.stdout.splitlines()]
+    assert outputs == [program_value] * 3, outputs
+
+for payload in ("", "  \n\t\n"):
+    result = subprocess.run(["./jq", "-c", "1"], input=payload, capture_output=True, text=True)
+    assert result.returncode == 0, result.returncode
+    assert result.stdout == ""
+=== END AC clirun-literals ===
+
+=== AC clirun-usage ===
+# Intent: Any invocation other than -c with one program reports usage on stderr and exits 2.
+
+import subprocess
+
+for args in ([], ["-c"], ["."], ["-n", "."], ["-c", ".", "extra"]):
+    result = subprocess.run(["./jq", *args], input="null", capture_output=True, text=True)
+    print(args, result.returncode, result.stderr)
+    assert result.returncode == 2, result.returncode
+    assert result.stdout == ""
+    assert result.stderr != ""
+=== END AC clirun-usage ===
+
+=== AC clirun-special ===
+# Intent: NaN input is written as null and infinite input as the largest finite double.
+
+import json
+import subprocess
+import sys
+
+result = subprocess.run(
+    ["./jq", "-c", "."], input="NaN -NaN Infinity -Infinity", capture_output=True, text=True
+)
+print(result.stdout)
+print(result.stderr)
+assert result.returncode == 0, result.returncode
+outputs = [json.loads(line) for line in result.stdout.splitlines()]
+largest = sys.float_info.max
+assert outputs == [None, None, largest, -largest], outputs
+=== END AC clirun-special ===
+
+=== AC clirun-numfmt ===
+# Intent: Computed numbers use shortest digits and switch to exponent form only outside the stated
+# range; each pair sits on one side of a threshold.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.jsonio import dumps
+
+table = [
+    (100.0, "100"),
+    (1.5, "1.5"),
+    (0.0001, "0.0001"),
+    (0.00001, "1e-05"),
+    (1e15, "1000000000000000"),
+    (1e16, "1e+16"),
+    (1e17, "1e+17"),
+    (1.05e-19, "1.05e-19"),
+    (12345678901234567890.0, "12345678901234567000"),
+]
+for number, text in table:
+    observed = dumps(number)
+    print(number, observed)
+    assert observed == text, (number, observed)
+=== END AC clirun-numfmt ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- `-c` is the only option. Do not add other command-line options.
+- Diagnostics go to stderr only.
+- Do not use a system `jq` or a third-party jq implementation.
+=== END ARTIFACT ===
+
+=== BEGIN ARTIFACT FEATURE-Lexer.md ===
+# FEATURE: Lexer
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Tokenize jq programs, comments, strings, interpolation and escapes as lexer.l does. |
+
+## Purpose
+
+`sources/lexer.l` is the authority for tokens. The existing literal and identity behavior is
+routed through this lexer.
+
+## Interface
+
+`jqi.lexer.tokenize(source: str) -> list` returns tokens in source order, with no end marker.
+Each token has `kind`, `value` and its source position and line.
+
+| Token | `kind` | `value` |
+|-------|--------|---------|
+| Identifier, including namespaced `a::b` | `IDENT` | the name |
+| `.name` | `FIELD` | the name without the dot |
+| `$name`, including `$a::b` | `BINDING` | the name without `$` |
+| Number | `LITERAL` | the literal source text |
+| `@name` | `FORMAT` | the name without `@` |
+| String parts | `QQSTRING_START`, `QQSTRING_TEXT`, `QQSTRING_INTERP_START`, `QQSTRING_INTERP_END`, `QQSTRING_END` | decoded text for `QQSTRING_TEXT` |
+| Unrecognized or mismatched character | `INVALID_CHARACTER` | the character |
+| Keywords, operators and punctuation | the source text itself | the source text |
+
+Keywords are `as`, `import`, `include`, `module`, `def`, `if`, `then`, `else`, `elif`, `and`,
+`or`, `end`, `reduce`, `foreach`, `try`, `catch`, `label`, `break` and `$__loc__`. Operators
+include `?//`, `//=`, `//`, `..`, `|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `==`, `!=`, `<=` and `>=`.
+
+## Rules
+
+- The longest match wins. At equal length a keyword wins over `IDENT` or `BINDING`.
+- A state stack tracks `()`, `[]`, `{}`, strings and interpolation. A closer that does not match
+  the open state is `INVALID_CHARACTER`. Inside an interpolation, the matching `)` is
+  `QQSTRING_INTERP_END`.
+- Whitespace is space, tab, carriage return and newline.
+- `#` starts a comment that ends at the newline. An odd number of backslashes before the newline
+  continues the comment onto the next line.
+- String text may arrive as several consecutive `QQSTRING_TEXT` tokens.
+- String escapes follow JSON rules, including surrogate pairs. A high surrogate without its low
+  surrogate is invalid. A lone low surrogate becomes U+FFFD.
+- An invalid escape raises `jqi.errors.CompileError`, and `./jq` exits `3`.
+
+## Programmatic Acceptance
+
+=== AC lexer-slice ===
+# Intent: The corpus string escape cases pass, including rejection of an invalid escape.
+# Suite: scoped
+# Probe: the selector matches at least one corpus case before any candidate runs.
+
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^\"(Aa|u.vw)"
+JQ_ARGV = [os.path.abspath("jq")]
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selector = re.compile(SELECT)
+selected = [case for case in cases if selector.search(case.program)]
+print(f"probe: {len(selected)} cases selected")
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+
+tally = {harness.PASS: 0, harness.FAIL: 0, harness.ERROR: 0, harness.SKIP: 0}
+for case in selected:
+    if case.line in excluded:
+        tally[harness.SKIP] += 1
+        continue
+    result = harness.run_case(case, JQ_ARGV, harness.DEFAULT_TIMEOUT)
+    tally[result.status] += 1
+    if result.status in (harness.FAIL, harness.ERROR):
+        print(harness._render_failure(result))
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC lexer-slice ===
+
+=== AC lexer-tokens ===
+# Intent: Multi-character operators, prefixed names and keyword-like identifiers follow longest
+# match.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.lexer import tokenize
+
+source = "?// //= // ? .. |= %= $__loc__ @base64 .foo $a::b a::b as assert $__loc__x .5 1.5e-3"
+expected = [
+    ("?//", "?//"),
+    ("//=", "//="),
+    ("//", "//"),
+    ("?", "?"),
+    ("..", ".."),
+    ("|=", "|="),
+    ("%=", "%="),
+    ("$__loc__", "$__loc__"),
+    ("FORMAT", "base64"),
+    ("FIELD", "foo"),
+    ("BINDING", "a::b"),
+    ("IDENT", "a::b"),
+    ("as", "as"),
+    ("IDENT", "assert"),
+    ("BINDING", "__loc__x"),
+    ("LITERAL", ".5"),
+    ("LITERAL", "1.5e-3"),
+]
+observed = [(token.kind, token.value) for token in tokenize(source)]
+print(observed)
+assert observed == expected
+=== END AC lexer-tokens ===
+
+=== AC lexer-state ===
+# Intent: Nested interpolation closes in the right state, mismatched closers are invalid, and only
+# an odd run of backslashes continues a comment.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.lexer import tokenize
+
+source = r'"x\(1 + ("y\(.a)"))z"'
+kinds = [token.kind for token in tokenize(source)]
+print(kinds)
+assert kinds == [
+    "QQSTRING_START", "QQSTRING_TEXT", "QQSTRING_INTERP_START", "LITERAL", "+", "(",
+    "QQSTRING_START", "QQSTRING_TEXT", "QQSTRING_INTERP_START", "FIELD",
+    "QQSTRING_INTERP_END", "QQSTRING_END", ")", "QQSTRING_INTERP_END",
+    "QQSTRING_TEXT", "QQSTRING_END",
+]
+
+for bad in ("(]", "[}", "{)", ")", "}", "&"):
+    assert "INVALID_CHARACTER" in [token.kind for token in tokenize(bad)], bad
+
+backslash = "\\"
+odd = "1 # x " + backslash + "\n2\n3"
+even = "1 # x " + backslash * 2 + "\n2\n3"
+assert [token.value for token in tokenize(odd)] == ["1", "3"]
+assert [token.value for token in tokenize(even)] == ["1", "2", "3"]
+=== END AC lexer-state ===
+
+=== AC lexer-strings ===
+# Intent: Valid escapes decode as JSON does, and invalid escapes are compile errors with exit 3.
+
+import json
+import subprocess
+import sys
+
+sys.path.insert(0, ".")
+from jqi.errors import CompileError
+from jqi.lexer import tokenize
+
+source = r'"a\tb\"c\\d\/e\u0041\ud83d\ude00"'
+decoded = "".join(t.value for t in tokenize(source) if t.kind == "QQSTRING_TEXT")
+assert decoded == json.loads(source)
+
+for bad in (r'"\v"', r'"\x41"', r'"\u12"'):
+    try:
+        tokenize(bad)
+    except CompileError:
+        pass
+    else:
+        raise AssertionError(f"accepted {bad}")
+    result = subprocess.run(["./jq", "-c", bad], input="null", capture_output=True, text=True)
+    print(bad, result.returncode, result.stderr)
+    assert result.returncode == 3, result.returncode
+    assert result.stdout == ""
+=== END AC lexer-strings ===
+
+=== AC lexer-corpus ===
+# Intent: Every runnable corpus program that must compile tokenizes without an invalid character.
+
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+sys.path.insert(0, ".")
+import run_conformance as harness
+from jqi.lexer import tokenize
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+bad = []
+for case in cases:
+    if case.expect_failure or case.line in excluded:
+        continue
+    try:
+        kinds = [token.kind for token in tokenize(case.program)]
+    except Exception as exc:
+        bad.append((case.line, repr(exc)))
+        continue
+    if "INVALID_CHARACTER" in kinds:
+        bad.append((case.line, case.program))
+print(f"{len(bad)} programs failed to tokenize")
+print(bad[:20])
+assert not bad
+=== END AC lexer-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Compile failures exit `3`, never `5`.
+- Do not edit `sources/lexer.l` or any other file under `sources/`.
+=== END ARTIFACT ===
+
+=== BEGIN ARTIFACT FEATURE-Parser.md ===
+# FEATURE: Parser
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Parse every expression form into a syntax tree with upstream precedence. |
+
+## Purpose
+
+`sources/parser.y` is the authority for the grammar, precedence and associativity. The parser
+consumes the lexer's tokens. Literal and identity evaluation keep working over the new tree.
+
+## Interface
+
+`jqi.parser.parse(source: str)` returns the syntax tree of the whole program, or raises
+`jqi.errors.CompileError`. Nodes are dataclasses in `jqi/ast.py` that compare by structure.
+Positions and line numbers are excluded from comparison. Parentheses create no node. Binary
+operators, including `|` and `,`, are binary nodes that reflect their associativity.
+
+The parser does not resolve names or check object key constants.
+
+## Precedence
+
+Lowest to highest binding:
+
+| Level | Forms | Associativity |
+|-------|-------|---------------|
+| 1 | `def` body scope | — |
+| 2 | `\|` | right |
+| 3 | `,` | left |
+| 4 | `//` | right |
+| 5 | `=` `\|=` `+=` `-=` `*=` `/=` `%=` `//=` | none |
+| 6 | `or` | left |
+| 7 | `and` | left |
+| 8 | `==` `!=` `<` `>` `<=` `>=` | none |
+| 9 | `+` `-` | left |
+| 10 | `*` `/` `%` | left |
+| 11 | postfix forms | left |
+
+- `try` and `catch` bodies are `Expr`, so `try .a + 1` is `(try .a) + 1`.
+- Unary minus applies to a `Term`, including its postfix forms.
+- `Expr as Patterns | Query` and `label $name | Query` extend as far right as possible.
+
+## Forms Covered
+
+- `.`, `..`, literals, `true`, `false`, `null`, variables, `$__loc__`, `break $name`.
+- Field access `.a`, `."a"`, `.["a"]`, `.a.[0]`; iteration `.[]`; slices `[a:b]`, `[a:]`, `[:b]`;
+  each with an optional `?`, and `?` after any term.
+- Array construction, and object construction with identifier, keyword, string, `$var`,
+  `$var: value`, `(expr): value`, shorthand and `$__loc__` keys. Values may use `|` but not `,`.
+  A trailing comma is accepted.
+- `as` with variable, array and object patterns, and `?//` alternatives.
+- `reduce`, and `foreach` with two or three clauses.
+- `if`/`elif`/`else`/`end`, where a missing `else` is identity.
+- `try` and `try`/`catch`.
+- `label`, `def` with filter and `$value` parameters, and calls with `;`-separated arguments.
+- String interpolation, `@format`, and `@format "..."`.
+- The `$$$$name` form of `parser.y`, parsed as a variable reference.
+
+A syntax error exits `3` with a diagnostic on stderr. An empty program, or one with only
+definitions, has no main expression and is a compile error. Module directive productions are
+specified by the module syntax story.
+
+## Programmatic Acceptance
+
+=== AC parser-slice ===
+# Intent: The corpus programs made of a lone brace are rejected at compile time.
+# Suite: scoped
+# Probe: the selector matches at least one corpus case before any candidate runs.
+
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^[{}]$"
+JQ_ARGV = [os.path.abspath("jq")]
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selector = re.compile(SELECT)
+selected = [case for case in cases if selector.search(case.program)]
+print(f"probe: {len(selected)} cases selected")
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+
+tally = {harness.PASS: 0, harness.FAIL: 0, harness.ERROR: 0, harness.SKIP: 0}
+for case in selected:
+    if case.line in excluded:
+        tally[harness.SKIP] += 1
+        continue
+    result = harness.run_case(case, JQ_ARGV, harness.DEFAULT_TIMEOUT)
+    tally[result.status] += 1
+    if result.status in (harness.FAIL, harness.ERROR):
+        print(harness._render_failure(result))
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC parser-slice ===
+
+=== AC parser-precedence ===
+# Intent: Each program parses to the same tree as its explicitly parenthesized form, and a
+# different grouping gives a different tree.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.parser import parse
+
+same = [
+    (".a | .b | .c", ".a | (.b | .c)"),
+    (".a, .b | .c", "(.a, .b) | .c"),
+    (".a, .b, .c", "(.a, .b), .c"),
+    (".a // .b // .c", ".a // (.b // .c)"),
+    (".a // .b = .c", ".a // (.b = .c)"),
+    (".a = .b or .c", ".a = (.b or .c)"),
+    (".a |= . + 1", ".a |= (. + 1)"),
+    ("1 or 2 and 3", "1 or (2 and 3)"),
+    ("1 and 2 == 3", "1 and (2 == 3)"),
+    ("1 == 2 + 3", "1 == (2 + 3)"),
+    ("1 + 2 * 3", "1 + (2 * 3)"),
+    ("1 - 2 - 3", "(1 - 2) - 3"),
+    ("-.a + 1", "(-.a) + 1"),
+    ("-.a.b", "-(.a.b)"),
+    ("-.a?", "-(.a?)"),
+    ("try .a + 1", "(try .a) + 1"),
+    ("1 + try 2 catch 3 + 4", "1 + (try 2 catch 3) + 4"),
+    ("def a: 0; . | a", "def a: 0; (. | a)"),
+    ("1 + 2 as $x | $x", "(1 + 2) as $x | $x"),
+    ("1, 2 as $x | $x", "1, (2 as $x | $x)"),
+    ("1 as $x | 2, 3", "1 as $x | (2, 3)"),
+    ("label $o | 1, 2", "label $o | (1, 2)"),
+]
+for left, right in same:
+    assert parse(left) == parse(right), (left, right)
+
+different = [
+    ("1 + 2 * 3", "(1 + 2) * 3"),
+    ("1 - 2 - 3", "1 - (2 - 3)"),
+    (".a, .b | .c", ".a, (.b | .c)"),
+    ("try .a + 1", "try (.a + 1)"),
+]
+for left, right in different:
+    assert parse(left) != parse(right), (left, right)
+=== END AC parser-precedence ===
+
+=== AC parser-errors ===
+# Intent: Malformed programs and chained non-associative operators exit 3 with no output.
+
+import subprocess
+
+programs = [
+    "1 +",
+    "[1",
+    "if 1 then 2",
+    "..a",
+    "break",
+    "try",
+    "{1+2:3}",
+    ". as [] | null",
+    ". as {} | null",
+    "%::wat",
+    "1 == 2 == 3",
+    "1 < 2 < 3",
+    ".a = .b = .c",
+    "def f(): 1; f",
+    "def f: 1;",
+]
+for program in programs:
+    result = subprocess.run(["./jq", "-c", program], input="null", capture_output=True, text=True)
+    print(program, result.returncode, result.stderr)
+    assert result.returncode == 3, (program, result.returncode)
+    assert result.stdout == ""
+    assert result.stderr != ""
+=== END AC parser-errors ===
+
+=== AC parser-corpus ===
+# Intent: Every runnable corpus program that must compile parses, which covers all syntactic forms
+# the corpus uses.
+
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+sys.path.insert(0, ".")
+import run_conformance as harness
+from jqi.parser import parse
+
+sys.setrecursionlimit(10000)
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+bad = []
+for case in cases:
+    if case.expect_failure or case.line in excluded:
+        continue
+    try:
+        parse(case.program)
+    except Exception as exc:
+        bad.append((case.line, case.program, repr(exc)))
+print(f"{len(bad)} programs failed to parse")
+for entry in bad[:20]:
+    print(entry)
+assert not bad
+=== END AC parser-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Compile failures exit `3`, never `5`.
+- Do not edit `sources/parser.y` or any other file under `sources/`.
+=== END ARTIFACT ===
+
+=== BEGIN ARTIFACT FEATURE-StaticChecks.md ===
+# FEATURE: Static Checks
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261225 V1 |
+| Description | Resolve names, reject static errors and provide the compiled program and builtin registry. |
+
+## Purpose
+
+Turn the syntax tree into a compiled program following the node interface in `ARCHITECTURE.md`,
+and reject static errors with exit `3` before any input is read.
+
+## Interfaces
+
+`jqi.compiler.compile_program(source: str)` returns a compiled program with `run(value)`, or
+raises `jqi.errors.CompileError`.
+
+`jqi.builtins.registry` holds builtins keyed by name and arity. Later stories extend it.
+
+| Operation | Behavior |
+|-----------|----------|
+| `register_native(name, arity, impl)` | Add a Python implementation. |
+| `define_jq(source)` | Add one or more `def` definitions written in jq. |
+| `lookup(name, arity)` | Return the entry, or `None`. |
+| `signatures()` | Return the registered `(name, arity)` pairs. |
+
+A native `impl` is called with the input value, the environment and the argument closures, and
+returns a generator. Builtins written in jq resolve names among builtins only, never among user
+definitions. A user definition shadows a builtin of the same name and arity. The registry also
+holds names of global variables for the stories that provide them.
+
+A construct whose evaluation belongs to a later story still has its names resolved here.
+
+## Resolution Rules
+
+- Variables, functions and labels are separate lexical namespaces.
+- Functions are identified by name and arity.
+- A function sees itself, its parameters and definitions made before it. A redefinition affects
+  only later references.
+- A filter parameter `f` is a zero-arity function. A `$x` parameter binds both `$x` and `x`.
+- An `as` pattern binds its variables for the body only. All variables of all `?//` alternatives
+  are in scope in the body.
+- An undefined `$name`, `name/arity` or `break $label` exits `3`.
+- An unknown `@format` name is not a compile error.
+
+## Object Keys
+
+A computed key `(expr)`, in construction or in a destructuring pattern, is rejected when it folds
+to a constant that is not a string.
+
+- Constants are literals, `true`, `false`, `null`, `[]`, `{}` and binary arithmetic or comparison
+  of constants. Parentheses keep constness.
+- A constant operation that would fail, such as `1/0`, is not folded. It compiles and remains a
+  catchable runtime error.
+- Unary minus, interpolated strings and calls are not constants.
+
+## Programmatic Acceptance
+
+=== AC static-slice ===
+# Intent: The corpus static error cases, covering bad keys, bad patterns, an undefined variable and
+# an undefined label, are rejected at compile time.
+# Suite: scoped
+# Probe: the selector matches at least one corpus case before any candidate runs.
+
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^(\{\(0\)|\{1\+2|\{non_const|\. as \$foo \||\. as (\[\]|\{\}) \||\. as \{\(true\))"
+JQ_ARGV = [os.path.abspath("jq")]
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selector = re.compile(SELECT)
+selected = [case for case in cases if selector.search(case.program)]
+print(f"probe: {len(selected)} cases selected")
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+
+tally = {harness.PASS: 0, harness.FAIL: 0, harness.ERROR: 0, harness.SKIP: 0}
+for case in selected:
+    if case.line in excluded:
+        tally[harness.SKIP] += 1
+        continue
+    result = harness.run_case(case, JQ_ARGV, harness.DEFAULT_TIMEOUT)
+    tally[result.status] += 1
+    if result.status in (harness.FAIL, harness.ERROR):
+        print(harness._render_failure(result))
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC static-slice ===
+
+=== AC static-errors ===
+# Intent: Undefined names and labels, scope leaks and constant non-string keys exit 3 before any
+# output.
+
+import subprocess
+
+programs = [
+    "$nope",
+    "nosuchfn",
+    "nosuchfn(1)",
+    "def f: 1; f(2)",
+    "break $out",
+    "label $a | break $b",
+    "def f: g; def g: 1; f",
+    "def f(x): x; x",
+    "(1 as $x | $x), $x",
+    "{(1):2}",
+    "{(null):1}",
+    "{(1+1):1}",
+    ". as {(1):$a} | $a",
+]
+for program in programs:
+    result = subprocess.run(["./jq", "-c", program], input="null", capture_output=True, text=True)
+    print(program, result.returncode, result.stderr)
+    assert result.returncode == 3, (program, result.returncode)
+    assert result.stdout == ""
+=== END AC static-errors ===
+
+=== AC static-valid ===
+# Intent: Legal scoping, recursion, labels, patterns and non-foldable keys compile.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.compiler import compile_program
+
+programs = [
+    "def f: f; 1",
+    "def f($a): $a + a; 1",
+    "def f: 1; def g: f; def f: 2; g, f",
+    "def f(g): g; f(.)",
+    "1 as $x | $x",
+    "1 as $a | {$a}",
+    "label $out | break $out",
+    "reduce . as $x (0; . + $x)",
+    "foreach . as $x (0; .; $x)",
+    ". as [$a] ?// {b: $b} | $a, $b",
+    "{(1/0): 1}",
+    '{("a" + "b"): 1}',
+    "{(.): 1}",
+]
+for program in programs:
+    compile_program(program)
+    print("compiled", program)
+=== END AC static-valid ===
+
+=== AC static-registry ===
+# Intent: Builtins added to the registry, native or written in jq, resolve by name and arity.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqi.builtins import registry
+from jqi.compiler import compile_program
+from jqi.errors import CompileError
+
+
+def rejected(program):
+    try:
+        compile_program(program)
+    except CompileError:
+        return True
+    return False
+
+
+name = "zz_probe"
+assert registry.lookup(name, 0) is None
+assert rejected(name)
+
+
+def impl(value, env, *args):
+    yield value
+
+
+registry.register_native(name, 0, impl)
+assert registry.lookup(name, 0) is not None
+assert (name, 0) in registry.signatures()
+assert not rejected(name)
+assert rejected("zz_probe(1)")
+
+registry.define_jq("def zz_twice(f): f, f;")
+assert ("zz_twice", 1) in registry.signatures()
+assert not rejected("zz_twice(1)")
+assert rejected("zz_twice")
+=== END AC static-registry ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- A runtime failure of a constant expression is never reported as a compile error.
+- Compile failures exit `3`, never `5`.
+- Do not edit any file under `sources/`.
+=== END ARTIFACT ===
+
+=== END ARTIFACT ===

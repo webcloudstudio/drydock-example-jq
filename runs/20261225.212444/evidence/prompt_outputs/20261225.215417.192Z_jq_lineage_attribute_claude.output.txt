@@ -1,0 +1,119 @@
+<requirement name="module-metadata-constant" stories="module-syntax,cli-errors">
+Module metadata must be constant
+</requirement>
+<requirement name="module-metadata-object" stories="module-syntax,cli-errors">
+Module metadata must be an object
+</requirement>
+<requirement name="import-path-constant" stories="module-syntax,cli-errors">
+Import path must be constant
+</requirement>
+<requirement name="library-definitions-only" stories="module-syntax">
+library should only have function definitions, not a main expression
+</requirement>
+<requirement name="object-key-kind" stories="eval-construct,static-checks">
+Cannot use %s (%s) as object key
+</requirement>
+<requirement name="object-key-parens" stories="eval-construct,parser">
+May need parentheses around object key expression
+</requirement>
+<requirement name="break-requires-label" stories="ctrl-generators,static-checks">
+break requires a label to break to
+</requirement>
+<requirement name="unterminated-if" stories="ctrl-if,parser">
+Possibly unterminated 'if' statement
+</requirement>
+<requirement name="unterminated-try" stories="ctrl-error,parser">
+Possibly unterminated 'try' statement
+</requirement>
+<requirement name="unusual-field-syntax" stories="path-query,parser">
+try .["field"] instead of .field for unusually named fields
+</requirement>
+<requirement name="invalid-literal" stories="lexer,parser">
+Invalid literal
+</requirement>
+<requirement name="reserved-builtin-syntax" stories="path-assign">
+This `$$$$varname` hack is strictly private to jq builtins.
+</requirement>
+<requirement name="top-level-program" stories="cli-run,parser">
+Module Imports Query
+</requirement>
+<requirement name="label-break-scope" stories="ctrl-generators">
+"label" BINDING '|' Query
+</requirement>
+<requirement name="if-else-branch" stories="ctrl-if">
+"if" Query "then" Query ElseBody
+</requirement>
+<requirement name="try-catch" stories="ctrl-error">
+"try" Expr "catch" Expr
+</requirement>
+<requirement name="reduce-accumulate" stories="ctrl-reduce">
+"reduce" Expr "as" Patterns '(' Query ';' Query ')'
+</requirement>
+<requirement name="foreach-accumulate" stories="ctrl-reduce">
+"foreach" Expr "as" Patterns '(' Query ';' Query ';' Query ')'
+</requirement>
+<requirement name="destructure-array" stories="bind-variables">
+'[' ArrayPats ']'
+</requirement>
+<requirement name="destructure-object" stories="bind-variables">
+'{' ObjPats '}'
+</requirement>
+<requirement name="pattern-alternatives" stories="bind-alternatives">
+RepPatterns "?//" Pattern
+</requirement>
+<requirement name="function-definition" stories="bind-functions">
+"def" IDENT '(' Params ')' ':' Query ';'
+</requirement>
+<requirement name="arithmetic-operators" stories="eval-operators">
+Expr '+' Expr
+</requirement>
+<requirement name="string-interpolation" stories="eval-operators">
+QQString QQSTRING_INTERP_START Query QQSTRING_INTERP_END
+</requirement>
+<requirement name="comparison-operators" stories="eval-compare">
+Expr "==" Expr
+</requirement>
+<requirement name="boolean-operators" stories="eval-compare">
+Expr "or" Expr
+</requirement>
+<requirement name="alternative-operator" stories="eval-compare">
+Expr "//" Expr
+</requirement>
+<requirement name="assignment-operator" stories="path-assign">
+Expr '=' Expr
+</requirement>
+<requirement name="update-operator" stories="path-assign">
+Expr "|=" Expr
+</requirement>
+<requirement name="slice-index" stories="eval-index">
+Term '[' Query ':' Query ']'
+</requirement>
+<requirement name="iterate-values" stories="eval-core">
+Term '[' ']' %prec NONOPT
+</requirement>
+<requirement name="pipe-and-comma" stories="eval-core">
+Query ',' Query
+</requirement>
+<requirement name="collect-array" stories="eval-construct">
+'[' Query ']'
+</requirement>
+<requirement name="object-construction" stories="eval-construct">
+'{' DictPairs '}'
+</requirement>
+<unattached story="foundation"/>
+<unattached story="lib-math"/>
+<unattached story="lib-inspect"/>
+<unattached story="lib-order"/>
+<unattached story="lib-convert"/>
+<unattached story="lib-stream"/>
+<unattached story="lib-dates"/>
+<unattached story="lib-strings"/>
+<unattached story="lib-io"/>
+<unattached story="lib-transform"/>
+<unattached story="lib-regex"/>
+<unattached story="num-fidelity"/>
+<unattached story="num-limits"/>
+<unattached story="lib-sql"/>
+<unattached story="integration-language"/>
+<unattached story="integration-library"/>
+<unattached story="conformance-suite"/>

@@ -1,0 +1,1558 @@
+{
+  "version": 1,
+  "import": {
+    "root": "/home/barlo/projects/drydock/uat/jq/runs/20261225.212444/sources",
+    "format": "markdown"
+  },
+  "sources": {
+    "INSTRUCTIONS.md": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "51b43aaf9eec2855347c8e6f57ca4eb52e36b8cc9202d0177cffe429aaa8aeea",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "build-jq-interpreter",
+              "text": "Build an interpreter for the jq language as described in `sources/jq-manual.txt`.",
+              "stories": [
+                "eval-index",
+                "lib-sql",
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "decide-evaluation-model",
+              "text": "Decide the evaluation model before writing builtins.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "backtracking-is-evaluation",
+              "text": "`reduce`, `foreach`, `limit`, `first`, `label`/`break`, and the `?//` destructuring alternative are all defined in terms of it.",
+              "stories": [
+                "eval-core",
+                "ctrl-reduce",
+                "ctrl-generators",
+                "bind-alternatives"
+              ]
+            },
+            {
+              "name": "filters-as-generators",
+              "text": "Evaluate a filter as something that yields a stream of values:",
+              "stories": [
+                "eval-core"
+              ]
+            },
+            {
+              "name": "basic-operators",
+              "text": "`.`, literals, `|`, `,`, field access, iteration, arithmetic, comparison, and `empty`.",
+              "stories": [
+                "eval-operators",
+                "eval-compare",
+                "eval-core"
+              ]
+            },
+            {
+              "name": "cartesian-and-short-circuit",
+              "text": "Get `[.[] | f]`, cartesian products over multi-output arguments, and short-circuiting right.",
+              "stories": [
+                "eval-construct",
+                "eval-compare"
+              ]
+            },
+            {
+              "name": "reject-invalid-programs",
+              "text": "Reject invalid programs with exit `3`.",
+              "stories": [
+                "parser",
+                "static-checks"
+              ]
+            },
+            {
+              "name": "compile-failure-cases",
+              "text": "A case preceded by `%%FAIL` is a program that must be **rejected at compile time**",
+              "stories": [
+                "parser",
+                "static-checks",
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "static-error-exit-3",
+              "text": "the program did not compile \u2014 a syntax or static error",
+              "stories": [
+                "static-checks",
+                "parser",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "exit-codes",
+              "text": "Exit codes follow jq's own, and the distinction is load-bearing because the harness grades on it:",
+              "stories": [
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "runtime-error-exit-5",
+              "text": "the program compiled but raised at run time",
+              "stories": [
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "cli-invocation",
+              "text": "The program is a filter: an executable file named `jq` at the application root, invoked as",
+              "stories": [
+                "cli-run"
+              ]
+            },
+            {
+              "name": "stdout-one-value-per-line",
+              "text": "It writes each value the program produces to **stdout** as one",
+              "stories": [
+                "cli-run"
+              ]
+            },
+            {
+              "name": "lexer-authority",
+              "text": "`sources/lexer.l` \u2014 upstream's lexer. The authority on tokens, string interpolation, and escape handling.",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "parser-authority",
+              "text": "`sources/parser.y` \u2014 upstream's yacc grammar. The authority on operator precedence, associativity, and the shape of every syntactic form.",
+              "stories": [
+                "parser"
+              ]
+            },
+            {
+              "name": "module-grammar-rejected",
+              "text": "the front end must parse the module syntax far enough to reject them, without ever touching the filesystem.",
+              "stories": [
+                "module-syntax",
+                "parser"
+              ]
+            },
+            {
+              "name": "excluded-cases-skipped",
+              "text": "They are reported as `skipped` and are not part of the score.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "stage-sources",
+              "text": "The imported source files are placed in a `sources/` subdirectory of the application directory.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "no-third-party-dependency",
+              "text": "The project declares no third-party runtime dependency.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "slice-acceptance",
+              "text": "Every other story runs its own slice, and the slice executes cases.",
+              "stories": [
+                "cli-run",
+                "lexer",
+                "parser",
+                "static-checks",
+                "eval-core",
+                "cli-errors",
+                "module-syntax",
+                "eval-construct",
+                "eval-operators",
+                "eval-index",
+                "eval-compare",
+                "ctrl-if",
+                "bind-variables",
+                "ctrl-error",
+                "ctrl-reduce",
+                "bind-functions",
+                "bind-alternatives",
+                "ctrl-generators",
+                "lib-math",
+                "lib-inspect",
+                "path-query",
+                "lib-order",
+                "lib-convert",
+                "path-assign",
+                "lib-stream",
+                "lib-dates",
+                "lib-strings",
+                "lib-io",
+                "lib-transform",
+                "lib-regex",
+                "num-fidelity",
+                "lib-sql",
+                "integration-language",
+                "integration-library"
+              ]
+            },
+            {
+              "name": "listing-exception",
+              "text": "The one exception is the story whose only obligation is that the corpus parses, the exclusion list applies, and the harness starts",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "terminal-full-corpus-gate",
+              "text": "Exactly one acceptance check runs the whole corpus.",
+              "stories": [
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "every-corpus-case-passes",
+              "text": "Every corpus case that runs passes: the failed and errored counts are both zero",
+              "stories": [
+                "conformance-suite",
+                "integration-language",
+                "integration-library"
+              ]
+            },
+            {
+              "name": "readme-deliverable",
+              "text": "Deliver a concise project `README.md` documenting the stdin/stdout interface, the exit codes, and the `sh sources/full_test.sh` command.",
+              "stories": [
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "builtins-core",
+              "text": "Work outward from `sources/builtin.jq` and the manual: strings, arrays,",
+              "stories": [
+                "lib-inspect",
+                "lib-transform",
+                "lib-strings"
+              ]
+            },
+            {
+              "name": "sort-group-unique",
+              "text": "`sort_by`/`group_by`/`unique_by`",
+              "stories": [
+                "lib-order"
+              ]
+            },
+            {
+              "name": "format-strings",
+              "text": "`@base64`/`@uri`/`@csv`/`@tsv`/`@sh` formats",
+              "stories": [
+                "lib-convert"
+              ]
+            },
+            {
+              "name": "date-functions",
+              "text": "the date functions",
+              "stories": [
+                "lib-dates"
+              ]
+            },
+            {
+              "name": "tostream",
+              "text": "`tostream`",
+              "stories": [
+                "lib-stream"
+              ]
+            },
+            {
+              "name": "io-builtins",
+              "text": "`input`/`inputs`, `$__loc__`, `debug`.",
+              "stories": [
+                "lib-io"
+              ]
+            },
+            {
+              "name": "numbers-and-edge-cases",
+              "text": "`nan`, `infinite`, integer/float equality, large literals, and the `have_decnum` builtin",
+              "stories": [
+                "lib-math",
+                "num-fidelity"
+              ]
+            },
+            {
+              "name": "path-query-builtins",
+              "text": "`path(f)`, `getpath`, `setpath`, `delpaths`, `del`",
+              "stories": [
+                "path-query"
+              ]
+            },
+            {
+              "name": "assignment-operators",
+              "text": "`=`, `|=`, `+=`, and friends.",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "conditionals",
+              "text": "`if`/`then`/`elif`/`else`/`end`",
+              "stories": [
+                "ctrl-if"
+              ]
+            },
+            {
+              "name": "try-catch-suppress",
+              "text": "`try`/`catch` and `?`",
+              "stories": [
+                "ctrl-error"
+              ]
+            },
+            {
+              "name": "alternative-operator",
+              "text": "`?`, `//`,",
+              "stories": [
+                "eval-compare"
+              ]
+            },
+            {
+              "name": "reduce-foreach",
+              "text": "`reduce`, `foreach`",
+              "stories": [
+                "ctrl-reduce"
+              ]
+            },
+            {
+              "name": "labels-limits-loops",
+              "text": "`label`/`break`, `limit`, `first`, `last`, `until`, `while`, `recurse`.",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "functions-with-arity-and-closures",
+              "text": "`def` with arity and closures",
+              "stories": [
+                "bind-functions"
+              ]
+            },
+            {
+              "name": "variable-destructuring",
+              "text": "`as` bindings, object and array patterns",
+              "stories": [
+                "bind-variables"
+              ]
+            },
+            {
+              "name": "destructuring-alternatives",
+              "text": "the `?//` alternative operator.",
+              "stories": [
+                "bind-alternatives"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "builtin.jq": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "b8a5fd9579be9b51c9a04e6620f8c1655539aa57eea33a84e202a8dea401f2a4",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "halt-with-status",
+              "text": "def halt_error: halt_error(5);",
+              "stories": [
+                "lib-io",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "raise-error-message",
+              "text": "def error(msg): msg|error;",
+              "stories": [
+                "ctrl-error"
+              ]
+            },
+            {
+              "name": "map-array-elements",
+              "text": "def map(f): [.[] | f];",
+              "stories": [
+                "lib-transform",
+                "eval-construct",
+                "bind-functions"
+              ]
+            },
+            {
+              "name": "select-by-condition",
+              "text": "def select(f): if f then . else empty end;",
+              "stories": [
+                "ctrl-if",
+                "bind-functions"
+              ]
+            },
+            {
+              "name": "sort-by-key",
+              "text": "def sort_by(f): _sort_by_impl(map([f]));",
+              "stories": [
+                "lib-order"
+              ]
+            },
+            {
+              "name": "group-by-key",
+              "text": "def group_by(f): _group_by_impl(map([f]));",
+              "stories": [
+                "lib-order"
+              ]
+            },
+            {
+              "name": "unique-by-key",
+              "text": "def unique_by(f): _unique_by_impl(map([f]));",
+              "stories": [
+                "lib-order"
+              ]
+            },
+            {
+              "name": "extremes-by-key",
+              "text": "def max_by(f): _max_by_impl(map([f]));\ndef min_by(f): _min_by_impl(map([f]));",
+              "stories": [
+                "lib-order"
+              ]
+            },
+            {
+              "name": "accumulate-sum",
+              "text": "def add(f): reduce f as $x (null; . + $x);\ndef add: add(.[]);",
+              "stories": [
+                "lib-transform",
+                "ctrl-reduce",
+                "bind-variables"
+              ]
+            },
+            {
+              "name": "delete-paths",
+              "text": "def del(f): delpaths([path(f)]);",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "absolute-value",
+              "text": "def abs: if . < 0 then - . else . end;",
+              "stories": [
+                "lib-math",
+                "eval-compare",
+                "eval-operators"
+              ]
+            },
+            {
+              "name": "assign-at-paths",
+              "text": "def _assign(paths; $value): reduce path(paths) as $p (.; setpath($p; $value));",
+              "stories": [
+                "path-assign",
+                "bind-functions",
+                "bind-variables"
+              ]
+            },
+            {
+              "name": "modify-at-paths",
+              "text": "def _modify(paths; update):\n    reduce path(paths) as $p ([., []];\n        . as $dot\n      | null\n      | label $out\n      | ($dot[0] | getpath($p)) as $v\n      | (\n          (   $$$$v\n            | update\n            | (., break $out) as $v\n            | $$$$dot\n            | setpath([0] + $p; $v)\n          ),\n          (\n              $$$$dot\n            | setpath([1, (.[1] | length)]; $p)\n          )\n        )\n    ) | . as $dot | $dot[0] | delpaths($dot[1]);",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "map-values",
+              "text": "def map_values(f): .[] |= f;",
+              "stories": [
+                "path-assign",
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "recurse-children",
+              "text": "def recurse(f): def r: ., (f | r); r;\ndef recurse: recurse(.[]?);",
+              "stories": [
+                "eval-core",
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "recurse-with-condition",
+              "text": "def recurse(f; cond): def r: ., (f | select(cond) | r); r;",
+              "stories": [
+                "ctrl-generators",
+                "bind-functions"
+              ]
+            },
+            {
+              "name": "convert-object-entries",
+              "text": "def to_entries: [keys_unsorted[] as $k | {key: $k, value: .[$k]}];\ndef from_entries: map({ (.key // .Key // .name // .Name):\n  if has(\"value\") then .value else .Value end }) | add // {};\ndef with_entries(f): to_entries | map(f) | from_entries;",
+              "stories": [
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "reverse-array",
+              "text": "def reverse: [.[length - 1 - range(0;length)]];",
+              "stories": [
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "find-index-of-value",
+              "text": "def indices($i): if type == \"array\" and ($i|type) == \"array\" then .[$i]\n  elif type == \"array\" then .[[$i]]\n  elif type == \"string\" and ($i|type) == \"string\" then _strindices($i)\n  else .[$i] end;\ndef index($i):   indices($i) | .[0];       # TODO: optimize\ndef rindex($i):  indices($i) | .[-1:][0];  # TODO: optimize",
+              "stories": [
+                "eval-index",
+                "lib-strings"
+              ]
+            },
+            {
+              "name": "enumerate-paths",
+              "text": "def paths: path(recurse)|select(length > 0);\ndef paths(node_filter): path(recurse|select(node_filter))|select(length > 0);",
+              "stories": [
+                "path-query"
+              ]
+            },
+            {
+              "name": "number-predicates",
+              "text": "def isfinite: type == \"number\" and (isinfinite | not);\ndef normals: select(isnormal);\ndef finites: select(isfinite);",
+              "stories": [
+                "lib-math"
+              ]
+            },
+            {
+              "name": "select-by-type",
+              "text": "def arrays: select(type == \"array\");\ndef objects: select(type == \"object\");\ndef iterables: select(type|. == \"array\" or . == \"object\");\ndef booleans: select(type == \"boolean\");\ndef numbers: select(type == \"number\");\ndef strings: select(type == \"string\");\ndef nulls: select(. == null);\ndef values: select(. != null);\ndef scalars: select(type|. != \"array\" and . != \"object\");",
+              "stories": [
+                "lib-inspect"
+              ]
+            },
+            {
+              "name": "join-strings",
+              "text": "def join($x): reduce .[] as $i (null;\n            (if .==null then \"\" else .+$x end) +\n            ($i | if type==\"boolean\" or type==\"number\" then tostring else .//\"\" end)\n        ) // \"\";",
+              "stories": [
+                "lib-strings",
+                "lib-convert",
+                "bind-variables",
+                "ctrl-reduce"
+              ]
+            },
+            {
+              "name": "flatten-nested-arrays",
+              "text": "def _flatten($x): reduce .[] as $i ([]; if $i | type == \"array\" and $x != 0 then . + ($i | _flatten($x-1)) else . + [$i] end);\ndef flatten($x): if $x < 0 then error(\"flatten depth must not be negative\") else _flatten($x) end;\ndef flatten: _flatten(-1);",
+              "stories": [
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "range-upto",
+              "text": "def range($x): range(0;$x);",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "convert-dates",
+              "text": "def fromdateiso8601: strptime(\"%Y-%m-%dT%H:%M:%SZ\")|mktime;\ndef todateiso8601: strftime(\"%Y-%m-%dT%H:%M:%SZ\");\ndef fromdate: fromdateiso8601;\ndef todate: todateiso8601;",
+              "stories": [
+                "lib-dates"
+              ]
+            },
+            {
+              "name": "trim-string-affixes",
+              "text": "def ltrimstr($left): if startswith($left) then .[$left | length:] end;\ndef rtrimstr($right): if endswith($right) then .[:length - ($right | length)] end;\ndef trimstr($val): ltrimstr($val) | rtrimstr($val);",
+              "stories": [
+                "lib-strings"
+              ]
+            },
+            {
+              "name": "regex-match",
+              "text": "def match(re; mode): _match_impl(re; mode; false)|.[];\ndef match($val): ($val|type) as $vt | if $vt == \"string\" then match($val; null)\n   elif $vt == \"array\" and ($val | length) > 1 then match($val[0]; $val[1])\n   elif $vt == \"array\" and ($val | length) > 0 then match($val[0]; null)\n   else error( $vt + \" not a string or array\") end;",
+              "stories": [
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "regex-test",
+              "text": "def test(re; mode): _match_impl(re; mode; true);\ndef test($val): ($val|type) as $vt | if $vt == \"string\" then test($val; null)\n   elif $vt == \"array\" and ($val | length) > 1 then test($val[0]; $val[1])\n   elif $vt == \"array\" and ($val | length) > 0 then test($val[0]; null)\n   else error( $vt + \" not a string or array\") end;",
+              "stories": [
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "regex-capture",
+              "text": "def capture(re; mods): match(re; mods) | reduce ( .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair ({}; . + $pair);\ndef capture($val): ($val|type) as $vt | if $vt == \"string\" then capture($val; null)\n   elif $vt == \"array\" and ($val | length) > 1 then capture($val[0]; $val[1])\n   elif $vt == \"array\" and ($val | length) > 0 then capture($val[0]; null)\n   else error( $vt + \" not a string or array\") end;",
+              "stories": [
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "regex-scan",
+              "text": "def scan($re; $flags):\n  match($re; \"g\" + $flags)\n    | if (.captures|length > 0)\n      then [ .captures | .[] | .string ]\n      else .string\n      end;\ndef scan($re): scan($re; null);",
+              "stories": [
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "regex-split-and-substitute",
+              "text": "def splits($re; $flags):\n  .[foreach (match($re; $flags+\"g\"), null) as {$offset, $length}\n      (null; {start: .next, end: $offset, next: ($offset+$length)})];\ndef splits($re): splits($re; null);\ndef split($re; $flags): [ splits($re; $flags) ];",
+              "stories": [
+                "lib-regex",
+                "lib-strings"
+              ]
+            },
+            {
+              "name": "regex-substitute",
+              "text": "def sub($re; s; $flags):\n   . as $in\n   | (reduce match($re; $flags) as $edit\n        ({result: [], previous: 0};\n            $in[ .previous: ($edit | .offset) ] as $gap\n            # create the \"capture\" objects (one per item in s)\n            | [reduce ( $edit | .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair\n                 ({}; . + $pair) | s ] as $inserts\n            | reduce range(0; $inserts|length) as $ix (.; .result[$ix] += $gap + $inserts[$ix])\n            | .previous = ($edit | .offset + .length ) )\n          | .result[] + $in[.previous:] )\n      // $in;\ndef sub($re; s): sub($re; s; \"\");\ndef gsub($re; s; flags): sub($re; s; flags + \"g\");\ndef gsub($re; s): sub($re; s; \"g\");",
+              "stories": [
+                "lib-regex"
+              ]
+            },
+            {
+              "name": "iterate-while-until",
+              "text": "def while(cond; update):\n     def _while:\n         if cond then ., (update | _while) else empty end;\n     _while;\ndef until(cond; next):\n     def _until:\n         if cond then . else (next|_until) end;\n     _until;",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "limit-and-skip-outputs",
+              "text": "def limit($n; expr):\n  if $n > 0 then label $out | foreach expr as $item ($n; . - 1; $item, if . <= 0 then break $out else empty end)\n  elif $n == 0 then empty\n  else error(\"limit doesn't support negative count\") end;\ndef skip($n; expr):\n  if $n > 0 then foreach expr as $item ($n; . - 1; if . < 0 then $item else empty end)\n  elif $n == 0 then expr\n  else error(\"skip doesn't support negative count\") end;",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "range-with-step",
+              "text": "def range($init; $upto; $by):\n    if $by > 0 then $init|while(. < $upto; . + $by)\n  elif $by < 0 then $init|while(. > $upto; . + $by)\n  else empty end;",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "first-and-nth-of-generator",
+              "text": "def first(g): label $out | g | ., break $out;\ndef nth($n; g):\n  if $n < 0 then error(\"nth doesn't support negative indices\")\n  else first(skip($n; g)) end;\ndef first: .[0];\ndef last: .[-1];\ndef nth($n): .[$n];",
+              "stories": [
+                "ctrl-generators",
+                "eval-index"
+              ]
+            },
+            {
+              "name": "test-generator-quantifiers",
+              "text": "def isempty(g): first((g|false), true);\ndef all(generator; condition): isempty(generator|condition and empty);\ndef any(generator; condition): isempty(generator|condition or empty)|not;\ndef all(condition): all(.[]; condition);\ndef any(condition): any(.[]; condition);\ndef all: all(.[]; .);\ndef any: any(.[]; .);",
+              "stories": [
+                "ctrl-generators",
+                "lib-inspect"
+              ]
+            },
+            {
+              "name": "cartesian-combinations",
+              "text": "def combinations:\n    if length == 0 then [] else\n        .[0][] as $x\n          | (.[1:] | combinations) as $y\n          | [$x] + $y\n    end;\ndef combinations(n):\n    . as $dot\n      | [range(n) | $dot]\n      | combinations;",
+              "stories": [
+                "lib-transform",
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "transpose-matrix",
+              "text": "def transpose: [range(0; map(length)|max // 0) as $i | [.[][$i]]];",
+              "stories": [
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "membership-and-containment",
+              "text": "def in(xs): . as $x | xs | has($x);\ndef inside(xs): . as $x | xs | contains($x);",
+              "stories": [
+                "lib-inspect"
+              ]
+            },
+            {
+              "name": "repeat-and-read-inputs",
+              "text": "def repeat(exp):\n     def _repeat:\n         exp, _repeat;\n     _repeat;\ndef inputs: try repeat(input) catch if .==\"break\" then empty else error end;",
+              "stories": [
+                "ctrl-generators",
+                "lib-io"
+              ]
+            },
+            {
+              "name": "ascii-case-conversion",
+              "text": "def ascii_downcase:\n  explode | map( if 65 <= . and . <= 90 then . + 32  else . end) | implode;\ndef ascii_upcase:\n  explode | map( if 97 <= . and . <= 122 then . - 32  else . end) | implode;",
+              "stories": [
+                "lib-strings"
+              ]
+            },
+            {
+              "name": "streamed-form-conversion",
+              "text": "def truncate_stream(stream):\n  . as $n | null | stream | . as $input | if (.[0]|length) > $n then setpath([0];$input[0][$n:]) else empty end;\ndef fromstream(i): {x: null, e: false} as $init |\n  # .x = object being built; .e = emit and reset state\n  foreach i as $i ($init\n  ; if .e then $init else . end\n  | if $i|length == 2\n    then setpath([\"e\"]; $i[0]|length==0) | setpath([\"x\"]+$i[0]; $i[1])\n    else setpath([\"e\"]; $i[0]|length==1) end\n  ; if .e then .x else empty end);\ndef tostream:\n  path(def r: (.[]?|r), .; r) as $p |\n  getpath($p) |\n  reduce path(.[]?) as $q ([$p, .]; [$p+$q]);",
+              "stories": [
+                "lib-stream"
+              ]
+            },
+            {
+              "name": "walk-composite-values",
+              "text": "def walk(f):\n  def w:\n    if type == \"object\"\n    then map_values(w)\n    elif type == \"array\" then map(w)\n    else .\n    end\n    | f;\n  w;",
+              "stories": [
+                "lib-transform"
+              ]
+            },
+            {
+              "name": "pick-paths",
+              "text": "def pick(pathexps):\n  . as $in\n  | reduce path(pathexps) as $a (null;\n      setpath($a; $in|getpath($a)) );",
+              "stories": [
+                "path-query"
+              ]
+            },
+            {
+              "name": "debug-messages",
+              "text": "def debug(msgs): (msgs | debug | empty), .;",
+              "stories": [
+                "lib-io"
+              ]
+            },
+            {
+              "name": "sql-style-indexing-and-joins",
+              "text": "def INDEX(stream; idx_expr):\n  reduce stream as $row ({}; .[$row|idx_expr|tostring] = $row);\ndef INDEX(idx_expr): INDEX(.[]; idx_expr);\ndef JOIN($idx; idx_expr):\n  [.[] | [., $idx[idx_expr]]];\ndef JOIN($idx; stream; idx_expr):\n  stream | [., $idx[idx_expr]];\ndef JOIN($idx; stream; idx_expr; join_expr):\n  stream | [., $idx[idx_expr]] | join_expr;\ndef IN(s): any(s == .; .);\ndef IN(src; s): any(src == s; .);",
+              "stories": [
+                "lib-sql"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "exclusions.txt": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "0755022f0c2f339883aaa2668a10d6a11bc8f7c4a37b0743f213830d848a05d9",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "exclude-unrunnable-module-loader-cases",
+              "text": "The module-loader cases below are excluded because the kit physically cannot deliver their inputs, not because the semantics are difficult.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "keep-module-grammar-cases-scored",
+              "text": "The module *grammar* cases \u2014 `module (.+1); 0`, `module []; 0`, `include \"a\" (.+1); 0`, `include \"a\" []; 0`, `include \"\\ \"; 0`, `include \"\\(a)\"; 0`, and `%::wat` \u2014 remain in the scored set: they are parse errors that a correct front end rejects without ever touching the filesystem.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "exclude-modulemeta-cases",
+              "text": "`modulemeta` reports a module's declared dependencies and definitions. Its three cases take the module name \"c\" as input and read tests/modules/c/c.jq from the search path, so they fail for the same reason as the loader cases above.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "record-every-skip",
+              "text": "Where a case cannot run under this kit's harness, it is named here instead, so every skip is visible, reasoned, and auditable against the upstream file.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "reject-unmatched-exclusions",
+              "text": "An entry that matches no case in the corpus is a hard error (exit 2), not a shrug \u2014 a silent no-op would quietly re-admit a case the kit cannot run if the corpus pin ever moved.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "keep-corpus-byte-for-byte",
+              "text": "The corpus in sources/jq.test is byte-for-byte upstream and is never edited.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "hash-verify-exclusions",
+              "text": "This file is a scoring asset: it is hash-verified against the import and restored before grading.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "full_test.sh": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "4df25cda12c2741ee02cb7e22d5e3b62161bd90fde948c88a675cb2a94e70fc5",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "executable-jq-deliverable",
+              "text": "The deliverable is an executable named jq that reads JSON on stdin.",
+              "stories": [
+                "cli-run"
+              ]
+            },
+            {
+              "name": "separate-interface-check",
+              "text": "The interface check is separate from the conformance run so that a missing or non-executable program and a genuine conformance failure are distinguishable in the evidence.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "run-conformance-suite",
+              "text": "JQ=\"$PWD/jq\" exec python3 sources/run_conformance.py",
+              "stories": [
+                "conformance-suite"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "jq-manual.txt": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "92fc1c179ee6e33d75ffc1f24dd1f0b8ddf5ea666a51224be5088d9431cd8ab3",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "identity-and-literal-output",
+              "text": ". Identity and literal programs over a stream of stdin JSON values.",
+              "stories": [
+                "cli-run",
+                "foundation"
+              ]
+            },
+            {
+              "name": "lex-program-text",
+              "text": "Tokenize programs, comments, strings, interpolation and escapes.",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "parse-expression-forms",
+              "text": "Parse every expression form into a syntax tree with upstream precedence.",
+              "stories": [
+                "parser"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "jq.test": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "329689763b651096989bd8260b643731083fc5fd17f6bd7834d158713f738cbd",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "run-identity-and-literal-programs",
+              "text": ".",
+              "stories": [
+                "cli-run"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "lexer.l": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "cfb3af17a786df30d7e30dae5861b84747d4904f8ce7ae9ab9b48bde342ee7f3",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "skip-whitespace",
+              "text": "[ \\r\\n\\t]+  {}",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "skip-comments",
+              "text": "\"#\" { yy_push_state(IN_COMMENT, yyscanner); }\n<IN_COMMENT>{\n  \\\\(\\\\|\\r?\\n)|. { }\n  \\r?\\n { yy_pop_state(yyscanner); }\n}\n<IN_COMMENT><<EOF>> { yy_pop_state(yyscanner); }",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "reject-invalid-characters",
+              "text": ". { return INVALID_CHARACTER; }",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "module-keywords",
+              "text": "\"import\" { return IMPORT; }\n\"include\" { return INCLUDE; }\n\"module\" { return MODULE; }",
+              "stories": [
+                "module-syntax",
+                "lexer"
+              ]
+            },
+            {
+              "name": "def-keyword",
+              "text": "\"def\" { return DEF; }",
+              "stories": [
+                "bind-functions",
+                "lexer"
+              ]
+            },
+            {
+              "name": "as-keyword",
+              "text": "\"as\" { return AS; }",
+              "stories": [
+                "bind-variables",
+                "lexer"
+              ]
+            },
+            {
+              "name": "conditional-keywords",
+              "text": "\"if\" { return IF; }\n\"then\" { return THEN; }\n\"else\" { return ELSE; }\n\"elif\" { return ELSE_IF; }",
+              "stories": [
+                "ctrl-if",
+                "lexer"
+              ]
+            },
+            {
+              "name": "error-keywords",
+              "text": "\"try\" { return TRY; }\n\"catch\" { return CATCH; }",
+              "stories": [
+                "ctrl-error",
+                "lexer"
+              ]
+            },
+            {
+              "name": "reduction-keywords",
+              "text": "\"reduce\" { return REDUCE; }\n\"foreach\" { return FOREACH; }",
+              "stories": [
+                "ctrl-reduce",
+                "lexer"
+              ]
+            },
+            {
+              "name": "label-keywords",
+              "text": "\"label\" { return LABEL; }\n\"break\" { return BREAK; }",
+              "stories": [
+                "ctrl-generators",
+                "lexer"
+              ]
+            },
+            {
+              "name": "logical-keywords",
+              "text": "\"and\" { return AND; }\n\"or\" { return OR; }",
+              "stories": [
+                "eval-compare",
+                "lexer"
+              ]
+            },
+            {
+              "name": "end-keyword",
+              "text": "\"end\" { return END; }",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "comparison-operators",
+              "text": "\"==\" { return EQ; }\n\"!=\" { return NEQ; }\n\"<=\" { return LESSEQ; }\n\">=\" { return GREATEREQ; }",
+              "stories": [
+                "eval-compare",
+                "lexer"
+              ]
+            },
+            {
+              "name": "defined-or-operator",
+              "text": "\"//\" { return DEFINEDOR; }",
+              "stories": [
+                "eval-compare",
+                "lexer"
+              ]
+            },
+            {
+              "name": "destructuring-alternation",
+              "text": "\"?//\" { return ALTERNATION; }",
+              "stories": [
+                "bind-alternatives",
+                "lexer"
+              ]
+            },
+            {
+              "name": "update-operators",
+              "text": "\"|=\" { return SETPIPE; }\n\"+=\" { return SETPLUS; }\n\"-=\" { return SETMINUS; }\n\"*=\" { return SETMULT; }\n\"/=\" { return SETDIV; }\n\"%=\" { return SETMOD; }\n\"//=\" { return SETDEFINEDOR; }",
+              "stories": [
+                "path-assign",
+                "lexer"
+              ]
+            },
+            {
+              "name": "recursive-descent-operator",
+              "text": "\"..\" { return REC; }",
+              "stories": [
+                "eval-core",
+                "lexer"
+              ]
+            },
+            {
+              "name": "single-character-tokens",
+              "text": "\".\"|\"?\"|\"=\"|\";\"|\",\"|\":\"|\"|\"|\"+\"|\"-\"|\"*\"|\"/\"|\"%\"|\"\\$\"|\"<\"|\">\" { return yytext[0];}",
+              "stories": [
+                "eval-core",
+                "eval-operators",
+                "eval-construct",
+                "lexer"
+              ]
+            },
+            {
+              "name": "bracket-nesting",
+              "text": "\"[\"|\"{\"|\"(\" {\n  return enter(yytext[0], YY_START, yyscanner);\n}\n\n\"]\"|\"}\"|\")\" {\n  return try_exit(yytext[0], YY_START, yyscanner);\n}",
+              "stories": [
+                "eval-construct",
+                "lexer"
+              ]
+            },
+            {
+              "name": "location-builtin-token",
+              "text": "\"$__loc__\" { return LOC; }",
+              "stories": [
+                "lib-io",
+                "lexer"
+              ]
+            },
+            {
+              "name": "format-strings",
+              "text": "\"@\"[a-zA-Z0-9_]+ {\n  yylval->literal = jv_string_sized(yytext + 1, yyleng - 1); return FORMAT;\n}",
+              "stories": [
+                "lib-convert",
+                "lexer"
+              ]
+            },
+            {
+              "name": "number-literals",
+              "text": "([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)? {\n   yylval->literal = jv_parse_sized(yytext, yyleng); return LITERAL;\n}",
+              "stories": [
+                "num-fidelity",
+                "lexer"
+              ]
+            },
+            {
+              "name": "string-literals",
+              "text": "\"\\\"\" {\n  yy_push_state(IN_QQSTRING, yyscanner);\n  return QQSTRING_START;\n}",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "string-interpolation",
+              "text": "\"\\\\(\" {\n    return enter(QQSTRING_INTERP_START, YY_START, yyscanner);\n  }",
+              "stories": [
+                "eval-operators",
+                "lexer"
+              ]
+            },
+            {
+              "name": "string-escapes",
+              "text": "(\\\\[^u(]|\\\\u[a-zA-Z0-9]{0,4})+ {\n    /* pass escapes to the json parser */",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "identifiers",
+              "text": "([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext); return IDENT;}",
+              "stories": [
+                "bind-functions",
+                "module-syntax",
+                "lexer"
+              ]
+            },
+            {
+              "name": "field-access-tokens",
+              "text": "\\.[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return FIELD;}",
+              "stories": [
+                "eval-core",
+                "path-query",
+                "lexer"
+              ]
+            },
+            {
+              "name": "variable-bindings",
+              "text": "\\$([a-zA-Z_][a-zA-Z_0-9]*::)*[a-zA-Z_][a-zA-Z_0-9]*  { yylval->literal = jv_string(yytext+1); return BINDING;}",
+              "stories": [
+                "bind-variables",
+                "lexer"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "parser.y": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "803aa7c0b1acba2228e52d1de392fb51e60a7bbe23e42870aea1d62c43360c60",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "module-metadata-constant",
+              "text": "Module metadata must be constant",
+              "stories": [
+                "module-syntax",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "module-metadata-object",
+              "text": "Module metadata must be an object",
+              "stories": [
+                "module-syntax",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "import-path-constant",
+              "text": "Import path must be constant",
+              "stories": [
+                "module-syntax",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "library-definitions-only",
+              "text": "library should only have function definitions, not a main expression",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "object-key-kind",
+              "text": "Cannot use %s (%s) as object key",
+              "stories": [
+                "eval-construct",
+                "static-checks"
+              ]
+            },
+            {
+              "name": "object-key-parens",
+              "text": "May need parentheses around object key expression",
+              "stories": [
+                "eval-construct",
+                "parser"
+              ]
+            },
+            {
+              "name": "break-requires-label",
+              "text": "break requires a label to break to",
+              "stories": [
+                "ctrl-generators",
+                "static-checks"
+              ]
+            },
+            {
+              "name": "unterminated-if",
+              "text": "Possibly unterminated 'if' statement",
+              "stories": [
+                "ctrl-if",
+                "parser"
+              ]
+            },
+            {
+              "name": "unterminated-try",
+              "text": "Possibly unterminated 'try' statement",
+              "stories": [
+                "ctrl-error",
+                "parser"
+              ]
+            },
+            {
+              "name": "unusual-field-syntax",
+              "text": "try .[\"field\"] instead of .field for unusually named fields",
+              "stories": [
+                "path-query",
+                "parser"
+              ]
+            },
+            {
+              "name": "invalid-literal",
+              "text": "Invalid literal",
+              "stories": [
+                "lexer",
+                "parser"
+              ]
+            },
+            {
+              "name": "reserved-builtin-syntax",
+              "text": "This `$$$$varname` hack is strictly private to jq builtins.",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "top-level-program",
+              "text": "Module Imports Query",
+              "stories": [
+                "cli-run",
+                "parser"
+              ]
+            },
+            {
+              "name": "label-break-scope",
+              "text": "\"label\" BINDING '|' Query",
+              "stories": [
+                "ctrl-generators"
+              ]
+            },
+            {
+              "name": "if-else-branch",
+              "text": "\"if\" Query \"then\" Query ElseBody",
+              "stories": [
+                "ctrl-if"
+              ]
+            },
+            {
+              "name": "try-catch",
+              "text": "\"try\" Expr \"catch\" Expr",
+              "stories": [
+                "ctrl-error"
+              ]
+            },
+            {
+              "name": "reduce-accumulate",
+              "text": "\"reduce\" Expr \"as\" Patterns '(' Query ';' Query ')'",
+              "stories": [
+                "ctrl-reduce"
+              ]
+            },
+            {
+              "name": "foreach-accumulate",
+              "text": "\"foreach\" Expr \"as\" Patterns '(' Query ';' Query ';' Query ')'",
+              "stories": [
+                "ctrl-reduce"
+              ]
+            },
+            {
+              "name": "destructure-array",
+              "text": "'[' ArrayPats ']'",
+              "stories": [
+                "bind-variables"
+              ]
+            },
+            {
+              "name": "destructure-object",
+              "text": "'{' ObjPats '}'",
+              "stories": [
+                "bind-variables"
+              ]
+            },
+            {
+              "name": "pattern-alternatives",
+              "text": "RepPatterns \"?//\" Pattern",
+              "stories": [
+                "bind-alternatives"
+              ]
+            },
+            {
+              "name": "function-definition",
+              "text": "\"def\" IDENT '(' Params ')' ':' Query ';'",
+              "stories": [
+                "bind-functions"
+              ]
+            },
+            {
+              "name": "arithmetic-operators",
+              "text": "Expr '+' Expr",
+              "stories": [
+                "eval-operators"
+              ]
+            },
+            {
+              "name": "string-interpolation",
+              "text": "QQString QQSTRING_INTERP_START Query QQSTRING_INTERP_END",
+              "stories": [
+                "eval-operators"
+              ]
+            },
+            {
+              "name": "comparison-operators",
+              "text": "Expr \"==\" Expr",
+              "stories": [
+                "eval-compare"
+              ]
+            },
+            {
+              "name": "boolean-operators",
+              "text": "Expr \"or\" Expr",
+              "stories": [
+                "eval-compare"
+              ]
+            },
+            {
+              "name": "alternative-operator",
+              "text": "Expr \"//\" Expr",
+              "stories": [
+                "eval-compare"
+              ]
+            },
+            {
+              "name": "assignment-operator",
+              "text": "Expr '=' Expr",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "update-operator",
+              "text": "Expr \"|=\" Expr",
+              "stories": [
+                "path-assign"
+              ]
+            },
+            {
+              "name": "slice-index",
+              "text": "Term '[' Query ':' Query ']'",
+              "stories": [
+                "eval-index"
+              ]
+            },
+            {
+              "name": "iterate-values",
+              "text": "Term '[' ']' %prec NONOPT",
+              "stories": [
+                "eval-core"
+              ]
+            },
+            {
+              "name": "pipe-and-comma",
+              "text": "Query ',' Query",
+              "stories": [
+                "eval-core"
+              ]
+            },
+            {
+              "name": "collect-array",
+              "text": "'[' Query ']'",
+              "stories": [
+                "eval-construct"
+              ]
+            },
+            {
+              "name": "object-construction",
+              "text": "'{' DictPairs '}'",
+              "stories": [
+                "eval-construct"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "run_conformance.py": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "5ce97c0",
+          "date": "2026-12-25",
+          "hash": "c1b5be717d542f2d2dc4f4a694dd02ae8c8f84b25f15c6224fbb6a784abe7492",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "run-corpus-against-candidate",
+              "text": "Run the upstream jq conformance corpus against a candidate implementation.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "drive-candidate-per-case",
+              "text": "drives the candidate as a subprocess, one process per case.",
+              "stories": [
+                "foundation",
+                "cli-run"
+              ]
+            },
+            {
+              "name": "stage-harness-verbatim",
+              "text": "it is staged verbatim into the build directory, hash-verified against the import, and restored before grading.",
+              "stories": [
+                "foundation",
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "exit-status-is-verdict",
+              "text": "Its exit status is the acceptance verdict.",
+              "stories": [
+                "conformance-suite"
+              ]
+            },
+            {
+              "name": "jq-command-required",
+              "text": "Required -- this harness is language-neutral",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "sources-layout",
+              "text": "Imported sources land in ``sources/`` inside the application directory",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "corpus-format",
+              "text": "cases are groups of lines separated by blank lines; blank lines and lines starting with ``#`` are ignored.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "split-on-newlines",
+              "text": "Split on newlines only.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "structural-equality",
+              "text": "Compare two decoded JSON values the way jq's own ``jv_equal`` does. booleans are therefore matched by identity of type before anything else.",
+              "stories": [
+                "eval-compare",
+                "foundation"
+              ]
+            },
+            {
+              "name": "fail-cases-must-not-compile",
+              "text": "the corpus's %%FAIL cases are programs that must not compile",
+              "stories": [
+                "static-checks",
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "rejection-requires-compile-exit",
+              "text": "the compile-error code specifically -- not merely a non-zero exit -- is what passes here.",
+              "stories": [
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "runtime-error-keeps-prior-output",
+              "text": "A runtime error is legitimate: several cases raise part-way through a generator and are judged on the outputs produced before the raise, exactly as upstream judges them.",
+              "stories": [
+                "cli-errors",
+                "ctrl-error"
+              ]
+            },
+            {
+              "name": "other-nonzero-fails",
+              "text": "Any other non-zero status is the program failing in a way the contract does not describe.",
+              "stories": [
+                "cli-errors"
+              ]
+            },
+            {
+              "name": "case-timeout",
+              "text": "A case that has not produced output in this long is not going to.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "stale-exclusion-is-error",
+              "text": "An exclusion that matches nothing is a hard error rather than a shrug.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "list-mode",
+              "text": "print the cases and run nothing",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "select-mode",
+              "text": "development aid; the acceptance gate always runs the whole corpus",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "json-report",
+              "text": "machine-readable report",
+              "stories": [
+                "foundation"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

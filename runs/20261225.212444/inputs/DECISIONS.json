@@ -1,0 +1,381 @@
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Generator evaluation model",
+    "description": "The sources require backtracking generator semantics but do not fix how to implement them in Python.",
+    "options": [
+      {
+        "value": "generator-closures",
+        "label": "Compile to lazy Python generator closures with value and path modes, on a thread with a large stack"
+      },
+      {
+        "value": "backtracking-vm",
+        "label": "Bytecode machine with an explicit fork stack"
+      }
+    ],
+    "system_choice": "generator-closures"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Number representation",
+    "description": "Some large literals must survive output, while the corpus takes its non-decNumber branch for computation.",
+    "options": [
+      {
+        "value": "double-with-literal",
+        "label": "Double that carries the original literal for output only"
+      },
+      {
+        "value": "decimal",
+        "label": "Decimal arithmetic throughout"
+      }
+    ],
+    "system_choice": "double-with-literal"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Interpreter used by ./jq",
+    "description": "The technology stack expects a .venv, while the build instructions require that no installation step is needed. The product has no third-party runtime dependency.",
+    "options": [
+      {
+        "value": "venv-else-system",
+        "label": "Use .venv when present, otherwise the system python3"
+      },
+      {
+        "value": "venv-only",
+        "label": "Require .venv and stop when it is missing"
+      }
+    ],
+    "system_choice": "venv-else-system"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "No selector probe declarations",
+    "description": "The Blueprint contract asks for a probe on selected harness runs, but the only probe this harness offers is the enumeration flag that COMPASS.md forbids. COMPASS.md governs. Each criterion instead asserts that its selector matched at least one case.",
+    "options": [
+      {
+        "value": "omit-probe",
+        "label": "Declare no probe and assert a non-zero case count"
+      },
+      {
+        "value": "declare-probe",
+        "label": "Declare the enumeration probe"
+      }
+    ],
+    "system_choice": "omit-probe"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-CliRun.md",
+    "story": "cli-run",
+    "status": "recommended",
+    "archived": false,
+    "title": "Usage error exit status",
+    "description": "The sources state no exit status for an invocation other than -c <program>.",
+    "options": [
+      {
+        "value": "2",
+        "label": "Usage line on stderr and exit 2"
+      },
+      {
+        "value": "3",
+        "label": "Treat as a compile failure"
+      }
+    ],
+    "system_choice": "2"
+  },
+  {
+    "id": "Q-006",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-CliErrors.md",
+    "story": "cli-errors",
+    "status": "recommended",
+    "archived": false,
+    "title": "Malformed stdin JSON",
+    "description": "The exit status for bad input is unstated.",
+    "options": [
+      {
+        "value": "5",
+        "label": "Diagnostic and exit 5, keeping earlier output"
+      },
+      {
+        "value": "2",
+        "label": "Diagnostic and exit 2"
+      }
+    ],
+    "system_choice": "5"
+  },
+  {
+    "id": "Q-007",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-ModuleSyntax.md",
+    "story": "module-syntax",
+    "status": "recommended",
+    "archived": false,
+    "title": "Valid import or include",
+    "description": "Module loading is excluded from the kit, so a syntactically valid directive needs a defined outcome.",
+    "options": [
+      {
+        "value": "compile-error",
+        "label": "Exit 3 without filesystem access"
+      },
+      {
+        "value": "load",
+        "label": "Implement module loading"
+      }
+    ],
+    "system_choice": "compile-error"
+  },
+  {
+    "id": "Q-008",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-Regex.md",
+    "story": "lib-regex",
+    "status": "recommended",
+    "archived": false,
+    "title": "Regex engine differences",
+    "description": "The manual names Oniguruma, and only the standard library is allowed.",
+    "options": [
+      {
+        "value": "re-with-errors",
+        "label": "Translate to re and raise for unsupported features"
+      },
+      {
+        "value": "own-engine",
+        "label": "Write a regex engine"
+      }
+    ],
+    "system_choice": "re-with-errors"
+  },
+  {
+    "id": "Q-009",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-Math.md",
+    "story": "lib-math",
+    "status": "recommended",
+    "archived": false,
+    "title": "Unavailable math functions",
+    "description": "Some C math functions have no standard-library equivalent.",
+    "options": [
+      {
+        "value": "defined-raises",
+        "label": "Define them and raise when called"
+      },
+      {
+        "value": "undefined",
+        "label": "Leave them undefined"
+      }
+    ],
+    "system_choice": "defined-raises"
+  },
+  {
+    "id": "Q-010",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Corpus counts in the staging proof",
+    "description": "The build instructions say never to assert a case count, while COMPASS.md prescribes case and exclusion counts for the staging proof. COMPASS.md governs.",
+    "options": [
+      {
+        "value": "assert-in-staging",
+        "label": "Assert the counts in the staging story only"
+      },
+      {
+        "value": "no-counts",
+        "label": "Assert no counts"
+      }
+    ],
+    "system_choice": "assert-in-staging"
+  },
+  {
+    "id": "Q-011",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-LanguageIntegration.md",
+    "story": "integration-language",
+    "status": "recommended",
+    "archived": false,
+    "title": "Integration slices before the terminal gate",
+    "description": "Many corpus cases combine constructs from several stories, so two integration stories run them before the full suite.",
+    "options": [
+      {
+        "value": "add-integration",
+        "label": "Add language and library integration stories"
+      },
+      {
+        "value": "terminal-only",
+        "label": "Leave combined cases to the terminal story"
+      }
+    ],
+    "system_choice": "add-integration"
+  },
+  {
+    "id": "acceptance-ARCHITECTURE.md-foundation-staging-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion foundation-staging cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-CliRun.md-clirun-stream-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-CliRun.md",
+    "story": "cli-run",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion clirun-stream cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-CliRun.md-clirun-numfmt-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-CliRun.md",
+    "story": "cli-run",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion clirun-numfmt cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-Lexer.md-lexer-tokens-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Lexer.md",
+    "story": "lexer",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion lexer-tokens cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-Lexer.md-lexer-state-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Lexer.md",
+    "story": "lexer",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion lexer-state cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-Parser.md-parser-precedence-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Parser.md",
+    "story": "parser",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion parser-precedence cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-Parser.md-parser-corpus-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Parser.md",
+    "story": "parser",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion parser-corpus cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-StaticChecks.md-static-slice-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-StaticChecks.md",
+    "story": "static-checks",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion static-slice cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  },
+  {
+    "id": "acceptance-FEATURE-StaticChecks.md-static-errors-malformed",
+    "type": "text",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-StaticChecks.md",
+    "story": "static-checks",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance criterion static-errors cannot execute",
+    "description": "specification automatically before build.",
+    "options": [],
+    "system_choice": "Repair the criterion automatically before build."
+  }
+]
