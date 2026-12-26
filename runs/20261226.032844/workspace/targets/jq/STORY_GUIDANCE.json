@@ -1,0 +1,455 @@
+{
+  "stories": [
+    {
+      "id": "LANG-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:true|false|null|1|-1|\\.|\\{\\}|\\[\\])$"
+      ],
+      "note": "Suggested order step 1: lexer and parser"
+    },
+    {
+      "id": "GEN-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:\\.foo(?: \\| \\.bar|\\.bar|_bar)?|\\.\\[\"foo\"\\]\\.bar|\\.\"foo\"\\.\"bar\"|\\.\\[\\]|1,1|1,\\.)$"
+      ],
+      "note": "Suggested order step 2: generator core"
+    },
+    {
+      "id": "GEN-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:\\[\\.\\.\\]|\\[\\.\\]|\\[\\[2\\]\\]|\\[\\{\\}\\]|\\[\\.\\[\\]\\]|\\{a: 1\\}|\\{a,b,\\(\\.d\\):\\.a,e:\\.b\\}|\\[\\.\\[\\]\\|\\.foo\\?\\]|\\[\\.\\[\\]\\|\\.\\[\\]\\?\\]|\\[\\(\\[5,5\\]\\[\\]\\),\\.,\\.\\[\\]\\])$"
+      ],
+      "note": "Suggested order step 2: generator core"
+    },
+    {
+      "id": "LANG-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:\\{|\\}|\\{1\\+2:3\\}|\\. as \\[\\] \\| null|\\. as \\{\\} \\| null)$"
+      ],
+      "note": "Suggested order step 1: reject invalid programs"
+    },
+    {
+      "id": "GEN-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:1\\+1|2-1|2-\\(-1\\)|\\.\\+4|\\.\\+null|null\\+\\.|\\.a\\+\\.b|1 \\+ 2 \\* 2 \\+ 10 / 2|25 % 7|49732 % 472|42 - \\.|\\[1,2,3\\] \\+ \\[\\.\\])$"
+      ],
+      "note": "Suggested order step 2: arithmetic"
+    },
+    {
+      "id": "GEN-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[10 >=? 0, |^\\[ 10 == 10|^\\[\"hello\" ==|^\\[\\[1,2,3\\] ==|^\\[\\{\"foo\":42\\} ==|^\\.\\[\\] \\| \\[\\.\\[0\\] and|^\\[\\.\\[\\] \\| not\\]$"
+      ],
+      "note": "Suggested order step 2: comparison"
+    },
+    {
+      "id": "LANG-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:\"inter|\"Aa|\"u\\\\vw\")"
+      ],
+      "note": "Suggested order step 1: string interpolation"
+    },
+    {
+      "id": "LANG-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:module |include \"a\" |include \"\\\\|%::wat)"
+      ],
+      "note": "Declared exclusions section: module grammar"
+    },
+    {
+      "id": "FLOW-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[-?if (?!error)|^\\{x: if |^\\[\\.\\[\\] \\| if \\.(?:foo|baz)|^\\[\\.\\[\\] \\| \\[\\.foo\\[\\] // "
+      ],
+      "note": "Suggested order step 4: control flow"
+    },
+    {
+      "id": "FLOW-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^try error\\(0\\)|^1, try error|^1 \\+ try 2|^\\.\\[\\] \\| try error catch \\.$|^\\[if error|^try \\(\\(?try error catch"
+      ],
+      "note": "Suggested order step 4: try and catch"
+    },
+    {
+      "id": "GEN-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[3:2\\]|^\\[\\.\\[\\]\\|\\.\\[1:3\\]\\?\\]$"
+      ],
+      "note": "Corpus Slices section"
+    },
+    {
+      "id": "FUNC-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^1 as \\$x \\| 2 as|^\\[1,2,3\\]\\[\\] as|^42 as \\$x|^1 \\+ 2 as|^\\. as \\{as:|^\\.\\[\\] as \\[\\$a, \\$b\\] \\| \\[|^\\. as \\$i \\||^\\. as \\[\\$i\\] \\||^\\[1, \\{c:3|^\\. as \\{\\$a, "
+      ],
+      "note": "Suggested order step 5: variables and destructuring"
+    },
+    {
+      "id": "FUNC-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "\\?//"
+      ],
+      "note": "Suggested order step 5: alternative operator"
+    },
+    {
+      "id": "FUNC-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^def (?:f|a|id|fac)\\b|^def x\\(a;b\\)|^\\[\\[20,10\\]"
+      ],
+      "note": "Suggested order step 5: functions"
+    },
+    {
+      "id": "FLOW-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^reduce (?:\\.\\[\\] as|\\[\\[1,2,10\\]|\\. as)|^\\[-?reduce |^\\[foreach \\.\\[\\]|^\\[-foreach|^foreach \\.\\[\\] as \\$x"
+      ],
+      "note": "Suggested order step 4: reduce and foreach"
+    },
+    {
+      "id": "FLOW-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\(label \\$here|^\\[limit\\([013];|^try (?:limit|skip)\\(|^\\[skip\\(|^nth\\(1;|^first\\(1,error|^isempty\\((?:empty|1)|^(?:any|all)\\((?:true|false|not)|^\\[any,all\\]$|^\\. as \\$dot\\|(?:any|all)\\("
+      ],
+      "note": "Suggested order step 4: label, limit and first"
+    },
+    {
+      "id": "FLOW-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[range\\((?:0|3,5)|^\\[while\\(|\\|until\\(|^\\[first\\(range|^\\[nth\\("
+      ],
+      "note": "Suggested order step 4: loops and recursion"
+    },
+    {
+      "id": "FUNC-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\. as \\$foo \\||^\\. as \\{\\(true\\)|^\\{\\(0\\):1\\}$|^\\{non_const"
+      ],
+      "note": "Corpus static-error cases"
+    },
+    {
+      "id": "PATH-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^path\\(|^\\[paths\\]$|^setpath\\(\\[-1\\]"
+      ],
+      "note": "Suggested order step 3: paths"
+    },
+    {
+      "id": "PATH-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\"foo\",1\\] as \\$p|^del\\(\\.(?:\\)|\\[[12])|^delpaths\\(\\[\\[-200|^try delpaths\\(0\\)|^pick\\("
+      ],
+      "note": "Suggested order step 3: deletion"
+    },
+    {
+      "id": "PATH-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\.message = |^\\.foo \\|?= |^\\.foo \\+= |^\\.\\[\\] \\+= 2|^\\.\\[0\\]\\.a \\|=|^\\(\\.\\[\\] \\| select\\(\\. >= 2\\)\\) \\|= empty|^\\.\\[\\] \\|= select|^\\.foo\\[1,4,2,3\\]|^\\.\\[2\\]\\[3\\] = 1|^\\.foo\\[2\\]\\.bar = 1"
+      ],
+      "note": "Suggested order step 3: assignment"
+    },
+    {
+      "id": "BLT-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\] \\| length\\]$|^utf8bytelength$|^keys$|^\\[\\(\"foo\" \\| contains|^\\[contains\\(|^\\{foo: \\{baz|^\\[\\(\\{foo: 12"
+      ],
+      "note": "Suggested order step 6: builtins"
+    },
+    {
+      "id": "BLT-002",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^(?:map\\(add\\)|map_values\\(\\.\\+1\\)|to_entries|from_entries|with_entries\\(.*)$|^\\[\\.\\[\\]\\|(?:arrays|objects|iterables|scalars|values|booleans|nulls)\\]$|^\\[add\\(null\\)|^\\.sum = add|^map\\((?:keys|has\\()"
+      ],
+      "note": "Suggested order step 6: builtins"
+    },
+    {
+      "id": "BLT-003",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^sort$|^\\(sort_by|^unique$|^\\[min, ?max|^bsearch\\(|^try \\[\"OK\", bsearch"
+      ],
+      "note": "Suggested order step 6: sorting and grouping"
+    },
+    {
+      "id": "BLT-004",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^flatten|^try flatten|^transpose$"
+      ],
+      "note": "Suggested order step 6: arrays"
+    },
+    {
+      "id": "BLT-005",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\]\\|(?:startswith|endswith|ltrimstr|rtrimstr|trimstr)\\(|^trim, ltrim, rtrim$|^map\\(trim\\)|^ascii_upcase$|^implode\\|explode$|^\\[\\(index\\(|^indices\\(|^index\\(|^join\\(\",\""
+      ],
+      "note": "Suggested order step 6: strings"
+    },
+    {
+      "id": "BLT-006",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\] ?\\| ?split\\(|^split\\(\"\"\\)$"
+      ],
+      "note": "Suggested order step 6: strings and regular expressions"
+    },
+    {
+      "id": "BLT-007",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^map\\(toboolean\\)$|^\\.\\[\\] \\| try toboolean|^\\.\\[\\] \\| tostring|^\\[\\.\\[\\]\\|tojson\\|fromjson\\]$|^1 \\+ tonumber|^tojson \\| fromjson$|^try fromjson catch"
+      ],
+      "note": "Suggested order step 6: conversions"
+    },
+    {
+      "id": "BLT-008",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^@"
+      ],
+      "note": "Suggested order step 6: format strings"
+    },
+    {
+      "id": "BLT-009",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^\\[\\.\\[\\]\\|(?:floor|sqrt)\\]$|^atan \\*|^\\[\\(3\\.141592|^\\[\\(infinite|^\\[nan % 1|^map\\(abs\\)$|^map\\(fabs\\)$|^abs$|^\\[range\\(-|^9E999999999|^\\. - 10$|^\\(13911860366432393"
+      ],
+      "note": "Suggested order step 7: numbers and edge cases"
+    },
+    {
+      "id": "BLT-010",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "strftime|strptime|mktime|gmtime|strflocaltime"
+      ],
+      "note": "Suggested order step 6: date functions"
+    },
+    {
+      "id": "BLT-011",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^INDEX\\(|^JOIN\\(|\\|IN\\(|^IN\\(|^\\[?walk\\(|^builtins|^all\\(builtins"
+      ],
+      "note": "Suggested order step 6: builtins"
+    },
+    {
+      "id": "BLT-012",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "^try input catch \\.$|^debug$"
+      ],
+      "note": "Suggested order step 6: input and debug"
+    },
+    {
+      "id": "SHIP-001",
+      "provenance": "plan",
+      "gate": [
+        "python3",
+        "sources/run_conformance.py",
+        "--jq",
+        "./jq",
+        "--select",
+        "range\\((?:9999|1000[01])\\)"
+      ],
+      "note": "Corpus depth regression cases"
+    },
+    {
+      "id": "SHIP-002",
+      "provenance": "plan",
+      "gate": [
+        "sh",
+        "sources/full_test.sh"
+      ],
+      "note": "Definition of Done: terminal full-corpus run"
+    }
+  ]
+}

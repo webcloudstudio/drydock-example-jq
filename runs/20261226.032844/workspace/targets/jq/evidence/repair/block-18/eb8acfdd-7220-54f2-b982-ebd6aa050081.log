@@ -1,0 +1,17 @@
+FAIL jq.test:1895  timed out after 10s
+    program:  last(range(365 * 67)|("1970-03-01T01:02:03Z"|strptime("%Y-%m-%dT%H:%M:%SZ")|mktime) + (86400 * .)|strftime("%Y-%m-%dT%H:%M:%SZ")|strptime("%Y-%m-%dT%H:%M:%SZ"))
+    input:    null
+    expected: ['[2037,1,11,1,2,3,3,41]']
+    actual:   (no output)
+jq conformance: 536 passed, 0 failed, 1 errored, 13 skipped (corpus jq.test @ jq-1.8.2)
+
+--- stderr ---
+
+--- drydock: values at failure ---
+  result = CompletedProcess(args=['sh', 'sources/full_test.sh'], returncode=1, stdout='FAIL jq.test:1895  timed out after 10s\n    program:  last(range(365 * 67)|("1970-03-01T01:02:03Z"|strptime("%Y-%m-%dT%H:%M:%SZ")|mktime) + (86400 * .)|strftime("%Y-%m-%dT%H:%M:%SZ")|strptime("%Y-%m-%dT%H:%M:%SZ"))\n    input:    null\n    expected: [\'[2037,1,11,1,2,3,3,41]\']\n    actual:   (no output)\njq conformance: 5… (+85 chars)
+--- drydock: end values ---
+Traceback (most recent call last):
+  File "eb8acfdd-7220-54f2-b982-ebd6aa050081.py", line 11, in <module>
+    assert result.returncode == 0, result.returncode
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1

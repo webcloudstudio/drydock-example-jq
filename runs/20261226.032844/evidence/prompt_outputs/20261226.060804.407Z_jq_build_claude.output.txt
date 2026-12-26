@@ -1,0 +1,32 @@
+Baseline is clear: 1565 pytest cases pass, and the conformance run is at 495 passed / 42 failed, with the math-related failures among them. I'll add a `math_builtins` module, register it, and make the small literal and prelude changes the spec needs.A couple of cleanups before wiring it in: `_fmod` is needlessly convoluted, and `fabs` is listed twice.Now I'll register the module in the evaluator, add the jq-level definitions to the prelude, and fix the out-of-range literal form in `values.py`.`values.py` now uses `decimal` but doesn't import it yet. Adding that, then running the conformance corpus and the unit tests.Conformance went from 495 to 521 passing; every remaining failure except `jq.test:2014` belongs to other stories (`IN`, `INDEX`, `JOIN`, `builtins`, `walk`). Looking at 2014 now.The mismatch is real: `describe` (used for error messages) writes the literal text, but the spec says error messages and string interpolation use the double value. Checking where `describe` and interpolation's `_text` are used before changing them.I'll switch `describe` (error messages) and the evaluator's `_text` (string interpolation) to double values. Output and `@json` keep the literal text.One existing unit test encodes the old literal-in-error-message behaviour, which the FEATURE-Math spec explicitly changes ("error messages use the double value"). The corpus case 2014 is the authority here. I'll update that test to the double form.Now the project test file for this block, covering the math builtins, classification, literal and error-form behaviour, and the unavailable Bessel functions.I wrote a few sloppy assertions in that file (`or True` placeholders, a `if False` expression, and a predicted `1e-05` format I haven't verified). I'll clean those up and check the uncertain expectations against actual output instead of guessing.Case 2014 still fails, and the reason is real: jq truncates number dumps with the `...` ellipsis too (`12345678901234568000000000...`, 26 digits plus the ellipsis, 29 bytes), but `describe` only added it for strings and containers. Fixing `describe` to apply the ellipsis to every truncated dump.The old `_CLOSERS` table is now unused, so I'll remove it, and fix the sloppy assertions in the test file.The `fma` overflow-based test I wrote was wrong: `-1e308 * 10` overflows to `-inf` before `fma` sees it. Replacing it with a case where single rounding is observable.Two failures. The `fma` overflow path converts the exact numerator to float, which overflows; I'll use the sign of the value instead. The `-infinite` program produced no stdout, so I need to see what it did before deciding anything.That's the CLI treating `-infinite` as an option, which is the same as real jq; the implementation is fine. I'll change the test to `-(infinite)` and fix the `fma` overflow sign.All 1753 unit tests pass. Conformance is at 522 passed; I checked that none of the 15 remaining failures involve math (they are `IN`, `INDEX`, `JOIN`, `builtins`, and `walk`, which belong to other blocks). Next I'll run the three FEATURE-Math acceptance criteria verbatim from a scratch directory outside the application, plus the story's corpus slice.All three acceptance criteria pass when run verbatim, and the story's corpus slice passes 22/22. Last, I'll confirm that only the intended files changed and that nothing under `sources/` was touched.RESULT: SUCCESS
+
+FILES CHANGED:
+- jqlang/math_builtins.py (new)
+- jqlang/evaluator.py
+- jqlang/prelude.py
+- jqlang/values.py
+- tests/test_math_blt009.py (new)
+- tests/test_values.py
+
+SUMMARY:
+- **Math builtins** (`jqlang/math_builtins.py`): all one-, two- and three-argument functions in FEATURE-Math, plus `infinite`, `isinfinite`, `isnan`, `isnormal`, `fabs`, `have_decnum` and `have_literal_numbers`. Domain errors give NaN, poles and overflow give signed infinity, and no Python exception escapes. Non-number inputs raise `<type> (<value>) number required`. `j0 j1 jn y0 y1 yn` are defined and raise a catchable error. `fma` is computed exactly with `Fraction`. `nan` was already in `loops.py`, so I left it there.
+- **Prelude**: `abs`, `isfinite`, `normals` and `finites` are jq definitions copied from `sources/builtin.jq`.
+- **Numeric edge behaviour** (`values.py`): a literal outside the double range is written in canonical `Decimal` form (`9E+999999999`). `describe` (error messages) and string interpolation now use double values. Truncated dumps end in `...`, including numbers; the corpus expects `number (12345678901234568000000000...)`.
+- **Tests**: `tests/test_math_blt009.py` adds 140+ cases. In `tests/test_values.py` I replaced one test that asserted literal digits in error messages. The spec now says error messages use doubles, so it asserts the double form.
+
+Verification, all run:
+- `.venv/bin/python -m pytest -q`: 1753 passed (baseline was 1565).
+- Conformance `sources/run_conformance.py`: 522 passed, 15 failed, 0 errored, 13 skipped. Baseline was 495 passed, 42 failed. The 15 remaining failures are `IN`, `INDEX`, `JOIN`, `builtins` and `walk`, which belong to other blocks. Math-related failures are now 0.
+- The three FEATURE-Math acceptance criteria (`math-functions`, `math-classification`, `math-unavailable-and-literals`), run verbatim from a scratch directory: all pass.
+- The story's corpus slice (`abs`, `fabs`, `have_decnum`, `isnan`, `infinite`, `del(.[nan`, `has(nan)`, `fromjson | isnan`, `{x:-1}`): 22 passed, 0 failed.
+
+Choices I made where the spec left room:
+- `@json` and `output` still write the literal text of unmodified numbers. The spec names only tostring, tojson, interpolation and error messages as double-valued.
+- Non-finite multi-argument edge cases (for example `scalb` with a non-integer exponent) are NaN, following C.
+- The jq-level `isfinite` returns true for NaN, matching `builtin.jq`.
+
+Not done: I did not commit. `-infinite` as a bare CLI argument is parsed as an option (exit 2), the same as real jq, so the test uses `-(infinite)`.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Math.md","severity":"Low","subject":"Truncated describe dumps for numbers","decision":"Truncated numeric dumps in error messages now end with the ellipsis, as the corpus case jq.test:2014 expects (12345678901234568000000000...). I changed the existing describe test to match. Is that the intended form?"}]
+</blueprint-decisions>

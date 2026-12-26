@@ -1,0 +1,22 @@
+Baseline is green (1518 passed). Now I'll add the collection definitions to the prelude, copied from `sources/builtin.jq` in dependency order.Now let me exercise the acceptance programs and the story's conformance selector directly.Outputs match the jq semantics I expected (the first few errors were my own mismatched sample inputs, not bugs). Now the conformance selector for the story's programs, plus the acceptance-style check:Six failures in the broad selector. Let me see which cases they are and whether they belong to this story.All six failures are `sqrt`, `have_decnum`, `abs`, and `fabs`, which are not defined in this block's scope (math and other story blocks). None of the failing cases exercise the collection builtins. Next I'll write the project tests for this story's behavior, in the existing in-process style.I left two bad tests in that file: a placeholder with `or True` that asserts nothing, and a mislabeled empty-array selector test. Also `add(.)` on `1` returns `1`, not an error, so that expectation was wrong. Fixing them now.That last test I just added is weak too (name claims something it doesn't check). Removing it, and fixing the mislabeled selector test.Now the new tests plus the full project suite, and the declared acceptance programs.All 1565 pass. Now I'll run the two declared acceptance criteria verbatim from the spec, from a script kept outside the application directory.Both declared criteria pass, and the spot checks look right. Last, the conformance selector scoped to this story's programs, excluding the out-of-scope `map(abs)`-style cases:Mapping, entry conversion, `add`, and the type selectors are implemented in the jq prelude, and both declared acceptance criteria pass. The full project suite is green at 1565 tests.
+
+Two selector cases still fail, `sqrt` and `have_decnum`. They contain `add` but belong to other blocks. The other four story-related failures from the broader selector (`abs`, `fabs`) are also out of scope.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- jqlang/prelude.py
+- tests/test_collections_blt002.py
+
+SUMMARY:
+- **Builtins added to `PRELUDE`** (copied from `sources/builtin.jq`, in dependency order after `pick`): `add/1`, `add/0`, `map_values/1` (`.[] |= f`), `to_entries`, `from_entries`, `with_entries/1`, and the selectors `arrays`, `objects`, `iterables`, `booleans`, `numbers`, `strings`, `nulls`, `values`, `scalars`. `map/1` is unchanged, and `sources/` is untouched.
+- **Declared acceptance criteria** (`collections-corpus` and `collections-selectors`), run verbatim from `/tmp` with `python3 -I`: both pass.
+- **Project tests:** `tests/test_collections_blt002.py` adds 47 in-process tests covering each builtin, the empty, single, and many boundaries, `from_entries` key and value fallbacks, and selector ordering. `pytest -q` reports 1565 passed (baseline before this change was 1518).
+- **Conformance selector** for the story's programs (`to_entries|from_entries|with_entries|map_values|add`): 8 pass, 2 fail. Both failures are out-of-scope builtins: `sqrt/0` (line 838) and `have_decnum/0` (line 2014). I did not add either.
+- **Broader selector** including `map(abs)`/`map(fabs)` cases: those fail with `abs`/`fabs` undefined. `abs` is in `builtin.jq` but not in this block's spec, so I left it for its own block.
+
+Choices I made:
+- `from_entries` and `with_entries` follow `builtin.jq` exactly, including `.key // .Key // .name // .Name` and `add // {}`. The spec's wording alone was ambiguous on that.
+- `map_values` uses the existing `|=` from the assignment block, as the spec's `.[] |= f` form implies.
+
+No git operations were performed.

@@ -1,0 +1,136 @@
+<requirement name="parse-simple-literals" stories="LANG-001">
+# Simple value tests to check parser. Input is irrelevant
+</requirement>
+<requirement name="access-fields-and-iterate" stories="GEN-001">
+# Field access, piping
+</requirement>
+<requirement name="reject-invalid-syntax" stories="LANG-002">
+. as {} | null
+</requirement>
+<requirement name="construct-dictionaries" stories="GEN-002">
+# Dictionary construction syntax
+</requirement>
+<requirement name="construct-objects-and-arrays" stories="GEN-002">
+# Object construction
+</requirement>
+<requirement name="recursive-descent" stories="GEN-002">
+[..]
+</requirement>
+<requirement name="parse-module-grammar" stories="LANG-004">
+# module system
+</requirement>
+<requirement name="evaluate-arithmetic" stories="GEN-003">
+[10 * 20, 20 / .]
+</requirement>
+<requirement name="merge-objects-recursively" stories="GEN-003">
+# Test recursive object merge
+</requirement>
+<requirement name="evaluate-comparisons" stories="GEN-004">
+# Check numeric comparison binops
+</requirement>
+<requirement name="evaluate-slices" stories="GEN-005">
+# Slices
+</requirement>
+<requirement name="support-string-escapes" stories="LANG-003">
+# We test escapes by matching them against Unicode codepoints
+</requirement>
+<requirement name="bind-variables" stories="FUNC-001">
+# Variables
+</requirement>
+<requirement name="bind-destructuring-alternatives" stories="FUNC-002">
+# Destructuring with alternation
+</requirement>
+<requirement name="implement-conditionals" stories="FLOW-001">
+# Conditionals
+</requirement>
+<requirement name="implement-error-model" stories="FLOW-002">
+# Try/catch and general `?` operator
+</requirement>
+<requirement name="fold-with-reduce" stories="FLOW-003">
+reduce .[] as $x (0; . + $x)
+</requirement>
+<requirement name="define-user-functions" stories="FUNC-003">
+# User-defined functions
+</requirement>
+<requirement name="convert-values" stories="BLT-007">
+map(toboolean)
+</requirement>
+<requirement name="label-and-break" stories="FLOW-004">
+[(label $here | .[] | if .>1 then break $here else . end), "hi!"]
+</requirement>
+<requirement name="limit-generators" stories="FLOW-004">
+[limit(3; .[])]
+</requirement>
+<requirement name="check-containment" stories="BLT-001">
+# containment operator
+</requirement>
+<requirement name="generate-ranges" stories="FLOW-005">
+[range(0;10)]
+</requirement>
+<requirement name="loop-while" stories="FLOW-005">
+[while(.<100; .*2)]
+</requirement>
+<requirement name="sort-values" stories="BLT-003">
+sort
+</requirement>
+<requirement name="string-operations" stories="BLT-005">
+# string operations
+</requirement>
+<requirement name="report-undefined-names" stories="FUNC-004">
+. as $foo | [$foo, $bar]
+</requirement>
+<requirement name="reject-non-string-keys" stories="FUNC-004">
+{(0):1}
+</requirement>
+<requirement name="apply-format-strings" stories="BLT-008">
+@text,@json,([1,.]|@csv,@tsv),@html,(@uri|.,@urid),@sh,(@base64|.,@base64d)
+</requirement>
+<requirement name="io-and-debug-builtins" stories="BLT-012">
+# calling input/0, or debug/0 in a test doesn't crash jq
+</requirement>
+<requirement name="path-expressions" stories="PATH-001">
+# Paths
+</requirement>
+<requirement name="transpose-arrays" stories="BLT-004">
+transpose
+</requirement>
+<requirement name="flatten-arrays" stories="BLT-004">
+flatten(3,2,1)
+</requirement>
+<requirement name="date-builtins" stories="BLT-010">
+# test invalid tm input
+</requirement>
+<requirement name="split-strings" stories="BLT-006">
+split("")
+</requirement>
+<requirement name="delete-by-path" stories="PATH-002">
+del(.[1], .[-6], .[2], .[-3:9])
+</requirement>
+<requirement name="project-with-pick" stories="PATH-002">
+pick(.a.b.c)
+</requirement>
+<requirement name="assignment-operators" stories="PATH-003">
+# Assignment
+</requirement>
+<requirement name="convert-entries" stories="BLT-002">
+to_entries
+</requirement>
+<requirement name="map-values" stories="BLT-002">
+map_values(.+1)
+</requirement>
+<requirement name="math-and-numeric-edges" stories="BLT-009">
+# Basic numbers tests: integers, powers of two
+</requirement>
+<requirement name="sql-style-membership" stories="BLT-011">
+range(5;10)|IN(range(10))
+</requirement>
+<requirement name="walk-values" stories="BLT-011">
+walk(.)
+</requirement>
+<requirement name="enforce-deep-structure-limits" stories="SHIP-001">
+# regression tests for #3413
+</requirement>
+<requirement name="run-conformance-suite" stories="SHIP-002">
+# Tests are groups of three lines: program, input, expected output
+</requirement>
+<unattached story="foundation"/>

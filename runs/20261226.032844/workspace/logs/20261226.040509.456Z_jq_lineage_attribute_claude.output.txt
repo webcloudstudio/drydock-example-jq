@@ -1,0 +1,54 @@
+<requirement name="generator-evaluation-model" stories="foundation,GEN-001,GEN-002">
+Almost every filter is a generator: it takes one input and produces a stream of zero, one, or many outputs, and downstream filters run once per upstream output.
+</requirement>
+<requirement name="backtracking-as-evaluation-model" stories="foundation,FLOW-003,FLOW-004,FUNC-002">
+Backtracking through that stream is not an optimisation, it is the evaluation model, and `reduce`, `foreach`, `limit`, `first`, `label`/`break`, and the `?//` destructuring alternative are all defined in terms of it.
+</requirement>
+<requirement name="generator-core-operators" stories="foundation,GEN-001,GEN-002,GEN-003,GEN-004,FLOW-001">
+Evaluate a filter as something that yields a stream of values: `.`, literals, `|`, `,`, field access, iteration, arithmetic, comparison, and `empty`. Every later feature is expressed in terms of this. Get `[.[] | f]`, cartesian products over multi-output arguments, and short-circuiting right.
+</requirement>
+<requirement name="stdin-stdout-exit-contract" stories="foundation,LANG-001">
+It writes each value the program produces to stdout as one compact JSON value per line, and exits `0`.
+</requirement>
+<requirement name="reject-uncompilable-programs" stories="LANG-002,FUNC-004">
+Reject invalid programs with exit `3`.
+</requirement>
+<requirement name="raise-runtime-errors-exit-5" stories="FLOW-002,GEN-003">
+A case may legitimately emit several values and then raise; the harness compares the values produced before the raise, so exit `5` is not by itself a failure.
+</requirement>
+<requirement name="lex-and-parse-programs" stories="LANG-001,LANG-003">
+Follow `sources/lexer.l` and `sources/parser.y` directly. Produce an AST. Precedence, `?` suffixes, string interpolation, and the `def` forms are all settled there.
+</requirement>
+<requirement name="parse-module-grammar" stories="LANG-004">
+the front end must parse the module syntax far enough to reject them, without ever touching the filesystem.
+</requirement>
+<requirement name="paths-and-assignment" stories="PATH-001,PATH-002,PATH-003">
+`path(f)`, `getpath`, `setpath`, `delpaths`, `del`, and then `=`, `|=`, `+=`, and friends.
+</requirement>
+<requirement name="control-flow" stories="FLOW-001,FLOW-002,FLOW-003,FLOW-004,FLOW-005">
+`if`/`then`/`elif`/`else`/`end`, `try`/`catch` and `?`, `//`, `reduce`, `foreach`, `label`/`break`, `limit`, `first`, `last`, `until`, `while`, `recurse`. This is where backtracking is tested hardest.
+</requirement>
+<requirement name="functions-variables-destructuring" stories="FUNC-001,FUNC-002,FUNC-003">
+`def` with arity and closures, `as` bindings, object and array patterns, and the `?//` alternative operator.
+</requirement>
+<requirement name="implement-builtins" stories="BLT-001,BLT-002,BLT-003,BLT-004,BLT-005,BLT-006,BLT-007,BLT-008,BLT-009,BLT-010,BLT-011,BLT-012,PATH-001,GEN-005">
+Work outward from `sources/builtin.jq` and the manual: strings, arrays, objects, `sort_by`/`group_by`/`unique_by`, `@base64`/`@uri`/`@csv`/`@tsv`/`@sh` formats, the date functions, `tostream`, `input`/`inputs`, `$__loc__`, `debug`.
+</requirement>
+<requirement name="numeric-edge-cases" stories="BLT-009,GEN-004">
+`nan`, `infinite`, integer/float equality, large literals, and the `have_decnum` builtin — return `false` from it and the corpus takes its non-decNumber branch, which native floats satisfy.
+</requirement>
+<requirement name="no-third-party-dependencies" stories="foundation">
+The project declares no third-party runtime dependency.
+</requirement>
+<requirement name="corpus-passes-with-declared-exclusions" stories="SHIP-001,SHIP-002">
+Every corpus case that runs passes: the failed and errored counts are both zero, and the skipped count matches the declared exclusions.
+</requirement>
+<requirement name="readme-documents-interface" stories="SHIP-002">
+Deliver a concise project `README.md` documenting the stdin/stdout interface, the exit codes, and the `sh sources/full_test.sh` command.
+</requirement>
+<requirement name="terminal-sea-trial" stories="SHIP-002">
+Exactly one acceptance check runs the whole corpus.
+</requirement>
+<requirement name="scoped-slices" stories="foundation,LANG-001,GEN-001,LANG-002,GEN-002,LANG-004,GEN-003,GEN-004,GEN-005,LANG-003,FUNC-001,FLOW-001,FLOW-002,FLOW-003,FUNC-003,FUNC-002,BLT-007,FLOW-004,BLT-001,FLOW-005,BLT-003,BLT-005,FUNC-004,BLT-008,BLT-012,PATH-001,BLT-004,BLT-010,BLT-006,PATH-002,PATH-003,BLT-002,BLT-009,BLT-011,SHIP-001">
+Every other story executes its own slice.
+</requirement>

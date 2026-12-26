@@ -1,0 +1,50 @@
+The previous candidate was rolled back, so I'll read the full failure log and check the current baseline before reapplying anything.Those file-change notices come from my own reapply script. All 880 unit tests pass. Now I'll rerun the spec acceptance programs, including the failing one, and the deferred `map`/`try` corpus case.RESULT: SUCCESS
+
+I reapplied the error model, folds and functions work to the restored baseline. The one failing check, `functions-corpus`, still fails because its expected value is wrong, and I did not change the interpreter to match it.
+
+**Why the check cannot pass**
+- The failing case is `def f($x): [x, $x]; [f(1, 2)]`.
+- The spec defines `$x` as `def f(x): x as $x | body`, so `x` is still the whole argument stream `1, 2`.
+- `[x, $x]` collects everything into one array, giving `[[1,2,1],[1,2,2]]`, which is what the implementation returns.
+- The criterion expects `[[1,1],[2,1],[1,2],[2,2]]`. That would need `x` to mean the same thing as `$x` for each pair.
+- `sources/jq.test` line 877 (`# test def f($a) syntax`) treats `$a` parameters the same way the spec does.
+
+**Checks run in this pass**
+
+| Check | Result |
+|---|---|
+| `python3 -m pytest -q` | 880 passed |
+| Acceptance programs `errors-corpus`, `errors-boundary`, the three `folds` checks, `functions-prelude` | all pass |
+| `functions-corpus`, each case run separately | 10 of 11 pass; only the case above mismatches |
+| Deferred `map(try .a[] catch ., …)` corpus case | matches the expected output |
+
+The acceptance programs are my transcriptions of the spec's scripts, run from `/tmp/ac`. I did not rerun the conformance runner or the full corpus in this pass.
+
+The new tests are condensed into parametrized tables, so the total is lower than the earlier attempt's 903. They also now assert the correct value for the disputed case.
+
+**Still open**
+- `?//` alternative patterns in `reduce` and `foreach` are still rejected at compile time, although the build text lists them as allowed. An existing test pins the same rejection for `as`.
+- An uncaught `error(null)` prints no diagnostic and still exits 5.
+
+AC_BROKEN: e7dba19b-8421-55cf-8607-9f3eccd4db32
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Folds.md","severity":"Material","subject":"Alternative patterns (?//) in reduce and foreach","decision":"The build text allows alternatives as loop variables, but an existing bindings test pins ?// as a CompileError for `as`. I kept folds on the same rejection. Is this acceptable, or should ?// be implemented for both on replan?"},{"spec":"FEATURE-Errors.md","severity":"Low","subject":"Exit status for an uncaught error(null)","decision":"The spec requires no diagnostic but does not state the status. I kept exit 5 under the run-time error rule. Confirm whether it should be 0."}]
+</blueprint-decisions>
+
+FILES CHANGED:
+- jqlang/cli.py
+- jqlang/evaluator.py
+- jqlang/prelude.jq
+- tests/test_errors_flow002.py
+- tests/test_folds_flow003.py
+- tests/test_functions_func003.py
+- tests/test_literals.py
+
+SUMMARY:
+Reapplied `error`, `try`/`catch` and `?`, `reduce` and `foreach`, user-defined functions with closures and value parameters, and the jq-source prelude with `map`. I removed three entries from `tests/test_literals.py` that expected compile errors for forms now implemented. The unit suite passes, and the only acceptance mismatch is the disputed `$x` case.
+
+BLOCKERS:
+- The `functions-corpus` criterion needs its expected value for `def f($x): [x, $x]; [f(1, 2)]` corrected to `[[[1,2,1],[1,2,2]]]`.
+
+FAILURE_DETAIL: The command exits 0 and returns `[[1,2,1],[1,2,2]]`, but the criterion expects `[[1,1],[2,1],[1,2],[2,2]]`. That contradicts the spec's rule that `$p` behaves as `def f(p): p as $p | body`, together with jq's array construction. The criterion's other ten cases pass when run separately.

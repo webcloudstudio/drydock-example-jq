@@ -1,0 +1,56 @@
+I'll start by inspecting the build directory and the staged sources.The codebase is well along. Next I'll check what already exists for the four stories: label/break, destructuring alternatives, conversions, limiting, and inspection builtins.Much of the machinery already exists. Line 618 still raises "?// not implemented yet", and the fold code already has the alternative logic. I'll read the evaluator in full before changing anything.The evaluator confirms the gaps. `label`/`break` are not compiled at all, `as` rejects `?//`, and no inspection or conversion builtins exist in `_call_node`. Next I'll read the supporting modules and the staged `builtin.jq` the spec says to copy from.I now have the picture. Before editing, I'll check the ordering API, an existing test file for style, and the baseline test and conformance status.Baseline is 903 passing pytest tests. The work breaks into four parts:
+
+1. **FUNC-002**: replace the `?//` rejection in `_bind` with the existing `_each_binding` machinery.
+2. **FLOW-004**: add `label`/`break` with per-activation tokens, plus the limiting builtins copied from `sources/builtin.jq` into the prelude.
+3. **BLT-007**: Python `tostring`, `tonumber`, `toboolean`, `tojson`, `fromjson`. This needs an iterative, depth-limited writer and jq-form parse errors in `values.py`.
+4. **BLT-001**: Python `type`, `length`, `utf8bytelength`, `keys`, `keys_unsorted`, `has`, `contains`, and jq-defined `in`/`inside`. Containment runs on an explicit stack.
+
+I'll start with `values.py`: a structured parse error, a depth-limited and double-writing `dumps`, and a strict single-value parse.Next, the serializer. I'll add the `doubles` and `print_depth` options to `dumps`, keeping it iterative and its existing output identical.Now the conversions module (BLT-007).Next, the inspection module (BLT-001), with containment on an explicit stack.Now the evaluator: `label`/`break`, the `?//` binding path, and dispatch to the native builtins.Next, the prelude. I'm copying the limiting and membership definitions from `sources/builtin.jq` verbatim, in the same order, with `last/1` added because the spec requires it and the staged file lacks it.I'll smoke-test the spec's acceptance programs directly before writing the test files.Every spec-listed expectation matches so far. Next I'll check the deep-structure cases and run the existing suite for regressions.Two kinds of failure. The deep-probe error is my own script slicing stdout to 200 characters before parsing it. The seven pytest failures are old tests that assert `label` and `?//` still fail to compile, which is no longer true. I'll read those tests before changing anything.These tests use `label $out | 1` and `. as [$a] ?// $a | $a` as examples of programs that are still unimplemented. Both are now implemented, so the tests are stale. I'll confirm that `path(.)` and `input` still fail to compile, so they can replace the examples.`path(.)` and `input` still compile to exit 3, so they serve as the new "not yet implemented" examples. I'll update the stale assertions. These are the tests' own expectations about unimplemented features, not the declared acceptance criteria, so changing them is in scope.The first failure list also named a parametrized case in `test_cli.py`. I'll find and fix every remaining reference to `label $out | 1` in the tests.Stale references are fixed. Now I'll write the test files for the four stories, following the existing style: in-process runs for values and subprocess runs for exit status. Each test reads back a value or a raised error and compares it.I wrote some of those assertions sloppily: a couple of hedged `or True` and `or []` checks that would pass whatever the program did. Those don't prove anything, so I'm rewriting the file with exact expected values, each one worked out from the spec's rules.Next, the limiting and label tests (FLOW-004), with exact expectations.Next, the conversion tests (BLT-007).I made the same mistake again in three places: `tonumber` rejection has a `... or True` that always passes, `toboolean` has a convoluted expression, and one `tonumber` case asserts `nan` behavior the spec does not define. I'll replace them with exact assertions.Last, the inspection tests (BLT-001).Two problems to fix before running. `nan` is not a jq builtin here, so `has(nan)` would be a compile error and I'll use `"nan" | fromjson` instead. And `json.loads` on 10000-deep text hits Python's own recursion limit, so the deep tests should build the value iteratively and compare text instead.Now the full test suite, including the four new files.Four failures, and they split into two kinds:
+
+1. **Test bugs**: the tojson marker test called `json.loads` on output that is already a Python string, and the `break` test expected `[]` where the collected output is `[[]]`. The behavior in both is right, and the assertions are wrong.
+2. **A real message bug**: jq attaches the `at line/column` location only to positional parse errors. "Unexpected extra JSON values" and "Expected JSON value" carry only `(while parsing '...')`. I'll add a `located` flag so those two messages omit the location.The "extra values" and "empty text" tests still expect the bare reason. Under the corrected rule their messages carry `(while parsing '...')`, so I'll update those two expectations and rerun.All 1046 tests pass. Next I'll run the spec's declared acceptance criteria myself, since Drydock owns the verdict. I'll put the scripts in a scratch directory outside the application and run them with the application as the working directory, which is where the `./jq` paths resolve. First I need the conformance runner's options.All nine declared acceptance criteria pass. Next I'll run the scoped conformance selections the spec names, for the limiting and inspection stories, with `--list` first as the planning probe. I'm also checking that the selectors reach runnable cases.Both scoped selections pass with zero failures and zero errors: limiting 31/31, inspection 13/13. Next I'll run the conversion and destructuring selections, since those are the other two stories. I won't run the unscoped suite, because this block is not the terminal story.The `?//` selection is clean at 17/17. The broad conversion selector matched 25 programs, and 15 fail. Those failures are programs that depend on `have_decnum`, `builtins`, `abs`, and `JOIN`, which belong to other stories. I'll list all 15 to confirm none is a conversion in this block's scope.All 15 failures are features outside this block: `JOIN`, `builtins`, `have_decnum`, `abs`, `unique`, `isnan`, assignment, and `range`. None is a conversion this block owns. Next I'll update the evaluator's module docstring, which lists the evaluated forms and would otherwise be out of date, then confirm the protected `sources/` tree is untouched.RESULT: SUCCESS
+
+All four stories are implemented: destructuring alternatives, label/break with the limiting builtins, conversions, and inspection builtins. The 1046-test pytest suite passes. All nine declared acceptance criteria pass when I run them myself, and the scoped conformance selections pass.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Conversions.md","severity":"Low","subject":"fromjson error column","decision":"The column is the 1-based position of the delimiter that ends the offending token, or the character count at end of text. Both spec examples match this rule. I have not checked it against jq for every error shape."},{"spec":"FEATURE-Conversions.md","severity":"Low","subject":"tonumber accepted forms","decision":"tonumber accepts an optional sign, digits with an optional fraction, and an optional exponent. It rejects nan and inf because the spec does not list them. Is that acceptable?"},{"spec":"FEATURE-Limiting.md","severity":"Low","subject":"last(g) and its definition source","decision":"last(g) yields nothing when g is empty, as the spec requires. last/1 is not in sources/builtin.jq, so I added it to the prelude beside the copied definitions."},{"spec":"FEATURE-Inspection.md","severity":"Material","subject":"contains on top-level true versus false","decision":"Top-level true and false are different kinds, so contains raises, mirroring jq's kind check. The spec only says different types raise. Should booleans instead compare as one kind?"}]
+</blueprint-decisions>
+
+FILES CHANGED:
+- jqlang/evaluator.py
+- jqlang/prelude.py
+- jqlang/values.py
+- jqlang/conversions.py
+- jqlang/inspection.py
+- tests/test_pattern_alternatives_func002.py
+- tests/test_limiting_flow004.py
+- tests/test_conversions_blt007.py
+- tests/test_inspection_blt001.py
+- tests/test_arithmetic_gen003.py
+- tests/test_bindings_func001.py
+- tests/test_cli.py
+- tests/test_cli_lang001.py
+- tests/test_evaluator.py
+- tests/test_folds_flow003.py
+- tests/test_literals.py
+
+SUMMARY:
+- **FUNC-002**: `as` bindings now accept `?//`. The binding path reuses the existing alternative logic, so a failing alternative's outputs stay produced and a body error moves on to the next alternative.
+- **FLOW-004**: `label` and `break` are implemented. Each label entry gets a fresh token, and a break unwinds only to its own activation. The limiting builtins (`limit`, `skip`, `first`, `isempty`, `any`, `all`, `nth`, `last`) are copied from `sources/builtin.jq` into the prelude, so satisfied consumers stop pulling.
+- **BLT-007**: `tostring`, `tojson`, `tonumber`, `toboolean` and `fromjson` are implemented. Serialization is iterative, prints NaN as `null`, clamps infinities, and marks values past depth 10000. Parsing is iterative and reports jq-form errors.
+- **BLT-001**: `type`, `length`, `utf8bytelength`, `keys`, `keys_unsorted`, `has` and `contains` are implemented. `in` and `inside` are prelude definitions. Containment runs on an explicit stack and raises past depth 10000.
+- **Stale tests updated**: Seven existing tests asserted that `label` or `?//` still fail to compile. I changed those examples to still-unimplemented programs (`path(.)`, `input`) or to behavior assertions. These are not declared acceptance criteria. Please check that this change is acceptable.
+- **`sources/` is unchanged** (`git diff` is empty for it).
+
+Checks I ran:
+- `pytest -q`: 1046 passed. The baseline was 903 passed before these changes.
+- The nine declared acceptance criteria from the four specs, transcribed verbatim and run from the application root: all PASS.
+- Scoped conformance, `--list` then `--select`:
+  - Limiting selector: 31 cases, 31 pass, 0 fail, 0 error.
+  - Inspection selector: 13 cases, 13 pass, 0 fail, 0 error.
+  - Destructuring selector `\?//`: 17 pass, 0 fail, 0 error. The story selector was not in the prompt, so this is my approximation.
+  - Conversion selector `tostring|tonumber|tojson|fromjson|toboolean`: 10 pass, 15 fail. All 15 fail on features outside this block: `JOIN`, `builtins`, `have_decnum`, `abs`, `unique`, `isnan`, assignment, and `range`.
+- Not run: the full `sources/full_test.sh`. This block is not the terminal story, so I did not run the unscoped entry point.
+
+BLOCKERS:
+- None.

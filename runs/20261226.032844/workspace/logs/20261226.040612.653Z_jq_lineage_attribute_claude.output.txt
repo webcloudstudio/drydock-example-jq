@@ -1,0 +1,261 @@
+<requirement name="map-over-elements" stories="GEN-001,GEN-002,BLT-002,FUNC-003">
+def map(f): [.[] | f];
+</requirement>
+<requirement name="select-by-condition" stories="FLOW-001">
+def select(f): if f then . else empty end;
+</requirement>
+<requirement name="sort-group-unique-extrema-by-key" stories="BLT-003">
+def sort_by(f): _sort_by_impl(map([f]));
+def group_by(f): _group_by_impl(map([f]));
+def unique_by(f): _unique_by_impl(map([f]));
+def max_by(f): _max_by_impl(map([f]));
+def min_by(f): _min_by_impl(map([f]));
+</requirement>
+<requirement name="raise-catchable-error" stories="FLOW-002">
+def error(msg): msg|error;
+</requirement>
+<requirement name="halt-with-error-status" stories="BLT-012">
+def halt_error: halt_error(5);
+</requirement>
+<requirement name="sum-stream-with-add" stories="BLT-002,FLOW-003,GEN-003">
+def add(f): reduce f as $x (null; . + $x);
+def add: add(.[]);
+</requirement>
+<requirement name="delete-by-path" stories="PATH-002">
+def del(f): delpaths([path(f)]);
+</requirement>
+<requirement name="absolute-value" stories="BLT-009,GEN-003,GEN-004">
+def abs: if . < 0 then - . else . end;
+</requirement>
+<requirement name="update-paths-in-place" stories="PATH-003,PATH-001,FLOW-004">
+def _assign(paths; $value): reduce path(paths) as $p (.; setpath($p; $value));
+def map_values(f): .[] |= f;
+</requirement>
+<requirement name="recurse-descendants" stories="FLOW-005,FUNC-003,PATH-001">
+# recurse
+def recurse(f): def r: ., (f | r); r;
+def recurse(f; cond): def r: ., (f | select(cond) | r); r;
+def recurse: recurse(.[]?);
+</requirement>
+<requirement name="enumerate-paths" stories="PATH-001">
+def paths: path(recurse)|select(length > 0);
+def paths(node_filter): path(recurse|select(node_filter))|select(length > 0);
+</requirement>
+<requirement name="entry-conversion" stories="BLT-002">
+def to_entries: [keys_unsorted[] as $k | {key: $k, value: .[$k]}];
+def from_entries: map({ (.key // .Key // .name // .Name):
+  if has("value") then .value else .Value end }) | add // {};
+def with_entries(f): to_entries | map(f) | from_entries;
+</requirement>
+<requirement name="reverse-arrays" stories="BLT-004">
+def reverse: [.[length - 1 - range(0;length)]];
+</requirement>
+<requirement name="index-search" stories="BLT-005,BLT-001">
+def indices($i): if type == "array" and ($i|type) == "array" then .[$i]
+  elif type == "array" then .[[$i]]
+  elif type == "string" and ($i|type) == "string" then _strindices($i)
+  else .[$i] end;
+def index($i):   indices($i) | .[0];       # TODO: optimize
+def rindex($i):  indices($i) | .[-1:][0];  # TODO: optimize
+</requirement>
+<requirement name="numeric-predicates" stories="BLT-009,GEN-004">
+def isfinite: type == "number" and (isinfinite | not);
+def normals: select(isnormal);
+def finites: select(isfinite);
+</requirement>
+<requirement name="type-selectors" stories="BLT-002">
+def arrays: select(type == "array");
+def objects: select(type == "object");
+def iterables: select(type|. == "array" or . == "object");
+def booleans: select(type == "boolean");
+def numbers: select(type == "number");
+def strings: select(type == "string");
+def nulls: select(. == null);
+def values: select(. != null);
+def scalars: select(type|. != "array" and . != "object");
+</requirement>
+<requirement name="join-strings" stories="BLT-005">
+def join($x): reduce .[] as $i (null;
+            (if .==null then "" else .+$x end) +
+            ($i | if type=="boolean" or type=="number" then tostring else .//"" end)
+        ) // "";
+</requirement>
+<requirement name="flatten-arrays" stories="BLT-004">
+def _flatten($x): reduce .[] as $i ([]; if $i | type == "array" and $x != 0 then . + ($i | _flatten($x-1)) else . + [$i] end);
+def flatten($x): if $x < 0 then error("flatten depth must not be negative") else _flatten($x) end;
+def flatten: _flatten(-1);
+</requirement>
+<requirement name="range-one-argument" stories="FLOW-005">
+def range($x): range(0;$x);
+</requirement>
+<requirement name="iso-date-conversion" stories="BLT-010">
+def fromdateiso8601: strptime("%Y-%m-%dT%H:%M:%SZ")|mktime;
+def todateiso8601: strftime("%Y-%m-%dT%H:%M:%SZ");
+def fromdate: fromdateiso8601;
+def todate: todateiso8601;
+</requirement>
+<requirement name="trim-prefix-and-suffix" stories="BLT-005,GEN-005">
+def ltrimstr($left): if startswith($left) then .[$left | length:] end;
+def rtrimstr($right): if endswith($right) then .[:length - ($right | length)] end;
+def trimstr($val): ltrimstr($val) | rtrimstr($val);
+</requirement>
+<requirement name="regex-match-test-capture-scan" stories="BLT-006,FUNC-001">
+def match(re; mode): _match_impl(re; mode; false)|.[];
+def test(re; mode): _match_impl(re; mode; true);
+def capture(re; mods): match(re; mods) | reduce ( .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair ({}; . + $pair);
+def scan($re; $flags):
+  match($re; "g" + $flags)
+    | if (.captures|length > 0)
+      then [ .captures | .[] | .string ]
+      else .string
+      end;
+</requirement>
+<requirement name="regex-split-and-substitute" stories="BLT-006,FUNC-001,GEN-005">
+# splits/1 produces a stream; split/1 is retained for backward compatibility.
+def splits($re; $flags):
+  .[foreach (match($re; $flags+"g"), null) as {$offset, $length}
+      (null; {start: .next, end: $offset, next: ($offset+$length)})];
+# split emits an array for backward compatibility
+def split($re; $flags): [ splits($re; $flags) ];
+# If s contains capture variables, then create a capture object and pipe it to s, bearing
+# in mind that s could be a stream
+def sub($re; s; $flags):
+   . as $in
+   | (reduce match($re; $flags) as $edit
+        ({result: [], previous: 0};
+            $in[ .previous: ($edit | .offset) ] as $gap
+</requirement>
+<requirement name="while-until-loops" stories="FLOW-005">
+def while(cond; update):
+     def _while:
+         if cond then ., (update | _while) else empty end;
+     _while;
+def until(cond; next):
+     def _until:
+         if cond then . else (next|_until) end;
+     _until;
+def repeat(exp):
+     def _repeat:
+         exp, _repeat;
+     _repeat;
+</requirement>
+<requirement name="range-with-step" stories="FLOW-005">
+# range/3, with a `by` expression argument
+def range($init; $upto; $by):
+    if $by > 0 then $init|while(. < $upto; . + $by)
+  elif $by < 0 then $init|while(. > $upto; . + $by)
+  else empty end;
+</requirement>
+<requirement name="limit-and-skip-generators" stories="FLOW-004">
+# generic iterator/generator
+def limit($n; expr):
+  if $n > 0 then label $out | foreach expr as $item ($n; . - 1; $item, if . <= 0 then break $out else empty end)
+  elif $n == 0 then empty
+  else error("limit doesn't support negative count") end;
+def skip($n; expr):
+  if $n > 0 then foreach expr as $item ($n; . - 1; if . < 0 then $item else empty end)
+  elif $n == 0 then expr
+  else error("skip doesn't support negative count") end;
+def first(g): label $out | g | ., break $out;
+def isempty(g): first((g|false), true);
+def all(generator; condition): isempty(generator|condition and empty);
+def any(generator; condition): isempty(generator|condition or empty)|not;
+def nth($n; g):
+  if $n < 0 then error("nth doesn't support negative indices")
+  else first(skip($n; g)) end;
+</requirement>
+<requirement name="array-first-last-nth" stories="GEN-001">
+def first: .[0];
+def last: .[-1];
+def nth($n): .[$n];
+</requirement>
+<requirement name="combinations" stories="BLT-004">
+def combinations:
+    if length == 0 then [] else
+        .[0][] as $x
+          | (.[1:] | combinations) as $y
+          | [$x] + $y
+    end;
+def combinations(n):
+    . as $dot
+      | [range(n) | $dot]
+      | combinations;
+</requirement>
+<requirement name="transpose-matrix" stories="BLT-004">
+# transpose a possibly jagged matrix, quickly;
+# rows are padded with nulls so the result is always rectangular.
+def transpose: [range(0; map(length)|max // 0) as $i | [.[][$i]]];
+</requirement>
+<requirement name="membership-and-containment" stories="BLT-001">
+def in(xs): . as $x | xs | has($x);
+def inside(xs): . as $x | xs | contains($x);
+</requirement>
+<requirement name="read-inputs-until-end" stories="BLT-012,FLOW-002">
+def inputs: try repeat(input) catch if .=="break" then empty else error end;
+</requirement>
+<requirement name="ascii-case-conversion" stories="BLT-005">
+# like ruby's downcase - only characters A to Z are affected
+def ascii_downcase:
+  explode | map( if 65 <= . and . <= 90 then . + 32  else . end) | implode;
+# like ruby's upcase - only characters a to z are affected
+def ascii_upcase:
+  explode | map( if 97 <= . and . <= 122 then . - 32  else . end) | implode;
+</requirement>
+<requirement name="streaming-paths-events" stories="PATH-001">
+# Streaming utilities
+def truncate_stream(stream):
+  . as $n | null | stream | . as $input | if (.[0]|length) > $n then setpath([0];$input[0][$n:]) else empty end;
+def fromstream(i): {x: null, e: false} as $init |
+def tostream:
+  path(def r: (.[]?|r), .; r) as $p |
+  getpath($p) |
+  reduce path(.[]?) as $q ([$p, .]; [$p+$q]);
+</requirement>
+<requirement name="walk-composite-values" stories="BLT-011">
+# Apply f to composite entities recursively, and to atoms
+def walk(f):
+  def w:
+    if type == "object"
+    then map_values(w)
+    elif type == "array" then map(w)
+    else .
+    end
+    | f;
+  w;
+</requirement>
+<requirement name="pick-projection" stories="PATH-002">
+# pathexps could be a stream of dot-paths
+def pick(pathexps):
+  . as $in
+  | reduce path(pathexps) as $a (null;
+      setpath($a; $in|getpath($a)) );
+</requirement>
+<requirement name="debug-output-grouping" stories="BLT-012">
+# ensure the output of debug(m1,m2) is kept together:
+def debug(msgs): (msgs | debug | empty), .;
+</requirement>
+<requirement name="sql-style-operators" stories="BLT-011">
+# SQL-ish operators here:
+def INDEX(stream; idx_expr):
+  reduce stream as $row ({}; .[$row|idx_expr|tostring] = $row);
+def INDEX(idx_expr): INDEX(.[]; idx_expr);
+def JOIN($idx; idx_expr):
+  [.[] | [., $idx[idx_expr]]];
+def JOIN($idx; stream; idx_expr):
+  stream | [., $idx[idx_expr]];
+def JOIN($idx; stream; idx_expr; join_expr):
+  stream | [., $idx[idx_expr]] | join_expr;
+def IN(s): any(s == .; .);
+def IN(src; s): any(src == s; .);
+</requirement>
+<unattached story="foundation"/>
+<unattached story="LANG-001"/>
+<unattached story="LANG-002"/>
+<unattached story="LANG-003"/>
+<unattached story="LANG-004"/>
+<unattached story="BLT-007"/>
+<unattached story="BLT-008"/>
+<unattached story="FUNC-002"/>
+<unattached story="FUNC-004"/>
+<unattached story="SHIP-001"/>
+<unattached story="SHIP-002"/>

@@ -1,0 +1,606 @@
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Evaluation model",
+    "description": "Filters are generators, and the corpus exercises structures 10000 levels deep, so the execution model has to be fixed before any feature is built.",
+    "options": [
+      {
+        "value": "generators",
+        "label": "Compiled closures returning Python generators, run on a large-stack thread, with iterative loops and deep-value traversal"
+      },
+      {
+        "value": "vm",
+        "label": "Explicit-stack backtracking virtual machine modeled on jq bytecode"
+      }
+    ],
+    "system_choice": "generators"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Interpreter selection for the root executable",
+    "description": "The Technology Stack foundation selects .venv, while Compass requires a standalone program with no installation. The product has no runtime dependencies. The package is named jqlang/ so it does not collide with the jq file.",
+    "options": [
+      {
+        "value": "prefer-venv",
+        "label": "Use .venv/bin/python when present, otherwise run on the invoking python3"
+      },
+      {
+        "value": "require-venv",
+        "label": "Stop with a diagnostic when .venv is missing"
+      }
+    ],
+    "system_choice": "prefer-venv"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Foundation scope",
+    "description": "Compass requires the first story to deliver behavior a selected case exercises, and the first builder of the stack must be foundational.",
+    "options": [
+      {
+        "value": "identity-foundation",
+        "label": "A foundation story delivers the identity filter; LANG-001 adds the parser, literals and the I/O contract"
+      },
+      {
+        "value": "merged",
+        "label": "Merge scaffolding into LANG-001"
+      }
+    ],
+    "system_choice": "identity-foundation"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Functions.md",
+    "story": "FUNC-003",
+    "status": "recommended",
+    "archived": false,
+    "title": "How builtins are implemented",
+    "description": "Some builtins are defined in jq by the reference source. Paths, assignment and long loops need native handling.",
+    "options": [
+      {
+        "value": "hybrid",
+        "label": "A jq-source prelude for builtin.jq definitions, native Python for paths, assignment, loops and primitives"
+      },
+      {
+        "value": "native",
+        "label": "All builtins in Python"
+      }
+    ],
+    "system_choice": "hybrid"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-Cli.md",
+    "story": "LANG-001",
+    "status": "recommended",
+    "archived": false,
+    "title": "Exit status for malformed input and usage errors",
+    "description": "The sources define statuses 0, 3 and 5 for programs but do not state one for bad stdin or bad command lines.",
+    "options": [
+      {
+        "value": "5-and-2",
+        "label": "Malformed stdin exits 5; missing program or unsupported option exits 2"
+      },
+      {
+        "value": "all-2",
+        "label": "Both exit 2"
+      }
+    ],
+    "system_choice": "5-and-2"
+  },
+  {
+    "id": "Q-006",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Math.md",
+    "story": "BLT-009",
+    "status": "recommended",
+    "archived": false,
+    "title": "Numeric precision",
+    "description": "The instructions direct have_decnum to be false, while some cases expect unmodified large literals on output.",
+    "options": [
+      {
+        "value": "double-keep-literal",
+        "label": "Compute with doubles and keep original literal text only for unmodified stdout values"
+      },
+      {
+        "value": "decimal",
+        "label": "Full decimal arithmetic and have_decnum true"
+      }
+    ],
+    "system_choice": "double-keep-literal"
+  },
+  {
+    "id": "Q-007",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Regex.md",
+    "story": "BLT-006",
+    "status": "recommended",
+    "archived": false,
+    "title": "Regular expression engine",
+    "description": "jq uses Oniguruma, but only the standard library is allowed.",
+    "options": [
+      {
+        "value": "re-translate",
+        "label": "Translate supported syntax to Python re and raise for what cannot be reproduced, including flag l"
+      },
+      {
+        "value": "own-engine",
+        "label": "Write a custom regular expression engine"
+      }
+    ],
+    "system_choice": "re-translate"
+  },
+  {
+    "id": "Q-008",
+    "type": "choice",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-ModuleGrammar.md",
+    "story": "LANG-004",
+    "status": "recommended",
+    "archived": false,
+    "title": "Valid import and include directives",
+    "description": "Module loading is excluded, so a well-formed directive needs a defined outcome.",
+    "options": [
+      {
+        "value": "compile-error",
+        "label": "Exit 3 without reading the filesystem"
+      },
+      {
+        "value": "ignore",
+        "label": "Ignore the directive"
+      }
+    ],
+    "system_choice": "compile-error"
+  },
+  {
+    "id": "Q-009",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-Io.md",
+    "story": "BLT-012",
+    "status": "recommended",
+    "archived": false,
+    "title": "Environment-dependent builtins",
+    "description": "Several builtins have no defined value for this stdin-only interface.",
+    "options": [],
+    "system_choice": "input_filename yields null, input_line_number yields the line of the current input, $JQ_BUILD_CONFIGURATION is an empty string, modulemeta raises, and unavailable math functions raise."
+  },
+  {
+    "id": "build-architecture.md-continuing-after-a-run-time-error",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Continuing after a run-time error",
+    "description": "A JqError on one input is reported to stderr, status 5 is recorded, and the following inputs still run, as jq does. Only malformed input stops the run. Is continuing the intended behaviour?",
+    "options": [],
+    "system_choice": "A JqError on one input is reported to stderr, status 5 is recorded, and the following inputs still run, as jq does. Only malformed input stops the run. Is continuing the intended behaviour?"
+  },
+  {
+    "id": "build-architecture.md-describe-truncation-budget",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "describe truncation budget",
+    "description": "For strings, arrays and objects the dump keeps a 25-byte whole-character prefix, then '...' and the closing delimiter, for a total of 29 bytes. Scalars are cut to 29 bytes with no ellipsis. Integers beyond 2**53 are formatted from float digits.",
+    "options": [],
+    "system_choice": "For strings, arrays and objects the dump keeps a 25-byte whole-character prefix, then '...' and the closing delimiter, for a total of 29 bytes. Scalars are cut to 29 bytes with no ellipsis. Integers beyond 2**53 are formatted from float digits."
+  },
+  {
+    "id": "build-architecture.md-exit-status-for-usage-errors",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Exit status for usage errors",
+    "description": "The contract table lists only 0, 3 and 5. A missing program or an unsupported option exits 2, following jq's usage convention. Is 2 acceptable, or should usage errors map to 3?",
+    "options": [],
+    "system_choice": "The contract table lists only 0, 3 and 5. A missing program or an unsupported option exits 2, following jq's usage convention. Is 2 acceptable, or should usage errors map to 3?"
+  },
+  {
+    "id": "build-architecture.md-normalising-non-json-number-literals",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Normalising non-JSON number literals",
+    "description": "Literals are normalised with the same digits: '.5' gives '0.5', '1.' gives '1.0', '007' gives '7', and exponents are kept. Is this the intended reading of 'without changing its digits'?",
+    "options": [],
+    "system_choice": "Literals are normalised with the same digits: '.5' gives '0.5', '1.' gives '1.0', '007' gives '7', and exponents are kept. Is this the intended reading of 'without changing its digits'?"
+  },
+  {
+    "id": "build-feature-arithmetic.md-empty-string-repeated-by-a-negative-count",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Arithmetic.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Empty string repeated by a negative count",
+    "description": "The spec says an empty string yields \"\" for any count, and also that a negative or NaN count yields null. I checked the negative/NaN null rule first, so \"\" * -1 yields null. Is the empty-string rule meant to take precedence?",
+    "options": [],
+    "system_choice": "The spec says an empty string yields \"\" for any count, and also that a negative or NaN count yields null. I checked the negative/NaN null rule first, so \"\" * -1 yields null. Is the empty-string rule meant to take precedence?"
+  },
+  {
+    "id": "build-feature-bindings.md-parser-check-on-comma-separated-computed-object-keys",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Bindings.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Parser check on comma-separated computed object keys",
+    "description": "The parser rejected {(\"a\",\"b\"): $v} at compile time because the whole comma expression was treated as one constant non-string key. The check now applies to each alternative. This is required by the spec's bindings-patterns acceptance block. A single constant non-string key such as {(1): $v} is still a compile error, as before.",
+    "options": [],
+    "system_choice": "The parser rejected {(\"a\",\"b\"): $v} at compile time because the whole comma expression was treated as one constant non-string key. The check now applies to each alternative. This is required by the spec's bindings-patterns acceptance block. A single constant non-string key such as {(1): $v} is still a compile error, as before."
+  },
+  {
+    "id": "build-feature-cli.md-comment-state-handling",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Cli.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Comment state handling",
+    "description": "Comments are scanned inline by the lexer rather than pushed onto the state stack the spec describes. Observable behaviour (backslash-continued and even-backslash comments, comments inside interpolation) matches lexer.l. Is that acceptable?",
+    "options": [],
+    "system_choice": "Comments are scanned inline by the lexer rather than pushed onto the state stack the spec describes. Observable behaviour (backslash-continued and even-backslash comments, comments inside interpolation) matches lexer.l. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-cli.md-empty-program",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Cli.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Empty program",
+    "description": "An empty or whitespace-only program compiles to the identity filter, because the grammar's TopLevel accepts an empty FuncDefs and jq treats an empty program as '.'. Is that acceptable, or should it be a compile error?",
+    "options": [],
+    "system_choice": "An empty or whitespace-only program compiles to the identity filter, because the grammar's TopLevel accepts an empty FuncDefs and jq treats an empty program as '.'. Is that acceptable, or should it be a compile error?"
+  },
+  {
+    "id": "build-feature-comparison.md-depth-convention-for-the-10000-level-limit",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Comparison.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Depth convention for the 10000-level limit",
+    "description": "The top-level value is depth 0 and a container more than 10000 levels below it raises. The alternative was to count the top container as level 1, which would allow at most 10000 containers in total. I used the convention the earlier merge limit already applies (MAX_MERGE_DEPTH), so 10001 containers compare and the corpus's range(10001) build raises. Is that acceptable, or should the limit count the top container as level 1?",
+    "options": [],
+    "system_choice": "The top-level value is depth 0 and a container more than 10000 levels below it raises. The alternative was to count the top container as level 1, which would allow at most 10000 containers in total. I used the convention the earlier merge limit already applies (MAX_MERGE_DEPTH), so 10001 containers compare and the corpus's range(10001) build raises. Is that acceptable, or should the limit count the top container as level 1?"
+  },
+  {
+    "id": "build-feature-comparison.md-nan-ordering-against-nan",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Comparison.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "NaN ordering against NaN",
+    "description": "NaN orders before every number and compare(NaN, NaN) returns -1, so NaN < NaN is true, as jq's implementation does. Equality is false for NaN in all cases.",
+    "options": [],
+    "system_choice": "NaN orders before every number and compare(NaN, NaN) returns -1, so NaN < NaN is true, as jq's implementation does. Equality is false for NaN in all cases."
+  },
+  {
+    "id": "build-feature-conditionals.md-existing-tests-that-used-now-valid-programs-as-unevaluated-examples",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conditionals.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Existing tests that used now-valid programs as unevaluated examples",
+    "description": "Seven project tests pinned `1 // 2` and `if . then 1 end` as compile errors from an earlier block. I replaced those examples with still-unimplemented forms (`label $out | 1`, `reduce . as $x (0; $x)`) and kept the tests' intent. Is that acceptable?",
+    "options": [],
+    "system_choice": "Seven project tests pinned `1 // 2` and `if . then 1 end` as compile errors from an earlier block. I replaced those examples with still-unimplemented forms (`label $out | 1`, `reduce . as $x (0; $x)`) and kept the tests' intent. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-conversions.md-fromjson-error-column",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conversions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "fromjson error column",
+    "description": "The column is the 1-based position of the delimiter that ends the offending token, or the character count at end of text. Both spec examples match this rule. I have not checked it against jq for every error shape.",
+    "options": [],
+    "system_choice": "The column is the 1-based position of the delimiter that ends the offending token, or the character count at end of text. Both spec examples match this rule. I have not checked it against jq for every error shape."
+  },
+  {
+    "id": "build-feature-conversions.md-tonumber-accepted-forms",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Conversions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "tonumber accepted forms",
+    "description": "tonumber accepts an optional sign, digits with an optional fraction, and an optional exponent. It rejects nan and inf because the spec does not list them. Is that acceptable?",
+    "options": [],
+    "system_choice": "tonumber accepts an optional sign, digits with an optional fraction, and an optional exponent. It rejects nan and inf because the spec does not list them. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-dates.md-raw-fields-for-broken-down-arrays-and-epoch-range",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Dates.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Raw fields for broken-down arrays and epoch range",
+    "description": "strftime and strflocaltime show the array's year, month, day, hour, minute and second as given, as C strftime does for a struct tm. So [2015] formats as 2015-01-00. Weekday and yearday come from the normalised date. Epochs beyond 2**53 seconds raise 'date value is out of range'.",
+    "options": [],
+    "system_choice": "strftime and strflocaltime show the array's year, month, day, hour, minute and second as given, as C strftime does for a struct tm. So [2015] formats as 2015-01-00. Weekday and yearday come from the normalised date. Epochs beyond 2**53 seconds raise 'date value is out of range'."
+  },
+  {
+    "id": "build-feature-deletion.md-slice-paths-with-descendants-that-overlap-other-deletions-or-slices",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Deletion.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Slice paths with descendants that overlap other deletions or slices",
+    "description": "Options: merge overlapping pieces, or reject them. I reject with a runtime error (exit 5) when a slice carrying further path keys overlaps another deletion, another descendant slice, or an element that also has descendants. Identical slice ranges with descendants merge into one subarray. Is that acceptable, or should jq's sequential overlap behavior be reproduced on replan?",
+    "options": [],
+    "system_choice": "Options: merge overlapping pieces, or reject them. I reject with a runtime error (exit 5) when a slice carrying further path keys overlaps another deletion, another descendant slice, or an element that also has descendants. Identical slice ranges with descendants merge into one subarray. Is that acceptable, or should jq's sequential overlap behavior be reproduced on replan?"
+  },
+  {
+    "id": "build-feature-errors.md-exit-status-for-an-uncaught-error(null)",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Errors.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Exit status for an uncaught error(null)",
+    "description": "An uncaught error whose value is null prints no diagnostic and ends that input, but the run still exits 5. The spec only waives the diagnostic for this case. If the intent is exit 0, it is a one-line change in cli.py.",
+    "options": [],
+    "system_choice": "An uncaught error whose value is null prints no diagnostic and ends that input, but the run still exits 5. The spec only waives the diagnostic for this case. If the intent is exit 0, it is a one-line change in cli.py."
+  },
+  {
+    "id": "build-feature-folds.md-?//-alternatives-on-reduce-and-foreach",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Folds.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "?// alternatives on reduce and foreach",
+    "description": "Implemented ?// for reduce and foreach through a shared alternatives helper, since the spec requires it for folds. Plain 'as' bindings still reject ?// because tests/test_bindings_func001.py pins that deferral from FEATURE-Bindings. Is it acceptable to keep 'as' deferred, or should ?// be enabled for 'as' too (which would mean changing that pinned test)?",
+    "options": [],
+    "system_choice": "Implemented ?// for reduce and foreach through a shared alternatives helper, since the spec requires it for folds. Plain 'as' bindings still reject ?// because tests/test_bindings_func001.py pins that deferral from FEATURE-Bindings. Is it acceptable to keep 'as' deferred, or should ?// be enabled for 'as' too (which would mean changing that pinned test)?"
+  },
+  {
+    "id": "build-feature-inspection.md-contains-on-top-level-true-versus-false",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Inspection.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "contains on top-level true versus false",
+    "description": "Top-level true and false are different kinds, so contains raises, mirroring jq's kind check. The spec only says different types raise. Should booleans instead compare as one kind?",
+    "options": [],
+    "system_choice": "Top-level true and false are different kinds, so contains raises, mirroring jq's kind check. The spec only says different types raise. Should booleans instead compare as one kind?"
+  },
+  {
+    "id": "build-feature-io.md-halt_error-with-a-nan-or-infinite-code",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Io.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "halt_error with a NaN or infinite code",
+    "description": "Treated as a runtime error (exit 5) rather than an exit status, because no integer status exists for it. Is that acceptable?",
+    "options": [],
+    "system_choice": "Treated as a runtime error (exit 5) rather than an exit status, because no integer status exists for it. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-io.md-input_line_number-counting",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Io.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "input_line_number counting",
+    "description": "The line is the count of newlines consumed through the whitespace after the value, which is what the AC expects (1,2,3,4 for '1\\n2\\n3\\n4\\n'). A final value with no trailing newline therefore reports one line fewer. Is that acceptable?",
+    "options": [],
+    "system_choice": "The line is the count of newlines consumed through the whitespace after the value, which is what the AC expects (1,2,3,4 for '1\\n2\\n3\\n4\\n'). A final value with no trailing newline therefore reports one line fewer. Is that acceptable?"
+  },
+  {
+    "id": "build-feature-limiting.md-last(g)-and-its-definition-source",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Limiting.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "last(g) and its definition source",
+    "description": "last(g) yields nothing when g is empty, as the spec requires. last/1 is not in sources/builtin.jq, so I added it to the prelude beside the copied definitions.",
+    "options": [],
+    "system_choice": "last(g) yields nothing when g is empty, as the spec requires. last/1 is not in sources/builtin.jq, so I added it to the prelude beside the copied definitions."
+  },
+  {
+    "id": "build-feature-loops.md-range-bounds-and-nan",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Loops.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "range bounds and NaN",
+    "description": "range/2 and range/3 compare with plain numeric comparisons, so a NaN bound yields nothing and cannot loop forever. A non-number bound raises 'Range bounds must be numeric'. The spec did not say either case.",
+    "options": [],
+    "system_choice": "range/2 and range/3 compare with plain numeric comparisons, so a NaN bound yields nothing and cannot loop forever. A non-number bound raises 'Range bounds must be numeric'. The spec did not say either case."
+  },
+  {
+    "id": "build-feature-math.md-truncated-describe-dumps-for-numbers",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Math.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Truncated describe dumps for numbers",
+    "description": "Truncated numeric dumps in error messages now end with the ellipsis, as the corpus case jq.test:2014 expects (12345678901234568000000000...). I changed the existing describe test to match. Is that the intended form?",
+    "options": [],
+    "system_choice": "Truncated numeric dumps in error messages now end with the ellipsis, as the corpus case jq.test:2014 expects (12345678901234568000000000...). I changed the existing describe test to match. Is that the intended form?"
+  },
+  {
+    "id": "build-feature-paths.md-path-tracking-through-folds-and-bindings",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Paths.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Path tracking through folds and bindings",
+    "description": "Binding sources (EXPR as $x) stay value-mode, per the spec. reduce and foreach sources run in path mode, and a fold's plain $name variable keeps its item's path. That is what lets limit, first and similar builtins work as path expressions. Destructuring patterns in folds have no tracked path.",
+    "options": [],
+    "system_choice": "Binding sources (EXPR as $x) stay value-mode, per the spec. reduce and foreach sources run in path mode, and a fold's plain $name variable keeps its item's path. That is what lets limit, first and similar builtins work as path expressions. Destructuring patterns in folds have no tracked path."
+  },
+  {
+    "id": "build-feature-regex.md-default-^-and-$-anchoring",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-Regex.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Default ^ and $ anchoring",
+    "description": "The spec defines flag s (^ only at start) but not the default. I followed Oniguruma: with no s flag, ^ and $ match at line boundaries (re.MULTILINE). With s, ^ matches only at the start. Is that acceptable, or should the default be single-line?",
+    "options": [],
+    "system_choice": "The spec defines flag s (^ only at start) but not the default. I followed Oniguruma: with no s flag, ^ and $ match at line boundaries (re.MULTILINE). With s, ^ matches only at the start. Is that acceptable, or should the default be single-line?"
+  },
+  {
+    "id": "build-feature-sorting.md-bsearch-with-duplicates",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Sorting.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "bsearch with duplicates",
+    "description": "bsearch uses a standard binary search, so with duplicate elements it returns some matching index, not necessarily the first. The spec allows any index.",
+    "options": [],
+    "system_choice": "bsearch uses a standard binary search, so with duplicate elements it returns some matching index, not necessarily the first. The spec allows any index."
+  },
+  {
+    "id": "build-feature-strings.md-unknown-format-on-a-string-with-no-interpolation",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-Strings.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Unknown format on a string with no interpolation",
+    "description": "A string with no interpolation ignores its format prefix and yields the literal, so @foo \"abc\" yields \"abc\". Formats are validated only when interpolation needs them. Real jq rejects an unknown format name, which is a later-story concern.",
+    "options": [],
+    "system_choice": "A string with no interpolation ignores its format prefix and yields the literal, so @foo \"abc\" yields \"abc\". Formats are validated only when interpolation needs them. Real jq rejects an unknown format name, which is a later-story concern."
+  },
+  {
+    "id": "build-feature-syntaxerrors.md-empty-program-and-definitions-only-program",
+    "type": "text",
+    "severity": "material",
+    "origin": "build",
+    "blueprint": "FEATURE-SyntaxErrors.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Empty program and definitions-only program",
+    "description": "The block-2 parser returned identity for an empty program and for a program holding only definitions. FEATURE-SyntaxErrors lists both as compile errors, and its acceptance criterion requires exit 3 for the empty program. I changed parse_program to raise CompileError and updated the two block-2 tests that asserted identity. If identity for an empty program is wanted for real jq compatibility, the spec and the syntax-rejections criterion must change together. Is the spec's behaviour acceptable, or should this change on replan?",
+    "options": [],
+    "system_choice": "The block-2 parser returned identity for an empty program and for a program holding only definitions. FEATURE-SyntaxErrors lists both as compile errors, and its acceptance criterion requires exit 3 for the empty program. I changed parse_program to raise CompileError and updated the two block-2 tests that asserted identity. If identity for an empty program is wanted for real jq compatibility, the spec and the syntax-rejections criterion must change together. Is the spec's behaviour acceptable, or should this change on replan?"
+  },
+  {
+    "id": "diagnose-blueprint/feature-functions-correct-the--functions-corpus--expected-value-for--def-f--x-",
+    "type": "text",
+    "severity": "material",
+    "origin": "diagnose",
+    "blueprint": "blueprint/FEATURE-Functions.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Applied without review: Correct the `functions-corpus` expected value for `def f($x): [x, $x]; [f(1, 2)]`",
+    "description": "drydock diagnose --apply changed blueprint/FEATURE-Functions.md. The expected value contradicts the value-parameter semantics in Behavior (Parameters, line 33), so the mismatch at `e7dba19b-8421-55cf-8607-9f3eccd4db32.py:38` is a spec defect. Report: /home/barlo/projects/drydock/uat/jq/runs/20261226.032844/workspace/targets/jq/DIAGNOSE_20261226.050001.370Z.md",
+    "options": [],
+    "system_choice": "apply"
+  }
+]

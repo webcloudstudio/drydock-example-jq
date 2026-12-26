@@ -1,0 +1,31 @@
+### Root Cause
+
+Stage BUILD failed at block-18, story SHIP-002, on acceptance criterion `eb8acfdd-7220-54f2-b982-ebd6aa050081` in `blueprint/VERIFICATION.md`. The recorded text is `536/537 passed (1 failed)` and `AssertionError: 1`. The completed interpreter fails one of the 537 supplied conformance cases, so `sh sources/full_test.sh` exits 1. The failing case and its line in the product are not recoverable from the run's own record: the scorer output is truncated in the transcript, and `evidence/block-18.md` is not in the job block. The three repair attempts each changed the application, yet the score stayed at 536 (`change=+0`), so none of them altered the behavior that fails. This is a product defect, and no amendable file can correct a product case without weakening the acceptance check, which the guardrails forbid.
+
+### Details
+
+- `blueprint/VERIFICATION.md:53-69`: the `full-conformance` criterion runs the scorer and asserts `result.returncode == 0` at line 68.
+- `blueprint/VERIFICATION.md:25`: the scorer must exit 0 with zero failures and zero errors, and the skipped cases must be exactly those in `sources/exclusions.txt`.
+- `blueprint/VERIFICATION.md:49`: the scorer exit status is the sole acceptance verdict, so a single failing case stops the story.
+- Build log `…050001.659Z`, block-18 call 1: `eb8acfdd-…` is `FAIL cases=536/537 passed`.
+- Build log `…050001.659Z`, block-18 call 3: `FAIL cases=536/537 passed change=+0`, followed by `STOP: no acceptance improvement in 2 consecutive repair attempts`.
+- Build log `…050001.659Z`, failure block: the report says `536 passed, 0 failed` on one line and `(1 failed)` on another. The `1 failed` count is the operative one here; the contradiction is a reporting inconsistency.
+- Build log `…050001.659Z`, failure block: `assertion: assert result.returncode == 0, result.returncode → AssertionError: 1`, raised at `eb8acfdd-…py:11`.
+- Build log `…050001.659Z`, failure block: `… (14 more lines truncated)`, so the failing case's name is absent from the record.
+- Failure class: `VERIFICATION.md [full-conformance]: mismatch`, so the product answered and was wrong. The criterion is not `refused`, and it is not eligible for a move.
+- Story build order: SHIP-002 is the only story `closed/failed`. It is the terminal block and depends on every other story.
+- The agent's blocker note reports an earlier timeout that it did not reproduce, and it attributes any recurrence to host load. That timeout is not in this record, so I cannot verify it.
+
+Not a defect: the FUNC-003 failure on `e7dba19b-8421-55cf-8607-9f3eccd4db32` in the 04:59 run. Diagnose applied the `FEATURE-Functions.md` correction at 05:00, the 06:45 run passed block-8, and the story build order now lists FUNC-003 as `closed/implemented`.
+
+Not a defect: `STOP: no acceptance improvement in 2 consecutive repair attempts`. This is the repair loop's stopping rule, not a product failure.
+
+Not a defect: `SCORECARD.md` is missing because SCORE never ran after BUILD failed.
+
+### Commander Feedback Requested
+
+None.
+
+### Repair Proposal
+
+None.

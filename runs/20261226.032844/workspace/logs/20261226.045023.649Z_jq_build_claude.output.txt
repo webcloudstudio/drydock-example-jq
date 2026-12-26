@@ -1,0 +1,61 @@
+I'll start by checking the build directory and the current state of the interpreter.The repo is clean and has prior blocks in place. Next I'll read the core modules the new features touch.The evaluator already handles `?` on access and rejects `try` with a handler, so the error model is partly in place. Next I'll check the syntax nodes and what the parser produces for `def`, `try`, `reduce` and `foreach`.The parser already produces `Try`, `Reduce`, `Foreach`, `Def`, `Call` and `Param` nodes. Next I'll check how errors are raised in the arithmetic and values modules, and how the existing tests are written.The parser and evaluator give me what I need. Before designing, I'll get a baseline test run and check the corpus for the edge cases the spec leaves open: `error(null)`, `?//` in folds, and whether the existing tests pin the current `?//` rejection.Baseline is green (784 passed). Two findings shape the design:
+
+- `tests/test_bindings_func001.py:191` pins `?//` as a compile error for `as`. I'll keep the same rejection for fold patterns rather than change a passing test, and flag it.
+- No corpus case covers `error(null)`, so I'll follow the spec text for it.
+
+Now I'll make the evaluator edits. First the program and compile entry points:Next, the dispatch in `_compile`: calls, `try`, folds and `def` are routed to new compile functions.Now I'll remove the `Try` branch from `_access`, since `_try` handles it now and access keeps its own optional semantics.Next I'll append the new sections: the error model, folds, functions, and the prelude loader. The prelude is compiled at import time from `jqlang/prelude.jq`.That notice came from my own `sed` import edit, not an outside change. I'll confirm the import landed, then run the existing suite and the spec's acceptance programs.Most of the new behavior checks out, but I found three things to resolve:
+
+1. **Three existing `test_literals.py` cases** pin `try 1`, `reduce ... $x` and `def f: 1; f` as compile errors. Those were placeholders for forms this block implements, so they need updating.
+2. **`functions-corpus` case `def f($x): [x, $x]; [f(1, 2)]`** expects `[[1,1],[2,1],[1,2],[2,2]]`. Under the spec's own rule (`$p` is `p as $p | body`) and jq's array construction, `[x, $x]` collects every output of `x, $x` into one array, giving `[[1,2,1],[1,2,2]]`. My output matches jq; the AC's expected value cannot be produced by any reading of the spec. I'll report it as `AC_BROKEN` rather than bend the implementation.
+3. **Uncaught `error(null)`** needs its diagnostic suppressed in the CLI.
+
+I'll make the CLI change first.Next, the test files for the three stories. Each test runs the behavior and reads back the values or the exception, following the existing test style.Two failures, both from mistakes in my test code (single quotes aren't valid jq string syntax), plus a few sloppy assertions I wrote that I'll tighten: an `or True` guard, a truncation check that tests nothing, and a control-signal test with pointless assertions.FLOW-002 passes (47 tests). Next, the fold and function test files.Three failures, all in my test expectations rather than the interpreter:
+
+- `def f($x): x; [f(1,2)]` gives `[1,2,1,2]`. The filter `x` is `1,2` evaluated for each `$x` value, so my expected `[1,2]` was wrong.
+- `def f: if . > 0 then (. - 1 | f), . else 0 end; 2 | f` gives `[0,1,2]`. The `else` branch is only taken at 0, so there is no extra 0.
+- The depth-300 recursion overflows Python's default limit of 1000 in-process. The CLI raises the limit on a large-stack thread, so this belongs on the CLI path.I also left an `or True` guard in one filter-parameter test. I'll replace it with the real expected value, then run both new files.All 903 unit tests pass. Next I'll run the spec's own acceptance programs. They are the Definition of Done, so I'll copy them verbatim into a scratch directory outside the build and run each one from the application root.The only mismatch is the `functions-corpus` case I expected. Every other spec assertion passes. Next I'll check the conformance runner against the corpus for these stories, which the protocol requires for this kind of step.Nearly all of these are features from later blocks (`Assign`, `Label`, `range`, `limit`, `path`, and so on) or the `?//` rejection. I'll filter for any failure that is not a compile-time "not defined / not implemented" message, since those would be real mismatches in this block's code.No real mismatches: every failure in the selected cases is an unimplemented builtin, `Assign`, `Label`, or `?//`. FLOW-002 also mentions a deferred corpus case that combines `map` with `try .a[] catch .`, which this block's prelude should now enable, so I'll check it directly.The deferred `map(try .a[] catch ., ...)` case produces the exact expected output. I'll tidy up with a short doc update in the evaluator, then run a narrower conformance selector and report its exact result.Now the final checks: the full unit suite, a narrow conformance selector for this block's constructs, and the spec's scoped acceptance programs again after the doc edit.RESULT: SUCCESS
+
+All three stories are implemented, but one acceptance criterion in this block cannot pass as written. The `functions-corpus` expectation for `def f($x): [x, $x]; [f(1, 2)]` is wrong, so I left the implementation at jq's behavior and did not edit the criterion.
+
+**What's in place**
+- **Errors (FLOW-002):** `error`, `error(msg)`, `try`/`catch`, `try` with no handler and `?` on any expression. A `catch` only covers errors raised while its body produces values, so a downstream error after a yielded value passes through. The optional access forms keep their FEATURE-Access rule. Uncaught errors keep earlier outputs and exit 5.
+- **Folds (FLOW-003):** `reduce` and `foreach` with multi-output init, update and extract, destructuring patterns, and pattern variables scoped to update and extract. Both loop over the source without recursion per item.
+- **Functions (FUNC-003):** `def` with lexical name/arity resolution, filter closures, value parameters, recursion and redefinition. The prelude is `jqlang/prelude.jq`, compiled at import, with `map` seeded. It works from any directory, and user definitions shadow it without changing prelude bodies.
+
+**Verification**
+- Unit suite: `python3 -m pytest -q` gives 903 passed. I added `tests/test_errors_flow002.py`, `tests/test_folds_flow003.py` and `tests/test_functions_func003.py`.
+- Spec acceptance programs: I transcribed them into `/tmp/ac`, outside the build, and ran them. `errors-corpus`, `errors-boundary`, `folds` (corpus, state and long-source) and `functions-prelude` all pass.
+- `functions-corpus`: 10 of 11 cases pass. The failing case is `def f($x): [x, $x]; [f(1, 2)]`. The criterion expects `[[1,1],[2,1],[1,2],[2,2]]`. The spec's own rule (`$p` is `p as $p | body`) plus jq's array construction gives `[[1,2,1],[1,2,2]]`, which is what the implementation returns. The other cases after that one pass when I run them separately.
+- Scoped conformance (`run_conformance.py --select` on the constructs in this block): 40 pass, 57 fail, 0 errors. Every failure is a later-block feature (`Assign`, `label`/`break`, `range`, `limit`, `path`, …) or the `?//` rejection. None are output mismatches.
+- I did not run `sh sources/full_test.sh`, which the protocol reserves for the terminal story.
+
+**Choices and deviations**
+- **`?//` in folds is still a compile error.** The build text says alternatives are allowed, but `tests/test_bindings_func001.py` pins `?//` as a compile error for `as`. I kept fold patterns consistent with that rather than change a passing test. This is the main gap to decide on.
+- **Uncaught `error(null)`** prints no diagnostic, and the run still exits 5 as the architecture specifies. The spec does not state the exit code, and no corpus case covers it.
+- **`tests/test_literals.py`:** I removed three entries (`try 1`, `reduce . as $x (0; $x)`, `def f: 1; f`). These were placeholders that asserted compile errors for forms this block now implements.
+- **`foreach`:** an update that produces nothing leaves the state unchanged. `reduce` resets to null, as the spec says.
+
+AC_BROKEN: functions-corpus
+
+FILES CHANGED:
+- jqlang/evaluator.py
+- jqlang/cli.py
+- jqlang/prelude.jq
+- tests/test_literals.py
+- tests/test_errors_flow002.py
+- tests/test_folds_flow003.py
+- tests/test_functions_func003.py
+
+SUMMARY:
+Implemented the error model (error, try/catch, ?), reduce/foreach over generators with destructuring, and user-defined functions with closures, value parameters, recursion, and a jq-source prelude seeded with map. Unit suite: 903 passed. Spec acceptance programs pass except the functions-corpus expectation noted above. Conformance on this block's constructs has no output mismatches; remaining failures are later-block features.
+
+BLOCKERS:
+- functions-corpus expects `def f($x): [x, $x]; [f(1, 2)]` to yield four pairs; jq and the spec's `$p` rule give `[[1,2,1],[1,2,2]]`. The criterion needs correcting.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-Folds.md","severity":"Material","subject":"Alternative patterns (?//) in reduce and foreach","decision":"The build text says alternatives are allowed as loop variables, but tests/test_bindings_func001.py pins ?// as a CompileError for `as`. I kept fold patterns on the same rejection rather than change a passing test. Is this acceptable, or should ?// be implemented for both `as` and folds on replan?"},{"spec":"FEATURE-Errors.md","severity":"Low","subject":"Exit status for an uncaught error(null)","decision":"The spec says the input ends with no diagnostic but does not state the status. I suppress the diagnostic and keep exit 5, per the architecture's run-time error rule. Confirm if the status should be 0."}]
+</blueprint-decisions>
+
+FAILURE_DETAIL: The functions-corpus criterion's expected value for `def f($x): [x, $x]; [f(1, 2)]` contradicts the spec's `$p` rule and jq's array construction. The command succeeds (exit 0) and the assertion fails on the value. The remaining cases in that criterion pass when run individually.
+
+RESULT: SUCCESS

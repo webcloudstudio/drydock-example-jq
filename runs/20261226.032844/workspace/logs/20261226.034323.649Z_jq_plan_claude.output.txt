@@ -1,0 +1,768 @@
+=== BEGIN ARTIFACT FEATURE-Folds.md ===
+# FEATURE: Folds
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Evaluate reduce and foreach over generator sources and destructuring patterns. |
+
+## Purpose
+
+Provide `jqlang.folds`: the `reduce` and `foreach` forms of `sources/parser.y`, evaluated in the generator model on top of bindings and conditionals.
+
+```
+reduce SOURCE as PATTERNS (INIT; UPDATE)
+foreach SOURCE as PATTERNS (INIT; UPDATE)
+foreach SOURCE as PATTERNS (INIT; UPDATE; EXTRACT)
+```
+
+`SOURCE` is an `Expr` production, not a full `Query`.
+
+## Trigger
+
+Evaluation of a `reduce` or `foreach` node against one input value.
+
+## Sequence
+
+1. Evaluate `INIT` against the input. Each output starts an independent fold, in order.
+2. For each fold, evaluate `SOURCE` against the original input and take its items one at a time.
+3. For each item, bind `PATTERNS`, then evaluate `UPDATE` with the current state as `.`.
+4. `reduce`: the state becomes each `UPDATE` output in turn, so the last one is kept. The state is `null` when `UPDATE` produces nothing. After the source is exhausted, emit the state once.
+5. `foreach`: for every `UPDATE` output, set the state to that output and emit every output of `EXTRACT`, with that output as `.` and the item variables still bound. An omitted `EXTRACT` is `.`.
+6. A source with no items makes `reduce` emit the init value and `foreach` emit nothing.
+
+## Rules
+
+- Iterating the source uses no recursion per item, so source length never grows the stack.
+- Pattern variables are visible in `UPDATE` and `EXTRACT` only. `INIT` and `SOURCE` cannot see them.
+- The loop variable is any pattern the binding facility accepts, including array and object destructuring and `?//` alternatives. Folds use the shared pattern matcher and do not implement their own.
+- Outputs emitted before a runtime error stay on stdout, and the process exits `5`.
+- A fold result can be bound by a following `as`.
+
+## Reads
+
+- The input value and the lexical variable scope.
+
+## Writes
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC folds-corpus ===
+Intent: The interpreter passes the corpus reduce and foreach programs that need no label or range.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^reduce (?:\.\[\] as|\[\[1,2,10\]|\. as)|^\[-?reduce |^\[foreach \.\[\]|^\[-foreach|^\[ foreach |^foreach \.\[\] as \$x"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert tally["pass"] > 0, tally
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC folds-corpus ===
+
+=== AC folds-state ===
+Intent: Each init output folds separately, the last update output is the state, and foreach emits for every update output.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    print(program, result.returncode, result.stdout[:2000])
+    print(result.stderr[:2000], file=sys.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+cases = [
+    ("reduce .[] as $x (0, 10; . + $x)", [1, 2], [3, 13]),
+    ("reduce .[] as $x (0; . + $x, . + $x * 10)", [1, 2], [30]),
+    ("reduce empty as $x (7; . + 1)", None, [7]),
+    ("reduce .[] as $x (0; empty)", [1], [None]),
+    ("[foreach .[] as $x (0; . + $x, . + 100)]", [1, 2], [[1, 100, 102, 200]]),
+    ("[foreach empty as $x (0; . + 1)]", None, [[]]),
+]
+for program, value, expected in cases:
+    code, values = run(program, value)
+    assert code == 0, (program, code)
+    assert values == expected, (program, values)
+
+code, values = run("foreach .[] as $x (0; . + $x)", [1, "a"])
+assert code == 5, code
+assert values == [1], values
+=== END AC folds-state ===
+
+=== AC folds-long-source ===
+Intent: A long source is folded to completion, showing that fold length does not grow the stack.
+
+import json
+import subprocess
+import sys
+
+items = list(range(100000))
+
+
+def run(program):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(items),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    print(program, result.returncode, result.stdout[:2000])
+    print(result.stderr[:2000], file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    return json.loads(result.stdout)
+
+
+assert run("reduce .[] as $x (0; . + $x)") == sum(items)
+assert run("reduce (foreach .[] as $x (0; . + 1)) as $n (0; $n)") == len(items)
+=== END AC folds-long-source ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering, multiplicity, backtracking and partial output.
+- Use only the Python standard library.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Limiting.md ===
+# FEATURE: Limiting
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Implement label/break and the builtins that stop consuming a generator early. |
+
+## Purpose
+
+Provide `jqlang.limiting`: `label $name | body`, `break $name`, and `limit`, `skip`, `first`, `last`, `nth`, `isempty`, `any` and `all`.
+
+## Trigger
+
+Evaluation of a `label` or `break` node, or a call to one of the builtins above.
+
+## Sequence
+
+1. Entering `label $name` creates a new activation identity, unique to that entry.
+2. The label body is evaluated and its outputs pass through unchanged.
+3. `break $name` resolves lexically to the activation visible where the `break` is written, including from inside a closure or a function defined within the label.
+4. The break unwinds to exactly that activation. The label produces no further output, and no generator inside it is pulled again.
+5. Evaluation continues with whatever follows the label.
+
+## Builtin Definitions
+
+Define these in the jq prelude exactly as `sources/builtin.jq` does, so a satisfied consumer never pulls another value:
+
+| Builtin | Behavior |
+|---|---|
+| `limit($n; expr)` | First `$n` outputs. `0` yields nothing. Negative raises `limit doesn't support negative count` |
+| `skip($n; expr)` | Outputs after the first `$n`. Negative raises `skip doesn't support negative count` |
+| `first(g)` | First output of `g`, or nothing |
+| `isempty(g)` | `true` when `g` has no output |
+| `nth($n; g)` | Output number `$n` from zero. Negative raises `nth doesn't support negative indices` |
+| `first`, `last`, `nth($n)` | `.[0]`, `.[-1]`, `.[$n]` |
+| `any`, `any(c)`, `any(g; c)` | Stop at the first truthy result |
+| `all`, `all(c)`, `all(g; c)` | Stop at the first falsy result |
+
+`last(g)` yields the final output of `g` and nothing when `g` is empty, as the manual states.
+
+## Rules
+
+- A break is control flow, not an error value. `try`, `catch` and `?` inside the label let it pass through.
+- Recursive or repeated entry to the same label never confuses activations.
+- A multi-output count argument runs the builtin once per count value.
+
+## Questions
+
+- `sources/parser.y` compiles `break` as a call to `error`, while the manual says `break` makes the label produce `empty`. Assumption: the manual governs and `try` does not observe a break.
+- `last(g)` is not in `sources/builtin.jq`. Assumption: it follows the manual example, yielding nothing for an empty generator.
+
+## Reads
+
+- The input value and the lexical scope.
+
+## Writes
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC limiting-corpus ===
+Intent: The interpreter passes the corpus label, limit, skip, first, isempty, any and all programs that need no range.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^\[\(label \$here|^\[label \$out \| foreach|^\[limit\([013];|^try (?:limit|skip)\(|^\[skip\(|^nth\(1;|^first\(1,error|^first\(\.\?|^isempty\((?:empty|1)|^(?:any|all)\((?:true|false|not)|^\[any,all\]$|^\. as \$dot\|(?:any|all)\("
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert tally["pass"] > 0, tally
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC limiting-corpus ===
+
+=== AC limiting-unwind ===
+Intent: Break unwinds to exactly its own activation, and satisfied consumers stop pulling their source.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+cases = [
+    ("[label $a | (label $b | 1, break $b, 2), 3]", None, [[1, 3]]),
+    ("[(label $a | (label $b | 1, break $a, 2), 3), 4]", None, [[1, 4]]),
+    ("def f($n): label $out | if $n == 0 then break $out else (f($n - 1), $n) end; [f(3)]", None, [[1, 2, 3]]),
+    ("def g(x): label $l | x, 2; [label $out | g(1, break $out), 3]", None, [[1]]),
+    ("[label $out | try (1, break $out) catch 2, 3]", None, [[1]]),
+    ("[limit(3; def f: ., (. + 1 | f); f)]", 0, [[0, 1, 2]]),
+    ('[limit(2; 1, 2, error("x"))]', None, [[1, 2]]),
+    ("[last(.[])]", [1, 2, 3], [[3]]),
+    ("[first(empty), last(empty), nth(5; empty)]", None, [[]]),
+    ("[first, last, nth(1)]", [4, 5, 6], [[4, 6, 5]]),
+]
+for program, value, expected in cases:
+    code, values = run(program, value)
+    assert code == 0, (program, code)
+    assert values == expected, (program, values)
+
+code, values = run("nth(-1; 1)", None)
+assert code == 5, code
+assert values == [], values
+=== END AC limiting-unwind ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- A satisfied consumer never pulls another value from its source.
+- Preserve generator ordering, multiplicity and partial output before an error.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Loops.md ===
+# FEATURE: Loops
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Implement range, while, until, repeat and recurse without stack growth on long chains. |
+
+## Purpose
+
+Provide `jqlang.loops`: the looping generators of `sources/builtin.jq`, built on limiting and slices.
+
+## Trigger
+
+A call to `range/1,2,3`, `while/2`, `until/2`, `repeat/1`, or `recurse/0,1,2`.
+
+## Sequence
+
+1. `range` evaluates its arguments against the input and runs once per combination of their outputs, with the first argument varying slowest.
+2. `range($x)` is `range(0; $x)`. `range($from; $upto)` steps by one and excludes `$upto`.
+3. `range($init; $upto; $by)` counts up while below `$upto` for a positive step, down while above it for a negative step, and yields nothing for a zero step.
+4. `while(cond; update)` emits `.` and continues with each `update` output while `cond` is truthy.
+5. `until(cond; next)` emits `.` when `cond` is truthy and otherwise applies `next` and repeats.
+6. `repeat(exp)` yields every output of `exp` on the same input, then repeats until an error or an outer consumer stops it.
+7. `recurse(f)` emits `.`, then recurses into each output of `f`. `recurse(f; cond)` recurses only into outputs satisfying `cond`. `recurse` is `recurse(.[]?)`.
+
+## Rules
+
+- Semantics match `sources/builtin.jq`. The implementation runs long single-output chains iteratively, for example with an explicit stack of live generators, so loop length never grows the Python stack.
+- Branching updates keep depth-first, left-to-right order.
+- `multi-output` conditions branch per value, as the jq definitions do.
+- `nan` is resolvable for the NaN slice programs. Define it here if no earlier block has.
+
+## Questions
+
+- The sources do not state the outcome of a non-numeric bound for `range/1` or `range/2`. Assumption: raise the runtime error `Range bounds must be numeric`.
+
+## Reads
+
+- The input value and the lexical scope.
+
+## Writes
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC loops-corpus ===
+Intent: The interpreter passes the corpus range, while, until, range-limiting and fractional or NaN slice programs.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^\[range\((?:0|3,5)|^\[while\(|\|until\(|^\[first\(range|^\[nth\(|^\[limit\(5,7;|^\[foreach range|^\[ label \$if|^isempty\(range|^\[range\(10\)\] \| \.\[1|^\[range\(3\)\] \| \.\[(?:nan|1:nan)|^\[\[range\(10\)\]"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert tally["pass"] > 0, tally
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC loops-corpus ===
+
+=== AC loops-order ===
+Intent: Loop builtins keep jq stream order, including branching updates and a zero range step.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+tree = {"a": 0, "b": [1]}
+cases = [
+    ("[range(0; 10; 0)]", None, [[]]),
+    ("[while(. < 3; . + 1, . + 2)]", 0, [[0, 1, 2, 2]]),
+    ("[recurse(. * .; . < 20)]", 2, [[2, 4, 16]]),
+    ("[recurse]", tree, [[tree, tree["a"], tree["b"], tree["b"][0]]]),
+    ("[repeat(. * 2, error)?]", 1, [[2]]),
+    ("[limit(3; repeat(. * 2))]", 1, [[2, 2, 2]]),
+    ("[.,1] | until(.[0] < 1; [.[0] - 1, .[1] * .[0]]) | .[1]", 4, [24]),
+]
+for program, value, expected in cases:
+    values = run(program, value)
+    assert values == expected, (program, values)
+=== END AC loops-order ===
+
+=== AC loops-long-chains ===
+Intent: Chains of one hundred thousand steps complete without exhausting the stack.
+
+import json
+import subprocess
+import sys
+
+steps = 100000
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    print(program, result.returncode, result.stdout[:2000])
+    print(result.stderr[:2000], file=sys.stderr)
+    assert result.returncode == 0, (program, result.returncode)
+    return json.loads(result.stdout)
+
+
+assert run(f"reduce range({steps}) as $x (0; . + 1)", None) == steps
+assert run(f"reduce while(. < {steps}; . + 1) as $x (0; . + 1)", 0) == steps
+assert run(f"until(. >= {steps}; . + 1)", 0) == steps
+chain = f"reduce recurse(if . < {steps} then . + 1 else empty end) as $x (0; . + 1)"
+assert run(chain, 0) == steps + 1
+seed = 7
+assert run(f"last(limit({steps}; repeat(.)))", seed) == seed
+=== END AC loops-long-chains ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Loop length never grows the stack for single-output chains.
+- Preserve generator ordering, multiplicity and partial output.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-StaticResolution.md ===
+# FEATURE: Static Resolution
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Report undefined names and non-string constant keys as compile errors before any input is read. |
+
+## Purpose
+
+Provide `jqlang.static-resolution`: a pass over the parsed program that resolves every name lexically and rejects invalid constant object keys.
+
+## Trigger
+
+Every program, after a successful parse and before the first input is read.
+
+## Sequence
+
+1. Walk the whole tree, including unreached branches and unused definitions.
+2. Resolve each variable reference against the bindings visible at that point.
+3. Resolve each function call by name and arity against local definitions, parameters, the prelude and registered builtins.
+4. Resolve each `break $name` against a lexically enclosing `label $name`.
+5. Check each constant object key in constructions and patterns.
+6. On any failure, write a diagnostic to stderr, write nothing to stdout, and exit `3`.
+
+## Rules
+
+- A function sees itself and earlier definitions, never later ones.
+- Labels and variables are separate namespaces: `label $x | $x` is unresolved.
+- Pattern variables are bound only in the body of the binding. In `reduce` and `foreach` they are not visible to the source or init. Every name in every `?//` alternative counts as bound.
+- A constant key is a number, `true`, `false`, `null`, `[]` or constant object literal, or a binary operation that folds from constants. A constant key that is not a string is a compile error. A non-constant key that yields a non-string is a runtime error.
+- `$ENV` and `$__loc__` are resolvable names. `$JQ_BUILD_CONFIGURATION` is predefined as an empty string.
+- Builtins added by later stories register their name and arity with this resolver. Registration is the single list of known builtins.
+
+## Reads
+
+- The parsed program and the builtin registry.
+
+## Writes
+
+- Diagnostics to stderr.
+
+## Programmatic Acceptance
+
+=== AC static-corpus ===
+Intent: The interpreter rejects the corpus programs with undefined names or non-string constant keys.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^\. as \$foo \||^\. as \{\(true\)|^\{\(0\):1\}$|^\{non_const"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert tally["pass"] > 0, tally
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC static-corpus ===
+
+=== AC static-scope ===
+Intent: Unresolved names exit 3 even when unreached and before input is read, while visible names compile and run.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, text):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=text,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result.returncode, result.stdout
+
+
+rejected = [
+    "if false then nosuchfn else 1 end",
+    "def f: $nope; 1",
+    "def f(a): a; f",
+    "def f: g; def g: 1; f",
+    "def f: break $out; label $out | f",
+    "label $x | $x",
+    "1, $later, (2 as $later | 3)",
+    "reduce .[] as $x ($x; .)",
+    "{(1 + 1): 2}",
+    "{([]): 1}",
+    ". as {(null): $a} | $a",
+]
+malformed = "{"
+for program in rejected:
+    code, out = run(program, malformed)
+    assert code == 3, (program, code)
+    assert out == "", (program, out)
+
+accepted = [
+    ("if false then $ENV else 1 end", None, [1]),
+    ("$__loc__ | .line", None, [1]),
+    ("$JQ_BUILD_CONFIGURATION", None, [""]),
+    ("def f: if . < 3 then . + 1 | f else . end; f", 0, [3]),
+    ("label $out | def f: 1, break $out; f, 2", None, [1]),
+    ("def f(g): g; . as $x | f($x)", 5, [5]),
+    ('{("a" + "b"): 1}', None, [{"ab": 1}]),
+]
+for program, value, expected in accepted:
+    code, out = run(program, json.dumps(value))
+    assert code == 0, (program, code)
+    values = [json.loads(line) for line in out.split("\n") if line]
+    assert values == expected, (program, values)
+
+code, out = run("{(.): 1}", json.dumps(0))
+assert code == 5, code
+assert out == "", out
+=== END AC static-scope ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Compile failures exit `3` and runtime failures exit `5`; never merge them.
+- No output is written for a program that does not compile.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Inspection.md ===
+# FEATURE: Inspection
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Implement type, length, keys, membership and containment builtins. |
+
+## Purpose
+
+Provide `jqlang.inspection`: `type`, `length`, `utf8bytelength`, `keys`, `keys_unsorted`, `has`, `in`, `contains` and `inside`.
+
+## Trigger
+
+A call to one of these builtins.
+
+## Behavior
+
+| Builtin | Behavior | Runtime error |
+|---|---|---|
+| `type` | `null`, `boolean`, `number`, `string`, `array` or `object` | none |
+| `length` | String codepoints, number absolute value, array or object size, `null` is `0` | Boolean: `boolean (true) has no length` |
+| `utf8bytelength` | UTF-8 byte count of a string | `<type> (<value>) only strings have UTF-8 byte length` |
+| `keys` | Object keys in codepoint order, or array indices | `<type> (<value>) has no keys` |
+| `keys_unsorted` | As `keys`, with object keys in insertion order | same as `keys` |
+| `has($k)` | Object has string key, or array has index. NaN, negative and out-of-range indices are `false`. `null` input is `false` | `Cannot check whether <type> has a <type> key` |
+| `in(xs)` | `. as $x \| xs \| has($x)` | as `has` |
+| `contains($b)` | See below | `<type> (<value>) and <type> (<value>) cannot have their containment checked` |
+| `inside(xs)` | `. as $x \| xs \| contains($x)` | as `contains` |
+
+`<value>` is rendered with the truncation rule the error story already uses.
+
+## Containment
+
+- A string contains another when it is a substring, compared over the whole string including NUL characters.
+- An array contains another when every element of the argument is contained in some element of the input.
+- An object contains another when every argument key exists and its value is contained.
+- Other values contain each other when equal.
+- Operands of different types raise at the top level and are not contained when nested.
+- The root comparison is depth `0` and each descent adds one. A depth above `10000` raises `Containment check too deep`. The traversal must not overflow the Python stack.
+
+## Questions
+
+- The sources give only the UTF-8 and depth messages. Assumption: the other messages follow jq's conventional wording shown above.
+
+## Reads
+
+- The input value and argument values.
+
+## Writes
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC inspection-corpus ===
+Intent: The interpreter passes the corpus length, byte length, keys and containment programs available at this step.
+Suite: scoped
+Probe: --list
+Probe Count: summary
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r'^\[\.\[\] \| length\]$|^\[\.\[\] \| try utf8bytelength|^utf8bytelength$|^keys$|^\[\("foo" \| contains|^\[contains\(|^\{foo: \{baz|^\[\(\{foo: 12'
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": os.path.abspath("jq")},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+print(f"{tally['pass']} passed, {tally['fail']} failed, {tally['error']} errored")
+assert tally["pass"] > 0, tally
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC inspection-corpus ===
+
+=== AC inspection-builtins ===
+Intent: Type, length, key, membership and inside builtins follow the manual, and invalid operands raise.
+
+import json
+import subprocess
+import sys
+
+
+def run(program, value):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=json.dumps(value),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    print(program, result.returncode, result.stdout)
+    print(result.stderr, file=sys.stderr)
+    return result.returncode, [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+unordered = {"b": 1, "a": 2}
+cases = [
+    ("[.[] | type]", [0, False, [], {}, None, "hello"], [["number", "boolean", "array", "object", "null", "string"]]),
+    ("[.[] | length]", [[1, 2], "string", {"a": 2}, None, -5], [[2, 6, 1, 0, 5]]),
+    ("keys", unordered, [sorted(unordered)]),
+    ("keys_unsorted", unordered, [list(unordered)]),
+    ("[has(0), has(2), has(-1)]", [0, 1], [[True, False, False]]),
+    ('[.[] | in({"foo": 42})]', ["foo", "bar"], [[True, False]]),
+    ('inside("foobar")', "bar", [True]),
+]
+for program, value, expected in cases:
+    code, values = run(program, value)
+    assert code == 0, (program, code)
+    assert values == expected, (program, values)
+
+for program, value in [("length", True), ("keys", 1), ("contains(1)", "a"), ('has("a")', 1)]:
+    code, values = run(program, value)
+    assert code == 5, (program, code)
+    assert values == [], (program, values)
+=== END AC inspection-builtins ===
+
+=== AC inspection-depth ===
+Intent: Shallow containment of a deep value succeeds, while comparing beyond depth 10000 raises a runtime error.
+
+import json
+import subprocess
+import sys
+
+deep = "[" * 10000 + "]" * 10000
+
+
+def run(program):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input=deep,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    print(program, result.returncode, result.stdout[:2000])
+    print(result.stderr[:2000], file=sys.stderr)
+    return result.returncode, result.stdout
+
+
+code, out = run("[.] | contains([[]])")
+assert code == 0, code
+assert json.loads(out) is True
+
+code, out = run("[[.]] as $x | $x | contains($x)")
+assert code == 5, code
+assert out == ""
+=== END AC inspection-depth ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- No input causes a Python traceback or exit `1`.
+- Use only the Python standard library.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
