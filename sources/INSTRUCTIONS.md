@@ -6,7 +6,7 @@ Build an interpreter for the jq language as described in `sources/jq-manual.txt`
 Correctness is measured by the upstream jq conformance corpus, `sources/jq.test`, taken
 verbatim from jq 1.8.2. The goal is to pass every case the corpus supplies, with none
 failed and none errored. The suite's size is a property of the pinned corpus; never
-assert a case count.
+assert a fixed case count. Each scoped check must execute at least one non-excluded case.
 
 The implementation language is Python, fixed by this Target's `TECHNOLOGY_STACK.md` and
 governed by `stack/python.md`.
@@ -38,10 +38,8 @@ fi
 JQ="$PWD/jq" exec python3 sources/run_conformance.py
 ```
 
-Before relying on any path above, run `ls sources/` in the application directory and
-correct the paths in the harness against what is actually on disk. Correcting a path is
-the only edit permitted to this script. Do not add flags, filters, skips, or a redirection
-of the exit code.
+Use the supplied paths exactly as staged. Report missing or misplaced assets as a
+staging fault. Leave the files and scoring command unchanged.
 
 The interface check is deliberately separate from the conformance run so that a missing
 program and a genuine conformance failure are distinguishable in the evidence. `JQ` is the
@@ -100,17 +98,15 @@ directory. The only tools required are `python3` and a POSIX `sh`, both already 
 No installation step, no package download, and no network access are required at any
 point.
 
-```bash
-JQ="$PWD/jq" python3 sources/run_conformance.py                     # the scored run
-JQ="$PWD/jq" python3 sources/run_conformance.py -v                  # list passing cases too
-JQ="$PWD/jq" python3 sources/run_conformance.py --json              # machine-readable
-JQ="$PWD/jq" python3 sources/run_conformance.py --list              # print cases, run nothing
-JQ="$PWD/jq" python3 sources/run_conformance.py --select 'reduce'   # one construct at a time
-JQ="$PWD/jq" python3 sources/run_conformance.py --select 'reduce' --list   # size that slice
-```
+Drydock stages the files before implementation. Never schedule a staging, harness
+startup, corpus parsing or asset validation story. Include scaffolding with the first
+executable interpreter behavior. Every nonterminal story must exercise the interpreter.
 
-During development, `sh sources/full_test.sh` does the interface check and the conformance
-run together, and is the same command the score is taken from.
+| Phase | Invocation |
+|---|---|
+| Planning probe only | `python3 sources/run_conformance.py --select '^\.$' --list` |
+| Scoped behavior example | `JQ="$PWD/jq" python3 sources/run_conformance.py --select '^\.$' --json` |
+| Terminal Sea Trial only | `sh sources/full_test.sh` |
 
 `--select` takes a regular expression matched against the case's program text. It is how
 an intermediate story runs its own slice of the corpus, and it is required, not optional.
@@ -129,18 +125,20 @@ Trial. No other acceptance check may run the corpus unscoped, and none may invok
 so an unscoped mid-build run reports the schedule rather than a defect, and it is slow in
 exact proportion to how incomplete the code is.
 
-**Every other story runs its own slice, and the slice executes cases.** Each story's
-acceptance invokes `sources/run_conformance.py` with a `--select` expression scoped to the
-construct that story implements, supplies `JQ`, and asserts `result.returncode == 0`. Those
-are exactly the cases the story's code is supposed to pass, so the run is neither slow nor
-red by construction, and the corpus goes green in the order the plan builds it.
+**Every other story executes its own slice.** Follow the complete criterion in
+`COMPASS.md`. Put these exact metadata lines after Intent and before the Python body.
 
-`--list` prints the matching cases and runs nothing. Use it while planning, to size and
-inspect a selector before committing to it. An acceptance check that invokes it executes
-nothing, passes before the story's code exists, and steers no repair; such a check is a
-defect. The one exception is the story whose only obligation is that the corpus parses, the
-exclusion list applies, and the harness starts — it implements none of the behaviour under
-test, so listing is the correct thing for it to assert.
+```text
+Suite: scoped
+Probe: --list
+Probe Count: summary
+```
+
+Drydock uses the listing only to verify the selector before Build. Listing executes
+no cases. Never include `--list` in the Python acceptance body. Run the staged runner
+with `--select` and `--json`, preserve the environment and set `JQ` to the application
+root's executable. Print both output streams. Require exit 0 and a JSON summary with
+at least one pass, zero failures and zero errors. Skips do not count as passes.
 
 A selector matching no case is a defect too: it buys the story no coverage and reports
 success. Check the count with `--list` while planning and widen the expression until it
@@ -256,10 +254,9 @@ inferring behaviour from jq's printed output.
 - The program satisfies the `./jq -c` → stdin → one-JSON-value-per-line → exit-code
   contract.
 - Every corpus case that runs passes: the failed and errored counts are both zero, and the
-  skipped count matches the declared exclusions. The harness exit status is the verdict and
-  the whole verdict — assert `returncode == 0` and stop there. Do not assert on the text of
-  the summary line at all: the case totals belong to the pinned corpus, and a check that
-  reads a runner's printed output is measuring the runner rather than the interpreter.
+  skipped count matches the declared exclusions. For the terminal Sea Trial, assert only
+  `returncode == 0`. Leave the human summary unparsed. Scoped criteria use the JSON
+  assertions specified above.
 - Do not create acceptance checks asserting that imported or staged files merely exist.
 - The interpreter is written from the specification. **Every third-party jq
   implementation or binding is forbidden** — `jq.py`, `pyjq`, `jqlang`, `gojq`, `jaq`, and
