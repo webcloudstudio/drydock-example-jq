@@ -1,0 +1,3485 @@
+{
+  "version": 1,
+  "import": {
+    "root": "/home/barlo/projects/drydock/uat/jq/runs/20261226.004443/sources",
+    "format": "markdown"
+  },
+  "sources": {
+    "INSTRUCTIONS.md": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "51b43aaf9eec2855347c8e6f57ca4eb52e36b8cc9202d0177cffe429aaa8aeea",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "generator-model",
+              "text": "Almost every filter is a **generator**: it takes one input and produces a stream of zero, one, or many outputs, and downstream filters run once per upstream output.",
+              "stories": [
+                "generator-core",
+                "reduction",
+                "early-termination"
+              ]
+            },
+            {
+              "name": "backtracking-constructs",
+              "text": "`reduce`, `foreach`, `limit`, `first`, `label`/`break`, and the `?//` destructuring alternative are all defined in terms of it.",
+              "stories": [
+                "reduction",
+                "early-termination",
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "generator-core-forms",
+              "text": "Evaluate a filter as something that yields a stream of values:\n`.`, literals, `|`, `,`, field access, iteration, arithmetic, comparison, and `empty`.",
+              "stories": [
+                "generator-core",
+                "indexing",
+                "arithmetic",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "construction-cartesian",
+              "text": "Get `[.[] | f]`, cartesian products over multi-output arguments, and short-circuiting right.",
+              "stories": [
+                "construction",
+                "indexing",
+                "generator-core"
+              ]
+            },
+            {
+              "name": "cli-invocation",
+              "text": "`-c` is the only option exercised.",
+              "stories": [
+                "cli-entry",
+                "foundation"
+              ]
+            },
+            {
+              "name": "stdin-json",
+              "text": "with JSON on **stdin**.",
+              "stories": [
+                "json-input",
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "stdout-per-line",
+              "text": "It writes each value the program produces to **stdout** as one\ncompact JSON value per line, and exits `0`.",
+              "stories": [
+                "json-output",
+                "cli-entry",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "launcher-delegates",
+              "text": "`main` should parse arguments and delegate.",
+              "stories": [
+                "foundation",
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "reject-invalid-exit-3",
+              "text": "Reject invalid programs with exit `3`.",
+              "stories": [
+                "lexer",
+                "expression-parser",
+                "syntax-parser",
+                "static-checks",
+                "module-syntax",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "valid-programs-never-exit-3",
+              "text": "Exit `3` on a valid\nprogram is always a failure.",
+              "stories": [
+                "exit-codes",
+                "static-checks"
+              ]
+            },
+            {
+              "name": "partial-output-then-raise",
+              "text": "A case may legitimately emit several values and then raise; the harness compares the values\nproduced before the raise, so exit `5` is not by itself a failure.",
+              "stories": [
+                "exit-codes",
+                "error-handling",
+                "error-path-integration"
+              ]
+            },
+            {
+              "name": "parser-source-authority",
+              "text": "Follow `sources/lexer.l` and `sources/parser.y` directly.",
+              "stories": [
+                "lexer",
+                "expression-parser",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "precedence-and-forms",
+              "text": "Precedence, `?` suffixes, string interpolation, and the `def` forms are all\nsettled there.",
+              "stories": [
+                "expression-parser",
+                "syntax-parser",
+                "interpolation"
+              ]
+            },
+            {
+              "name": "lexer-tokens",
+              "text": "The authority on tokens, string interpolation, and escape handling.",
+              "stories": [
+                "lexer",
+                "interpolation"
+              ]
+            },
+            {
+              "name": "operator-precedence-authority",
+              "text": "The authority on operator precedence, associativity, and the shape of every syntactic form.",
+              "stories": [
+                "expression-parser",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "control-flow-forms",
+              "text": "`if`/`then`/`elif`/`else`/`end`, `try`/`catch` and `?`, `//`, `reduce`, `foreach`, `label`/`break`, `limit`, `first`, `last`, `until`, `while`, `recurse`.",
+              "stories": [
+                "conditionals",
+                "error-handling",
+                "comparisons",
+                "reduction",
+                "early-termination",
+                "iteration-builtins",
+                "language-integration"
+              ]
+            },
+            {
+              "name": "paths-and-assignment",
+              "text": "Assignment is defined over path expressions, so this cannot precede step 2.",
+              "stories": [
+                "path-expressions",
+                "path-builtins",
+                "plain-assignment",
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "functions-variables-destructuring",
+              "text": "`def` with arity and closures, `as` bindings, object and array patterns, and the `?//` alternative operator.",
+              "stories": [
+                "functions",
+                "variables",
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "numbers-edge-cases",
+              "text": "`nan`, `infinite`, integer/float equality, large literals,\nand the `have_decnum` builtin \u2014 return `false` from it and the corpus takes its\nnon-decNumber branch, which native floats satisfy.",
+              "stories": [
+                "special-numbers",
+                "number-integration",
+                "introspection",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "structural-comparison",
+              "text": "Values are compared structurally, not textually.",
+              "stories": [
+                "json-output",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "number-and-order",
+              "text": "Formatting of output is\ntherefore not under test, but the **number and order** of values is.",
+              "stories": [
+                "generator-core",
+                "json-output"
+              ]
+            },
+            {
+              "name": "corpus-format",
+              "text": "Cases are separated by blank\nlines; blank lines and `#` lines are ignored.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "fail-case-rejected",
+              "text": "A case preceded by `%%FAIL` is a program\nthat must be **rejected at compile time**: the following lines are upstream jq's\ndiagnostic, which this harness records but never compares.",
+              "stories": [
+                "static-checks",
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "declared-exclusions",
+              "text": "They are reported as\n`skipped` and are not part of the score.",
+              "stories": [
+                "conformance-staging",
+                "foundation"
+              ]
+            },
+            {
+              "name": "module-grammar-cases",
+              "text": "The module *grammar* cases are **not** excluded and must pass.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "scoring-entry-point",
+              "text": "`sources/full_test.sh` is the single scoring entry point.",
+              "stories": [
+                "release-verification",
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "read-only-assets",
+              "text": "Do not write to them.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "every-story-slices",
+              "text": "**Every other story runs its own slice, and the slice executes cases.**",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "select-option",
+              "text": "`--select` takes a regular expression matched against the case's program text.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "whole-corpus-once",
+              "text": "**Exactly one acceptance check runs the whole corpus.**",
+              "stories": [
+                "release-verification"
+              ]
+            },
+            {
+              "name": "readme",
+              "text": "Deliver a concise project `README.md` documenting the stdin/stdout interface, the exit\ncodes, and the `sh sources/full_test.sh` command.",
+              "stories": [
+                "release-verification"
+              ]
+            },
+            {
+              "name": "no-third-party-runtime",
+              "text": "The project declares no third-party runtime dependency.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "written-from-specification",
+              "text": "The interpreter is written from the specification.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "no-network",
+              "text": "No network access at any point, including at test time.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "staging-table",
+              "text": "Record this table in the Analysis so every asset is staged onto disk in the build\ndirectory.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "builtin-families",
+              "text": "Work outward from `sources/builtin.jq` and the manual: strings, arrays,\nobjects, `sort_by`/`group_by`/`unique_by`, `@base64`/`@uri`/`@csv`/`@tsv`/`@sh`\nformats, the date functions, `tostream`, `input`/`inputs`, `$__loc__`, `debug`.",
+              "stories": [
+                "type-builtins",
+                "trimming",
+                "conversion",
+                "split-codepoints",
+                "format-strings",
+                "object-builtins",
+                "array-builtins",
+                "ordering-builtins",
+                "date-formatting",
+                "date-conversion",
+                "streaming",
+                "input-builtins",
+                "diagnostics-halt",
+                "introspection",
+                "builtin-integration"
+              ]
+            },
+            {
+              "name": "manual-normative-builtins",
+              "text": "The primary specification, and the normative description of every builtin.",
+              "stories": [
+                "regex-match",
+                "regex-split",
+                "regex-substitution",
+                "containment-search",
+                "stream-predicates",
+                "math-unary",
+                "math-nary",
+                "comparisons",
+                "iteration-builtins",
+                "early-termination",
+                "path-builtins",
+                "special-numbers"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "builtin.jq": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "b8a5fd9579be9b51c9a04e6620f8c1655539aa57eea33a84e202a8dea401f2a4",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "halt-with-error-code",
+              "text": "def halt_error: halt_error(5);",
+              "stories": [
+                "diagnostics-halt"
+              ]
+            },
+            {
+              "name": "debug-messages",
+              "text": "def debug(msgs): (msgs | debug | empty), .;",
+              "stories": [
+                "diagnostics-halt"
+              ]
+            },
+            {
+              "name": "raise-error-message",
+              "text": "def error(msg): msg|error;",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "map-and-select",
+              "text": "def map(f): [.[] | f];\ndef select(f): if f then . else empty end;",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "sort-group-unique-min-max-by",
+              "text": "def sort_by(f): _sort_by_impl(map([f]));\ndef group_by(f): _group_by_impl(map([f]));\ndef unique_by(f): _unique_by_impl(map([f]));\ndef max_by(f): _max_by_impl(map([f]));\ndef min_by(f): _min_by_impl(map([f]));",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "add-array-values",
+              "text": "def add(f): reduce f as $x (null; . + $x);\ndef add: add(.[]);",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "flatten-arrays",
+              "text": "def _flatten($x): reduce .[] as $i ([]; if $i | type == \"array\" and $x != 0 then . + ($i | _flatten($x-1)) else . + [$i] end);\ndef flatten($x): if $x < 0 then error(\"flatten depth must not be negative\") else _flatten($x) end;\ndef flatten: _flatten(-1);",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "reverse-array",
+              "text": "def reverse: [.[length - 1 - range(0;length)]];",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "transpose-matrix",
+              "text": "def transpose: [range(0; map(length)|max // 0) as $i | [.[][$i]]];",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "combinations-of-arrays",
+              "text": "def combinations:\n    if length == 0 then [] else\n        .[0][] as $x\n          | (.[1:] | combinations) as $y\n          | [$x] + $y\n    end;\ndef combinations(n):\n    . as $dot\n      | [range(n) | $dot]\n      | combinations;",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "delete-paths",
+              "text": "def del(f): delpaths([path(f)]);\ndef paths: path(recurse)|select(length > 0);\ndef paths(node_filter): path(recurse|select(node_filter))|select(length > 0);",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "pick-paths",
+              "text": "def pick(pathexps):\n  . as $in\n  | reduce path(pathexps) as $a (null;\n      setpath($a; $in|getpath($a)) );",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "assign-value-at-paths",
+              "text": "def _assign(paths; $value): reduce path(paths) as $p (.; setpath($p; $value));",
+              "stories": [
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "update-value-at-paths",
+              "text": "def _modify(paths; update):\n    reduce path(paths) as $p ([., []];\n        . as $dot\n      | null\n      | label $out\n      | ($dot[0] | getpath($p)) as $v\n      | (\n          (   $$$$v\n            | update\n            | (., break $out) as $v\n            | $$$$dot\n            | setpath([0] + $p; $v)\n          ),\n          (\n              $$$$dot\n            | setpath([1, (.[1] | length)]; $p)\n          )\n        )\n    ) | . as $dot | $dot[0] | delpaths($dot[1]);",
+              "stories": [
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "map-values",
+              "text": "def map_values(f): .[] |= f;",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "recursive-descent",
+              "text": "def recurse(f): def r: ., (f | r); r;\ndef recurse(f; cond): def r: ., (f | select(cond) | r); r;\ndef recurse: recurse(.[]?);",
+              "stories": [
+                "indexing",
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "convert-entries",
+              "text": "def to_entries: [keys_unsorted[] as $k | {key: $k, value: .[$k]}];\ndef from_entries: map({ (.key // .Key // .name // .Name):\n  if has(\"value\") then .value else .Value end }) | add // {};\ndef with_entries(f): to_entries | map(f) | from_entries;",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "test-key-membership",
+              "text": "def in(xs): . as $x | xs | has($x);",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "test-containment",
+              "text": "def inside(xs): . as $x | xs | contains($x);",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "find-index-of-subvalue",
+              "text": "def indices($i): if type == \"array\" and ($i|type) == \"array\" then .[$i]\n  elif type == \"array\" then .[[$i]]\n  elif type == \"string\" and ($i|type) == \"string\" then _strindices($i)\n  else .[$i] end;\ndef index($i):   indices($i) | .[0];       # TODO: optimize\ndef rindex($i):  indices($i) | .[-1:][0];  # TODO: optimize",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "select-by-type",
+              "text": "def arrays: select(type == \"array\");\ndef objects: select(type == \"object\");\ndef iterables: select(type|. == \"array\" or . == \"object\");\ndef booleans: select(type == \"boolean\");\ndef numbers: select(type == \"number\");\ndef strings: select(type == \"string\");\ndef nulls: select(. == null);\ndef values: select(. != null);\ndef scalars: select(type|. != \"array\" and . != \"object\");",
+              "stories": [
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "classify-numbers",
+              "text": "def isfinite: type == \"number\" and (isinfinite | not);\ndef normals: select(isnormal);\ndef finites: select(isfinite);",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "absolute-value",
+              "text": "def abs: if . < 0 then - . else . end;",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "join-strings",
+              "text": "def join($x): reduce .[] as $i (null;\n            (if .==null then \"\" else .+$x end) +\n            ($i | if type==\"boolean\" or type==\"number\" then tostring else .//\"\" end)\n        ) // \"\";",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "ascii-case-conversion",
+              "text": "def ascii_downcase:\n  explode | map( if 65 <= . and . <= 90 then . + 32  else . end) | implode;\ndef ascii_upcase:\n  explode | map( if 97 <= . and . <= 122 then . - 32  else . end) | implode;",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "trim-prefix-and-suffix",
+              "text": "def ltrimstr($left): if startswith($left) then .[$left | length:] end;\ndef rtrimstr($right): if endswith($right) then .[:length - ($right | length)] end;\ndef trimstr($val): ltrimstr($val) | rtrimstr($val);",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "iso8601-dates",
+              "text": "def fromdateiso8601: strptime(\"%Y-%m-%dT%H:%M:%SZ\")|mktime;\ndef todateiso8601: strftime(\"%Y-%m-%dT%H:%M:%SZ\");\ndef fromdate: fromdateiso8601;\ndef todate: todateiso8601;",
+              "stories": [
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "regex-test-match-capture",
+              "text": "def test(re; mode): _match_impl(re; mode; true);\ndef match(re; mode): _match_impl(re; mode; false)|.[];\ndef capture(re; mods): match(re; mods) | reduce ( .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair ({}; . + $pair);",
+              "stories": [
+                "regex-match"
+              ]
+            },
+            {
+              "name": "regex-scan",
+              "text": "def scan($re; $flags):\n  match($re; \"g\" + $flags)\n    | if (.captures|length > 0)\n      then [ .captures | .[] | .string ]\n      else .string\n      end;\ndef scan($re): scan($re; null);",
+              "stories": [
+                "regex-split"
+              ]
+            },
+            {
+              "name": "regex-split-stream",
+              "text": "def splits($re; $flags):\n  .[foreach (match($re; $flags+\"g\"), null) as {$offset, $length}\n      (null; {start: .next, end: $offset, next: ($offset+$length)})];\ndef splits($re): splits($re; null);\ndef split($re; $flags): [ splits($re; $flags) ];",
+              "stories": [
+                "regex-split"
+              ]
+            },
+            {
+              "name": "regex-substitution",
+              "text": "def sub($re; s; $flags):\n   . as $in\n   | (reduce match($re; $flags) as $edit\n        ({result: [], previous: 0};\n            $in[ .previous: ($edit | .offset) ] as $gap\n            # create the \"capture\" objects (one per item in s)\n            | [reduce ( $edit | .captures | .[] | select(.name != null) | { (.name) : .string } ) as $pair\n                 ({}; . + $pair) | s ] as $inserts\n            | reduce range(0; $inserts|length) as $ix (.; .result[$ix] += $gap + $inserts[$ix])\n            | .previous = ($edit | .offset + .length ) )\n          | .result[] + $in[.previous:] )\n      // $in;\ndef sub($re; s): sub($re; s; \"\");\ndef gsub($re; s; flags): sub($re; s; flags + \"g\");\ndef gsub($re; s): sub($re; s; \"g\");",
+              "stories": [
+                "regex-substitution"
+              ]
+            },
+            {
+              "name": "while-and-until",
+              "text": "def while(cond; update):\n     def _while:\n         if cond then ., (update | _while) else empty end;\n     _while;\ndef until(cond; next):\n     def _until:\n         if cond then . else (next|_until) end;\n     _until;",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "repeat-values",
+              "text": "def repeat(exp):\n     def _repeat:\n         exp, _repeat;\n     _repeat;",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "range-sequences",
+              "text": "def range($x): range(0;$x);\ndef range($init; $upto; $by):\n    if $by > 0 then $init|while(. < $upto; . + $by)\n  elif $by < 0 then $init|while(. > $upto; . + $by)\n  else empty end;",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "walk-composite-values",
+              "text": "def walk(f):\n  def w:\n    if type == \"object\"\n    then map_values(w)\n    elif type == \"array\" then map(w)\n    else .\n    end\n    | f;\n  w;",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "limit-and-skip",
+              "text": "def limit($n; expr):\n  if $n > 0 then label $out | foreach expr as $item ($n; . - 1; $item, if . <= 0 then break $out else empty end)\n  elif $n == 0 then empty\n  else error(\"limit doesn't support negative count\") end;\ndef skip($n; expr):\n  if $n > 0 then foreach expr as $item ($n; . - 1; if . < 0 then $item else empty end)\n  elif $n == 0 then expr\n  else error(\"skip doesn't support negative count\") end;",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "first-last-nth-isempty",
+              "text": "def first(g): label $out | g | ., break $out;\ndef isempty(g): first((g|false), true);\ndef nth($n; g):\n  if $n < 0 then error(\"nth doesn't support negative indices\")\n  else first(skip($n; g)) end;\ndef first: .[0];\ndef last: .[-1];\ndef nth($n): .[$n];",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "all-and-any",
+              "text": "def all(generator; condition): isempty(generator|condition and empty);\ndef any(generator; condition): isempty(generator|condition or empty)|not;\ndef all(condition): all(.[]; condition);\ndef any(condition): any(.[]; condition);\ndef all: all(.[]; .);\ndef any: any(.[]; .);",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "membership-test-in",
+              "text": "def IN(s): any(s == .; .);\ndef IN(src; s): any(src == s; .);",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "index-stream-by-key",
+              "text": "def INDEX(stream; idx_expr):\n  reduce stream as $row ({}; .[$row|idx_expr|tostring] = $row);\ndef INDEX(idx_expr): INDEX(.[]; idx_expr);",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "join-by-index",
+              "text": "def JOIN($idx; idx_expr):\n  [.[] | [., $idx[idx_expr]]];\ndef JOIN($idx; stream; idx_expr):\n  stream | [., $idx[idx_expr]];\ndef JOIN($idx; stream; idx_expr; join_expr):\n  stream | [., $idx[idx_expr]] | join_expr;",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "read-remaining-inputs",
+              "text": "def inputs: try repeat(input) catch if .==\"break\" then empty else error end;",
+              "stories": [
+                "input-builtins"
+              ]
+            },
+            {
+              "name": "streaming-events",
+              "text": "def truncate_stream(stream):\n  . as $n | null | stream | . as $input | if (.[0]|length) > $n then setpath([0];$input[0][$n:]) else empty end;\ndef fromstream(i): {x: null, e: false} as $init |\n  # .x = object being built; .e = emit and reset state\n  foreach i as $i ($init\n  ; if .e then $init else . end\n  | if $i|length == 2\n    then setpath([\"e\"]; $i[0]|length==0) | setpath([\"x\"]+$i[0]; $i[1])\n    else setpath([\"e\"]; $i[0]|length==1) end\n  ; if .e then .x else empty end);\ndef tostream:\n  path(def r: (.[]?|r), .; r) as $p |\n  getpath($p) |\n  reduce path(.[]?) as $q ([$p, .]; [$p+$q]);",
+              "stories": [
+                "streaming"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "exclusions.txt": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "0755022f0c2f339883aaa2668a10d6a11bc8f7c4a37b0743f213830d848a05d9",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "name-excluded-cases",
+              "text": "Where a case cannot run under this kit's harness, it is named here instead, so every skip is visible, reasoned, and auditable against the upstream file.",
+              "stories": [
+                "conformance-staging",
+                "release-verification"
+              ]
+            },
+            {
+              "name": "one-line-per-entry",
+              "text": "One verbatim program line per entry.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "unmatched-entry-is-error",
+              "text": "An entry that matches no case in the corpus is a hard error (exit 2), not a shrug \u2014 a silent no-op would quietly re-admit a case the kit cannot run if the corpus pin ever moved.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "corpus-byte-for-byte",
+              "text": "The corpus in sources/jq.test is byte-for-byte upstream and is never edited.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "hash-verified-exclusions",
+              "text": "This file is a scoring asset: it is hash-verified against the import and restored before grading.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "exclude-module-loader-cases",
+              "text": "The module-loader cases below are excluded because the kit physically cannot deliver their inputs, not because the semantics are difficult.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "keep-module-grammar-cases",
+              "text": "Only the loader cases are excluded. The module *grammar* cases \u2014 `module (.+1); 0`, `module []; 0`, `include \"a\" (.+1); 0`, `include \"a\" []; 0`, `include \"\\ \"; 0`, `include \"\\(a)\"; 0`, and `%::wat` \u2014 remain in the scored set: they are parse errors that a correct front end rejects without ever touching the filesystem.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "exclude-modulemeta-cases",
+              "text": "Its three cases take the module name \"c\" as input and read tests/modules/c/c.jq from the search path, so they fail for the same reason as the loader cases above.",
+              "stories": []
+            },
+            {
+              "name": "nothing-excluded-for-difficulty",
+              "text": "Nothing is excluded for being hard.",
+              "stories": []
+            }
+          ]
+        }
+      ]
+    },
+    "full_test.sh": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "4df25cda12c2741ee02cb7e22d5e3b62161bd90fde948c88a675cb2a94e70fc5",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "executable-jq-deliverable",
+              "text": "The deliverable is an executable named jq that reads JSON on stdin.",
+              "stories": [
+                "cli-entry",
+                "foundation"
+              ]
+            },
+            {
+              "name": "harness-scores-conformance-run",
+              "text": "`drydock uat` runs `sh sources/full_test.sh` from the completed application root and takes its exit code and output as the score.",
+              "stories": [
+                "release-verification"
+              ]
+            },
+            {
+              "name": "interface-check-distinguishable",
+              "text": "The interface check is separate from the conformance run so that a missing or non-executable program and a genuine conformance failure are distinguishable in the evidence.",
+              "stories": [
+                "release-verification"
+              ]
+            },
+            {
+              "name": "run-conformance-unfiltered",
+              "text": "Do not filter, skip, or reinterpret.",
+              "stories": [
+                "release-verification"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "jq-manual.txt": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "92fc1c179ee6e33d75ffc1f24dd1f0b8ddf5ea666a51224be5088d9431cd8ab3",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "identity-filter",
+              "text": "The absolute simplest filter is `.` .  This filter takes its\ninput and produces the same value as output.  That is, this\nis the identity operator.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "literal-values",
+              "text": "Booleans, null, strings and numbers are written the same way as\nin JSON. Just like everything else in jq, these simple\nvalues take an input and produce an output - `42` is a valid jq\nexpression that takes an input, ignores it, and returns 42\ninstead.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "literal-number-preservation",
+              "text": "However, when parsing a literal jq will store the original literal\nstring. If no mutation is applied to this value then it will make\nto the output in its original form, even if conversion to double\nwould result in a loss.",
+              "stories": [
+                "number-integration"
+              ]
+            },
+            {
+              "name": "double-precision-arithmetic",
+              "text": "Numbers in jq are internally represented by their IEEE754 double\nprecision approximation. Any arithmetic operation with numbers,\nwhether they are literals or results of previous filters, will\nproduce a double precision floating point result.",
+              "stories": [
+                "arithmetic",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "pipe-operator",
+              "text": "The | operator combines two filters by feeding the output(s) of\nthe one on the left into the input of the one on the right. It's\nsimilar to the Unix shell's pipe, if you're used to that.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "comma-operator",
+              "text": "If two filters are separated by a comma, then the\nsame input will be fed into both and the two filters' output\nvalue streams will be concatenated in order: first, all of the\noutputs produced by the left expression, and then all of the\noutputs produced by the right.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "empty-filter",
+              "text": "`empty` returns no results. None at all. Not even `null`.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "generator-semantics",
+              "text": "A jq program is a \"filter\": it takes an input, and produces an\noutput.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "parenthesis-grouping",
+              "text": "Parenthesis work as a grouping operator just as in any typical\nprogramming language.",
+              "stories": [
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "object-field-index",
+              "text": "The simplest *useful* filter has the form `.foo`. When given a\nJSON object (aka dictionary or hash) as input, `.foo` produces\nthe value at the key \"foo\" if the key is present, or null otherwise.",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "optional-field-index",
+              "text": "Just like `.foo`, but does not output an error when `.` is not an\nobject.",
+              "stories": [
+                "indexing",
+                "error-handling"
+              ]
+            },
+            {
+              "name": "object-string-index",
+              "text": "You can also look up fields of an object using syntax like\n`.[\"foo\"]` (`.foo` above is a shorthand version of this, but\nonly for identifier-like strings).",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "array-index",
+              "text": "When the index value is an integer, `.[<number>]` can index\narrays.  Arrays are zero-based, so `.[2]` returns the third\nelement.",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "array-slice",
+              "text": "The `.[<number>:<number>]` syntax can be used to return a\nsubarray of an array or substring of a string.",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "value-iterator",
+              "text": "If you use the `.[index]` syntax, but omit the index\nentirely, it will return *all* of the elements of an\narray.",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "recursive-descent",
+              "text": "Recursively descends `.`, producing every value.",
+              "stories": [
+                "indexing",
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "array-construction",
+              "text": "All of the results produced\nby all of the expressions are collected into one big array.",
+              "stories": [
+                "construction"
+              ]
+            },
+            {
+              "name": "object-construction",
+              "text": "Like JSON, `{}` is for constructing objects (aka\ndictionaries or hashes), as in: `{\"a\": 42, \"b\": 17}`.",
+              "stories": [
+                "construction"
+              ]
+            },
+            {
+              "name": "addition",
+              "text": "The operator `+` takes two filters, applies them both\nto the same input, and adds the results together.",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "array-subtraction",
+              "text": "As well as normal arithmetic subtraction on numbers, the `-`\noperator can be used on arrays to remove all occurrences of\nthe second array's elements from the first array.",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "multiplication-division-modulo",
+              "text": "These infix operators behave as expected when given two numbers.\nDivision by zero raises an error. `x % y` computes x modulo y.",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "string-multiply-divide",
+              "text": "Multiplying a string by a number produces the concatenation of\nthat string that many times. `\"x\" * 0` produces `\"\"`.\n\nDividing a string by another splits the first using the second\nas separators.",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "object-recursive-merge",
+              "text": "Multiplying two objects will merge them recursively: this works\nlike addition but if both objects contain a value for the\nsame key, and the values are objects, the two are merged with\nthe same strategy.",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "abs-builtin",
+              "text": "The builtin function `abs` is defined naively as: `if . < 0 then - . else . end`.",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "length-builtin",
+              "text": "The builtin function `length` gets the length of various\ndifferent types of value:",
+              "stories": [
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "utf8bytelength-builtin",
+              "text": "The builtin function `utf8bytelength` outputs the number of\nbytes used to encode a string in UTF-8.",
+              "stories": [
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "keys-builtin",
+              "text": "The builtin function `keys`, when given an object, returns\nits keys in an array.",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "has-builtin",
+              "text": "The builtin function `has` returns whether the input object\nhas the given key, or the input array has an element at the\ngiven index.",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "in-builtin",
+              "text": "The builtin function `in` returns whether or not the input key is in the\ngiven object, or the input index corresponds to an element\nin the given array.",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "map-values-builtin",
+              "text": "When the input to `map_values(f)` is an object, the output\nobject has the same keys as the input object except for\nthose keys whose values when piped to `f` produce no values\nat all.",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "pick-builtin",
+              "text": "Emit the projection of the input object or array defined by the\nspecified sequence of path expressions, such that if `p` is any\none of these specifications, then `(. | p)` will evaluate to the\nsame value as `(. | pick(pathexps) | p)`.",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "path-expression-output",
+              "text": "Outputs array representations of the given path expression\nin `.`.",
+              "stories": [
+                "path-expressions"
+              ]
+            },
+            {
+              "name": "paths-builtin",
+              "text": "`paths` outputs the paths to all the elements in its input\n(except it does not output the empty list, representing .\nitself).",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "del-builtin",
+              "text": "The builtin function `del` removes a key and its corresponding\nvalue from an object.",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "getpath-builtin",
+              "text": "The builtin function `getpath` outputs the values in `.` found\nat each path in `PATHS`.",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "setpath-builtin",
+              "text": "The builtin function `setpath` sets the `PATHS` in `.` to `VALUE`.",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "delpaths-builtin",
+              "text": "The builtin function `delpaths` deletes the `PATHS` in `.`.",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "to-from-entries",
+              "text": "These functions convert between an object and an array of\nkey-value pairs.",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "select-builtin",
+              "text": "The function `select(f)` produces its input unchanged if\n`f` returns true for that input, and produces no output\notherwise.",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "map-builtin",
+              "text": "A function may take arguments:\n\n    def map(f): [.[] | f];",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "error-builtin",
+              "text": "Produces an error with the input value, or with the message\ngiven as the argument. Errors can be caught with try/catch;\nsee below.",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "halt-exit-status",
+              "text": "Stops the jq program with no further outputs.  jq will exit\nwith exit status `0`.",
+              "stories": [
+                "diagnostics-halt",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "halt-error-exit-status",
+              "text": "The given `exit_code` (defaulting to `5`) will be jq's exit\nstatus.",
+              "stories": [
+                "diagnostics-halt",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "halt-error-stderr",
+              "text": "The input will\nbe printed on `stderr` as raw output (i.e., strings will not\nhave double quotes) with no decoration, not even a newline.",
+              "stories": [
+                "diagnostics-halt"
+              ]
+            },
+            {
+              "name": "loc-builtin",
+              "text": "Produces an object with a \"file\" key and a \"line\" key, with\nthe filename and line number where `$__loc__` occurs, as\nvalues.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "builtins-list",
+              "text": "Returns a list of all builtin functions in the format `name/arity`.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "env-variable",
+              "text": "`$ENV` is an object representing the environment variables as\nset when the jq program started.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "env-builtin",
+              "text": "`env` outputs an object representing jq's current environment.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "build-configuration",
+              "text": "This builtin binding shows the jq executable's build\nconfiguration.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "decnum-check",
+              "text": "This builtin returns true if jq was built with \"decnum\",\nwhich is the current literal number preserving numeric\nbackend implementation for jq.",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "equality",
+              "text": "The expression 'a == b' will produce 'true' if the results of evaluating\na and b are equal (that is, if they represent equivalent JSON values) and\n'false' otherwise.",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "ordering-comparisons",
+              "text": "The comparison operators `>`, `>=`, `<=`, `<` return whether\ntheir left argument is greater than, greater than or equal\nto, less than or equal to or less than their right argument\n(respectively).",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "if-then-else",
+              "text": "`if A then B else C end` will act the same as `B` if `A`\nproduces a value other than false or null, but act the same\nas `C` otherwise.",
+              "stories": [
+                "conditionals"
+              ]
+            },
+            {
+              "name": "optional-else",
+              "text": "`if A then B end` is the same as `if A then B else .  end`.",
+              "stories": [
+                "conditionals"
+              ]
+            },
+            {
+              "name": "boolean-operators",
+              "text": "jq supports the normal Boolean operators `and`, `or`, `not`.",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "alternative-operator",
+              "text": "The `//` operator produces all the values of its left-hand\nside that are neither `false` nor `null`.",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "try-catch",
+              "text": "Errors can be caught by using `try EXP catch EXP`.",
+              "stories": [
+                "error-handling",
+                "error-path-integration"
+              ]
+            },
+            {
+              "name": "error-suppression",
+              "text": "The `?` operator, used as `EXP?`, is shorthand for `try EXP`.",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "label-break",
+              "text": "The `break $label_name` expression will cause the program to\nact as though the nearest (to the left) `label $label_name`\nproduced `empty`.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "break-lexical-scope",
+              "text": "because no label `$out` is visible.",
+              "stories": [
+                "static-checks"
+              ]
+            },
+            {
+              "name": "test-builtin",
+              "text": "Like `match`, but does not return match objects, only `true` or `false`\nfor whether or not the regex matches the input.",
+              "stories": [
+                "regex-match"
+              ]
+            },
+            {
+              "name": "match-builtin",
+              "text": "**match** outputs an object for each match it finds.  Matches have\nthe following fields:",
+              "stories": [
+                "regex-match"
+              ]
+            },
+            {
+              "name": "capture-builtin",
+              "text": "Collects the named captures in a JSON object, with the name\nof each capture as the key, and the matched string as the\ncorresponding value.",
+              "stories": [
+                "regex-match"
+              ]
+            },
+            {
+              "name": "scan-builtin",
+              "text": "Emit a stream of the non-overlapping substrings of the input\nthat match the regex in accordance with the flags, if any\nhave been specified.",
+              "stories": [
+                "regex-split"
+              ]
+            },
+            {
+              "name": "regex-split-builtin",
+              "text": "Splits an input string on each regex match.",
+              "stories": [
+                "regex-split"
+              ]
+            },
+            {
+              "name": "splits-builtin",
+              "text": "These provide the same results as their `split` counterparts,\nbut as a stream instead of an array.",
+              "stories": [
+                "regex-split"
+              ]
+            },
+            {
+              "name": "split-string",
+              "text": "Splits an input string on the separator argument.",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "join-builtin",
+              "text": "Joins the array of elements given as input, using the\nargument as separator.",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "explode-builtin",
+              "text": "Converts an input string into an array of the string's\ncodepoint numbers.",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "implode-builtin",
+              "text": "The inverse of explode.",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "ascii-case-conversion",
+              "text": "Emit a copy of the input string with its alphabetic characters (a-z and A-Z)\nconverted to the specified case.",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "sub-builtin",
+              "text": "Emit the string obtained by replacing the first match of\nregex in the input string with `tostring`, after\ninterpolation.",
+              "stories": [
+                "regex-substitution"
+              ]
+            },
+            {
+              "name": "gsub-builtin",
+              "text": "`gsub` is like `sub` but all the non-overlapping occurrences of the regex are\nreplaced by `tostring`, after interpolation.",
+              "stories": [
+                "regex-substitution"
+              ]
+            },
+            {
+              "name": "trim-builtins",
+              "text": "`trim` trims both leading and trailing whitespace.\n\n`ltrim` trims only leading (left side) whitespace.\n\n`rtrim` trims only trailing (right side) whitespace.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "ltrimstr-builtin",
+              "text": "Outputs its input with the given prefix string removed, if it\nstarts with it.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "rtrimstr-builtin",
+              "text": "Outputs its input with the given suffix string removed, if it\nends with it.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "trimstr-builtin",
+              "text": "Outputs its input with the given string removed at both ends, if it\nstarts or ends with it.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "startswith-builtin",
+              "text": "Outputs `true` if . starts with the given string argument.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "endswith-builtin",
+              "text": "Outputs `true` if . ends with the given string argument.",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "contains-builtin",
+              "text": "The filter `contains(b)` will produce true if b is\ncompletely contained within the input.",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "inside-builtin",
+              "text": "The filter `inside(b)` will produce true if the input is\ncompletely contained within b.",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "indices-builtin",
+              "text": "Outputs an array containing the indices in `.` where `s`\noccurs.",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "index-rindex-builtins",
+              "text": "Outputs the index of the first (`index`) or last (`rindex`)\noccurrence of `s` in the input.",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "any-all-builtins",
+              "text": "The filter `any` takes as input an array of boolean values,\nand produces `true` as output if any of the elements of\nthe array are `true`.",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "index-join-in-builtins",
+              "text": "This builtin produces an object whose keys are computed by\nthe given index expression applied to each value from the\ngiven stream.",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "join-sql-builtin",
+              "text": "This builtin joins the values from the given stream to the\ngiven index.",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "in-sql-builtin",
+              "text": "This builtin outputs `true` if `.` appears in the given\nstream, otherwise it outputs `false`.",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "now-builtin",
+              "text": "The `now` builtin outputs the current time, in seconds since\nthe Unix epoch.",
+              "stories": [
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "gmtime-builtin",
+              "text": "The `gmtime` builtin consumes a number of seconds since the\nUnix epoch and outputs a \"broken down time\" representation of\nGreenwich Mean Time as an array of numbers representing\n(in this order): the year, the month (zero-based), the day of\nthe month (one-based), the hour of the day, the minute of the\nhour, the second of the minute, the day of the week, and the\nday of the year -- all one-based unless otherwise stated.",
+              "stories": [
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "localtime-builtin",
+              "text": "The `localtime` builtin works like the `gmtime` builtin, but\nusing the local timezone setting.",
+              "stories": [
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "mktime-builtin",
+              "text": "The `mktime` builtin consumes \"broken down time\"\nrepresentations of time output by `gmtime` and `strptime`.",
+              "stories": [
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "iso8601-date-builtins",
+              "text": "The `fromdateiso8601` builtin parses datetimes in the ISO 8601\nformat to a number of seconds since the Unix epoch\n(1970-01-01T00:00:00Z).  The `todateiso8601` builtin does the\ninverse.",
+              "stories": [
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "strptime-builtin",
+              "text": "The `strptime(fmt)` builtin parses input strings matching the\n`fmt` argument.  The output is in the \"broken down time\"\nrepresentation consumed by `mktime` and output by `gmtime`.",
+              "stories": [
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "strftime-builtin",
+              "text": "The `strftime(fmt)` builtin formats a time (GMT) with the\ngiven format.  The `strflocaltime` does the same, but using\nthe local timezone setting.",
+              "stories": [
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "unary-math-functions",
+              "text": "One-input C math functions: `acos` `acosh` `asin` `asinh` `atan`\n`atanh` `cbrt` `ceil` `cos` `cosh` `erf` `erfc` `exp` `exp10`\n`exp2` `expm1` `fabs` `floor` `gamma` `j0` `j1` `lgamma` `log`\n`log10` `log1p` `log2` `logb` `nearbyint` `rint` `round`\n`significand` `sin` `sinh` `sqrt` `tan` `tanh` `tgamma` `trunc`\n`y0` `y1`.",
+              "stories": [
+                "math-unary"
+              ]
+            },
+            {
+              "name": "binary-math-functions",
+              "text": "Two-input C math functions: `atan2` `copysign` `drem` `fdim`\n`fmax` `fmin` `fmod` `frexp` `hypot` `jn` `ldexp` `modf`\n`nextafter` `nexttoward` `pow` `remainder` `scalb` `scalbln` `yn`.",
+              "stories": [
+                "math-nary"
+              ]
+            },
+            {
+              "name": "ternary-math-functions",
+              "text": "Three-input C math functions: `fma`.",
+              "stories": [
+                "math-nary"
+              ]
+            },
+            {
+              "name": "special-number-classification",
+              "text": "Some arithmetic operations can yield infinities and \"not a\nnumber\" (NaN) values.  The `isinfinite` builtin returns `true`\nif its input is infinite.  The `isnan` builtin returns `true`\nif its input is a NaN.  The `infinite` builtin returns a\npositive infinite value.  The `nan` builtin returns a NaN.",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "isnormal-builtin",
+              "text": "The `isnormal` builtin returns true if its input is a normal\nnumber.",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "sort-builtin",
+              "text": "The `sort` functions sorts its input, which must be an\narray.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "sort-by-builtin",
+              "text": "`sort_by` may be used to sort by a particular field of an\nobject, or by applying any jq filter.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "group-by-builtin",
+              "text": "`group_by(.foo)` takes as input an array, groups the\nelements having the same `.foo` field into separate arrays,\nand produces all of these arrays as elements of a larger\narray, sorted by the value of the `.foo` field.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "min-max-builtins",
+              "text": "Find the minimum or maximum element of the input array.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "unique-builtin",
+              "text": "The `unique` function takes as input an array and produces\nan array of the same elements, in sorted order, with\nduplicates removed.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "bsearch-builtin",
+              "text": "`bsearch(x)` conducts a binary search for x in the input\narray.",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "flatten-builtin",
+              "text": "The filter `flatten` takes as input an array of nested arrays,\nand produces a flat array in which all arrays inside the original\narray have been recursively replaced by their values.",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "add-builtin",
+              "text": "The filter `add` takes as input an array, and produces as\noutput the elements of the array added together.",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "transpose-builtin",
+              "text": "Transpose a possibly jagged matrix (an array of arrays).\nRows are padded with nulls so the result is always rectangular.",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "combinations-builtin",
+              "text": "Outputs all combinations of the elements of the arrays in the\ninput array.",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "reverse-builtin",
+              "text": "This function reverses an array.",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "range-builtin",
+              "text": "The `range` function produces a range of numbers. `range(4; 10)`\nproduces 6 numbers, from 4 (inclusive) to 10 (exclusive).",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "while-builtin",
+              "text": "The `while(cond; update)` function allows you to repeatedly\napply an update to `.` until `cond` is false.",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "repeat-builtin",
+              "text": "The `repeat(exp)` function allows you to repeatedly\napply expression `exp` to `.` until an error is raised.",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "until-builtin",
+              "text": "The `until(cond; next)` function allows you to repeatedly\napply the expression `next`, initially to `.` then to its own\noutput, until `cond` is true.",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "recurse-builtin",
+              "text": "The `recurse(f)` function allows you to search through a\nrecursive structure, and extract interesting data from all\nlevels.",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "walk-builtin",
+              "text": "The `walk(f)` function applies f recursively to every\ncomponent of the input entity.",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "limit-builtin",
+              "text": "The `limit` function extracts up to `n` outputs from `expr`.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "skip-builtin",
+              "text": "The `skip` function skips the first `n` outputs from `expr`.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "first-last-nth-builtins",
+              "text": "The `first(expr)` and `last(expr)` functions extract the first\nand last values from `expr`, respectively.\n\nThe `nth(n; expr)` function extracts the nth value output by `expr`.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "first-last-array-builtins",
+              "text": "The `first` and `last` functions extract the first\nand last values from any array at `.`.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "isempty-builtin",
+              "text": "Returns true if `exp` produces no outputs, false otherwise.",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "input-builtin",
+              "text": "Outputs one new input.",
+              "stories": [
+                "input-builtins"
+              ]
+            },
+            {
+              "name": "inputs-builtin",
+              "text": "Outputs all remaining inputs, one by one.",
+              "stories": [
+                "input-builtins"
+              ]
+            },
+            {
+              "name": "input-filename-line-builtins",
+              "text": "Returns the name of the file whose input is currently being\nfiltered.\n\nReturns the line number of the input currently being filtered.",
+              "stories": [
+                "input-builtins"
+              ]
+            },
+            {
+              "name": "debug-builtin",
+              "text": "These two filters are like `.` but have as a side-effect the\nproduction of one or more messages on stderr.",
+              "stories": [
+                "diagnostics-halt"
+              ]
+            },
+            {
+              "name": "stderr-builtin",
+              "text": "Prints its input in raw and compact mode to stderr with no\nadditional decoration, not even a newline.",
+              "stories": [
+                "diagnostics-halt"
+              ]
+            },
+            {
+              "name": "reduce-syntax",
+              "text": "The `reduce` syntax allows you to combine all of the results of\nan expression by accumulating them into a single answer.",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "foreach-syntax",
+              "text": "The `foreach` syntax is similar to `reduce`, but intended to\nallow the construction of `limit` and reducers that produce\nintermediate results.",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "format-strings",
+              "text": "The `@foo` syntax is used to format and escape strings,\nwhich is useful for building URLs, documents in a language\nlike HTML or XML, and so forth.",
+              "stories": [
+                "format-strings"
+              ]
+            },
+            {
+              "name": "format-base64",
+              "text": "The input is converted to base64 as specified by RFC 4648.",
+              "stories": [
+                "format-strings"
+              ]
+            },
+            {
+              "name": "format-string-interpolation",
+              "text": "This syntax can be combined with string interpolation in a\nuseful way.",
+              "stories": [
+                "format-strings"
+              ]
+            },
+            {
+              "name": "tostring-builtin",
+              "text": "The `tostring` function prints its input as a\nstring. Strings are left unchanged, and all other values are\nJSON-encoded.",
+              "stories": [
+                "conversion"
+              ]
+            },
+            {
+              "name": "tonumber-builtin",
+              "text": "The `tonumber` function parses its input as a number.",
+              "stories": [
+                "conversion"
+              ]
+            },
+            {
+              "name": "toboolean-builtin",
+              "text": "The `toboolean` function parses its input as a boolean.",
+              "stories": [
+                "conversion"
+              ]
+            },
+            {
+              "name": "tojson-fromjson-builtins",
+              "text": "The `tojson` and `fromjson` builtins dump values as JSON texts\nor parse JSON texts into values, respectively.",
+              "stories": [
+                "conversion",
+                "json-input",
+                "json-output"
+              ]
+            },
+            {
+              "name": "string-interpolation",
+              "text": "Inside a string, you can put an expression inside parens\nafter a backslash. Whatever the expression returns will be\ninterpolated into the string.",
+              "stories": [
+                "interpolation",
+                "lexer"
+              ]
+            },
+            {
+              "name": "comments",
+              "text": "You can write comments in your jq filters using `#`.\n\nA `#` character (not part of a string) starts a comment.\nAll characters from `#` to the end of the line are ignored.",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "update-assignment-operator",
+              "text": "This is the \"update\" operator `|=`.  It takes a filter on the\nright-hand side and works out the new value for the property\nof `.` being assigned to by running the old value through this\nexpression.",
+              "stories": [
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "arithmetic-update-assignment",
+              "text": "jq has a few operators of the form `a op= b`, which are all\nequivalent to `a |= . op b`.",
+              "stories": [
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "plain-assignment-operator",
+              "text": "This is the plain assignment operator.  Unlike the others, the\ninput to the right-hand side (RHS) is the same as the input to\nthe left-hand side (LHS) rather than the value at the LHS\npath, and all values output by the RHS will be used (as shown\nbelow).",
+              "stories": [
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "complex-assignment-left-hand-side",
+              "text": "Lots more things are allowed on the left-hand side of a jq assignment\nthan in most languages.",
+              "stories": [
+                "plain-assignment",
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "variable-binding",
+              "text": "So, there's generally a cleaner way to solve most problems in jq than\ndefining variables. Still, sometimes they do make things easier, so jq\nlets you define variables using `expression as $variable`.",
+              "stories": [
+                "variables"
+              ]
+            },
+            {
+              "name": "destructuring",
+              "text": "Multiple variables may be declared using a single `as` expression by\nproviding a pattern that matches the structure of the input\n(this is known as \"destructuring\"):",
+              "stories": [
+                "variables"
+              ]
+            },
+            {
+              "name": "destructuring-alternative",
+              "text": "The destructuring alternative operator provides a concise mechanism\nfor destructuring an input that can take one of several forms.",
+              "stories": [
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "function-definition",
+              "text": "You can give a filter a name using \"def\" syntax:",
+              "stories": [
+                "syntax-parser",
+                "functions"
+              ]
+            },
+            {
+              "name": "function-filter-arguments",
+              "text": "Arguments are passed as _filters_ (functions with no\narguments), _not_ as values.",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "scoping",
+              "text": "There are two types of symbols in jq: value bindings (a.k.a.,\n\"variables\"), and functions.  Both are scoped lexically,\nwith expressions being able to refer only to symbols that\nhave been defined \"to the left\" of them.",
+              "stories": [
+                "variables",
+                "functions",
+                "language-integration"
+              ]
+            },
+            {
+              "name": "tail-call-optimization",
+              "text": "Tail calls are optimized whenever the expression to the left of\nthe recursive call outputs its last value.",
+              "stories": [
+                "functions",
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "generator-construction",
+              "text": "Even the comma operator is a generator, generating first\nthe values generated by the expression to the left of the\ncomma, then the values generated by the expression on the\nright of the comma.",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "streaming-option",
+              "text": "With the `--stream` option jq can parse input texts in a streaming\nfashion, allowing jq programs to start processing large JSON texts\nimmediately rather than after the parse completes.",
+              "stories": [
+                "streaming"
+              ]
+            },
+            {
+              "name": "truncate-stream-builtin",
+              "text": "Consumes a number as input and truncates the corresponding\nnumber of path elements from the left of the outputs of the\ngiven streaming expression.",
+              "stories": [
+                "streaming"
+              ]
+            },
+            {
+              "name": "fromstream-builtin",
+              "text": "Outputs values corresponding to the stream expression's\noutputs.",
+              "stories": [
+                "streaming"
+              ]
+            },
+            {
+              "name": "tostream-builtin",
+              "text": "The `tostream` builtin outputs the streamed form of its input.",
+              "stories": [
+                "streaming"
+              ]
+            },
+            {
+              "name": "module-system",
+              "text": "jq has a library/module system.  Modules are files whose names end\nin `.jq`.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "import-directive",
+              "text": "Imports a module found at the given path relative to a\ndirectory in a search path.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "include-directive",
+              "text": "Imports a module found at the given path relative to a\ndirectory in a search path as if it were included in place.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "module-directive",
+              "text": "This directive is entirely optional.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "modulemeta-builtin",
+              "text": "Takes a module name as input and outputs the module's metadata\nas an object, with the module's imports (including metadata)\nas an array value for the `deps` key and the module's defined\nfunctions as an array value for the `defs` key.",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "io-stdin-stdout",
+              "text": "Some minimal I/O support (besides reading JSON from standard\ninput, and writing JSON to standard output) is available.",
+              "stories": [
+                "json-input",
+                "json-output",
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "unattached-foundation",
+              "text": "",
+              "stories": []
+            }
+          ]
+        }
+      ]
+    },
+    "jq.test": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "329689763b651096989bd8260b643731083fc5fd17f6bd7834d158713f738cbd",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "tests-are-triples",
+              "text": "Tests are groups of three lines: program, input, expected output",
+              "stories": [
+                "conformance-staging",
+                "cli-entry",
+                "release-verification"
+              ]
+            },
+            {
+              "name": "parse-simple-values",
+              "text": "Simple value tests to check parser. Input is irrelevant",
+              "stories": [
+                "lexer",
+                "expression-parser",
+                "generator-core",
+                "json-input",
+                "json-output"
+              ]
+            },
+            {
+              "name": "accept-byte-order-mark",
+              "text": "But apparently people do, so jq shouldn't break on it.",
+              "stories": [
+                "json-input"
+              ]
+            },
+            {
+              "name": "string-escapes",
+              "text": "We test escapes by matching them against Unicode codepoints",
+              "stories": [
+                "lexer",
+                "json-output"
+              ]
+            },
+            {
+              "name": "string-interpolation",
+              "text": "\"inter\\(\"pol\" + \"ation\")\"",
+              "stories": [
+                "interpolation",
+                "lexer"
+              ]
+            },
+            {
+              "name": "format-strings",
+              "text": "@text,@json,([1,.]|@csv,@tsv),@html,(@uri|.,@urid),@sh,(@base64|.,@base64d)",
+              "stories": [
+                "format-strings"
+              ]
+            },
+            {
+              "name": "format-with-interpolation",
+              "text": "@html \"<b>\\(.)</b>\"",
+              "stories": [
+                "format-strings",
+                "interpolation"
+              ]
+            },
+            {
+              "name": "dictionary-construction",
+              "text": "Dictionary construction syntax",
+              "stories": [
+                "construction",
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "field-access-and-piping",
+              "text": "Field access, piping",
+              "stories": [
+                "indexing",
+                "generator-core"
+              ]
+            },
+            {
+              "name": "negative-array-indices",
+              "text": "Negative array indices",
+              "stories": [
+                "indexing",
+                "plain-assignment",
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "multiple-outputs",
+              "text": "Multiple outputs, iteration",
+              "stories": [
+                "generator-core",
+                "indexing"
+              ]
+            },
+            {
+              "name": "slices",
+              "text": "Slices",
+              "stories": [
+                "indexing",
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "slices-large-offsets",
+              "text": "Slices at large offsets (issue #1108)",
+              "stories": [
+                "indexing",
+                "plain-assignment",
+                "reduction"
+              ]
+            },
+            {
+              "name": "variables",
+              "text": "Variables",
+              "stories": [
+                "variables",
+                "language-integration"
+              ]
+            },
+            {
+              "name": "destructuring",
+              "text": "Destructuring",
+              "stories": [
+                "variables",
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "destructuring-alternation",
+              "text": "Destructuring with alternation",
+              "stories": [
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "user-defined-functions",
+              "text": "User-defined functions",
+              "stories": [
+                "functions",
+                "language-integration"
+              ]
+            },
+            {
+              "name": "function-arity-redefinition",
+              "text": "test multiple function arities and redefinition",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "closures",
+              "text": "test closures and lexical scoping",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "function-argument-binding",
+              "text": "test def f($a) syntax",
+              "stories": [
+                "functions",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "def-precedence",
+              "text": "Test precedence of 'def' vs '|'",
+              "stories": [
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "backtracking-calls",
+              "text": "test backtracking through function calls and returns",
+              "stories": [
+                "functions",
+                "generator-core"
+              ]
+            },
+            {
+              "name": "recursion",
+              "text": "test recursion",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "paths",
+              "text": "Paths",
+              "stories": [
+                "path-expressions",
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "getpath-in-paths",
+              "text": "#1358, getpath/1 should work in path expressions",
+              "stories": [
+                "path-builtins",
+                "path-expressions"
+              ]
+            },
+            {
+              "name": "assignment",
+              "text": "Assignment",
+              "stories": [
+                "plain-assignment",
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "deletion-by-empty-assignment",
+              "text": "#2051, deletion using assigning empty against arrays",
+              "stories": [
+                "update-assignment",
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "conditionals",
+              "text": "Conditionals",
+              "stories": [
+                "conditionals"
+              ]
+            },
+            {
+              "name": "try-catch-optional",
+              "text": "Try/catch and general `?` operator",
+              "stories": [
+                "error-handling",
+                "error-path-integration"
+              ]
+            },
+            {
+              "name": "try-catch-scope",
+              "text": "try/catch catches more than it should #1859",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "try-catch-scope-regression",
+              "text": "Also #1859, but from #2140",
+              "stories": [
+                "error-handling",
+                "error-path-integration"
+              ]
+            },
+            {
+              "name": "object-leak-on-error",
+              "text": "oss-fuzz #66070: objects[] leaks if a non-last element throws an error",
+              "stories": [
+                "error-handling",
+                "generator-core"
+              ]
+            },
+            {
+              "name": "string-operations",
+              "text": "string operations",
+              "stories": [
+                "trimming",
+                "split-codepoints",
+                "containment-search"
+              ]
+            },
+            {
+              "name": "trim-whitespace",
+              "text": "trim",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "prefix-trim-nonstring",
+              "text": "ltrimstr/1 and rtrimstr/1 return an error for non-strings. #2969",
+              "stories": [
+                "trimming"
+              ]
+            },
+            {
+              "name": "trim-no-leak",
+              "text": "ltrimstr/1 rtrimstr/1 don't leak on invalid input #2977",
+              "stories": [
+                "trimming",
+                "error-handling"
+              ]
+            },
+            {
+              "name": "module-system",
+              "text": "module system",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "number-literals",
+              "text": "Tests to cover the new toliteral number functionality",
+              "stories": [
+                "number-integration",
+                "json-input",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "literal-preserved",
+              "text": "When no arithmetic is involved jq should preserve the literal value",
+              "stories": [
+                "number-integration",
+                "json-output"
+              ]
+            },
+            {
+              "name": "arithmetic-truncates",
+              "text": "Applying arithmetic to the value will truncate the result to double",
+              "stories": [
+                "arithmetic",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "nan-from-json",
+              "text": "nan is parsed as a valid NaN value from JSON",
+              "stories": [
+                "json-input",
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "nan-payload-rejected",
+              "text": "NaN with payload is not parsed",
+              "stories": [
+                "json-input"
+              ]
+            },
+            {
+              "name": "keyword-names",
+              "text": "Using a keyword as variable/label name",
+              "stories": [
+                "lexer",
+                "variables",
+                "early-termination"
+              ]
+            },
+            {
+              "name": "object-construction",
+              "text": "Object construction",
+              "stories": [
+                "construction"
+              ]
+            },
+            {
+              "name": "depth-parsing-printing",
+              "text": "regression tests for #3413",
+              "stories": [
+                "depth-limit-integration",
+                "json-input",
+                "json-output"
+              ]
+            },
+            {
+              "name": "depth-paths",
+              "text": "regression test for CVE-2026-33947",
+              "stories": [
+                "depth-limit-integration",
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "depth-containment",
+              "text": "regression test for CVE-2026-40612",
+              "stories": [
+                "depth-limit-integration",
+                "containment-search"
+              ]
+            },
+            {
+              "name": "depth-merge",
+              "text": "regression test for CVE-2026-43896",
+              "stories": [
+                "depth-limit-integration",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "depth-equality",
+              "text": "regression test for deep structural equality recursion",
+              "stories": [
+                "depth-limit-integration",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "depth-ordering",
+              "text": "regression tests for deep ordering comparisons",
+              "stories": [
+                "depth-limit-integration",
+                "ordering-builtins",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "numeric-comparisons",
+              "text": "Check numeric comparison binops",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "equality-tests",
+              "text": "And some in/equality tests",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "containment-operator",
+              "text": "containment operator",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "containment-nul",
+              "text": "containment operator (embedded NULs!)",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "short-circuiting",
+              "text": "Check short-circuiting",
+              "stories": [
+                "stream-predicates",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "index-large-number",
+              "text": "#2815",
+              "stories": [
+                "indexing",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "first-single",
+              "text": "Check that first(g) does not extract more than one value from g",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "cartesian-builtins",
+              "text": "Check that various builtins evaluate all arguments where appropriate,\ndoing cartesian products where appropriate.",
+              "stories": [
+                "builtin-integration",
+                "early-termination",
+                "iteration-builtins",
+                "containment-search"
+              ]
+            },
+            {
+              "name": "limit-per-value",
+              "text": "Check that limit does work for each value produced by n!",
+              "stories": [
+                "early-termination",
+                "builtin-integration"
+              ]
+            },
+            {
+              "name": "nth-per-value",
+              "text": "Same check for nth",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "range-per-value",
+              "text": "Same check for range/3",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "range-one-arg",
+              "text": "Same check for range/1",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "index-per-value",
+              "text": "Same check for index/1, rindex/1, indices/1",
+              "stories": [
+                "containment-search"
+              ]
+            },
+            {
+              "name": "join-per-value",
+              "text": "Same check for join/1",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "flatten-per-value",
+              "text": "Same check for flatten/1",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "add-empty",
+              "text": "Real-world use case for add(empty)",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "lm-functions",
+              "text": "Should write a test that calls the -lm function from C (or bc(1)) to\ncheck that they match the corresponding jq functions.  However,",
+              "stories": [
+                "math-unary",
+                "math-nary"
+              ]
+            },
+            {
+              "name": "basic-numbers",
+              "text": "Basic numbers tests: integers, powers of two",
+              "stories": [
+                "math-unary",
+                "math-nary",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "dead-code-builtins",
+              "text": "check that dead code removal occurs after builtin it generation",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "regression-1347",
+              "text": "Regression test for #1347",
+              "stories": [
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "regression-1368",
+              "text": "Regression test for #1368",
+              "stories": [
+                "update-assignment",
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "setpath-no-leak",
+              "text": "setpath/2 does not leak the input after an invalid get #2970",
+              "stories": [
+                "path-builtins",
+                "error-handling"
+              ]
+            },
+            {
+              "name": "setpath-array-leak",
+              "text": "oss-fuzz #66061: setpath/2 leaks when indexing array with array",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "strflocaltime-fmt",
+              "text": "regression test for CVE-2025-49014 (use of fmt after free)",
+              "stories": [
+                "format-strings",
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "day-of-week",
+              "text": "Check day-of-week and day of year computations",
+              "stories": [
+                "date-formatting",
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "strftime-type-error",
+              "text": "oss-fuzz #67403: non-string argument with number input fails assert",
+              "stories": [
+                "date-formatting"
+              ]
+            },
+            {
+              "name": "foreach-regression",
+              "text": "regression test for #3227",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "reduce-compiles",
+              "text": "This, while useless, should still compile.",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "label-break",
+              "text": "[(label $here | .[] | if .>1 then break $here else . end), \"hi!\"]",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "unknown-name-error",
+              "text": "jq: error: $bar is not defined at <top-level>, line 1, column 20:",
+              "stories": [
+                "static-checks",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "runtime-error-expectations",
+              "text": "Runtime error: \"jq: Cannot index array with string (\\\"c\\\")\"",
+              "stories": [
+                "exit-codes",
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "debug-input-no-crash",
+              "text": "calling input/0, or debug/0 in a test doesn't crash jq",
+              "stories": [
+                "diagnostics-halt",
+                "input-builtins"
+              ]
+            },
+            {
+              "name": "object-builtins",
+              "text": "with_entries(.key |= \"KEY_\" + .)",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "object-keys-has",
+              "text": "map(has(2))",
+              "stories": [
+                "object-builtins"
+              ]
+            },
+            {
+              "name": "type-selectors",
+              "text": "[.[]|scalars]",
+              "stories": [
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "utf8-byte-length",
+              "text": "utf8bytelength",
+              "stories": [
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "ordering-min-max",
+              "text": "[min, max, min_by(.[1]), max_by(.[1]), min_by(.[2]), max_by(.[2])]",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "bsearch",
+              "text": "bsearch(0,1,2,3,4)",
+              "stories": [
+                "ordering-builtins"
+              ]
+            },
+            {
+              "name": "special-numbers-modulo",
+              "text": "[nan % 1, 1 % nan | isnan]",
+              "stories": [
+                "special-numbers",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "abs-builtin",
+              "text": "map(abs)",
+              "stories": [
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "math-sqrt",
+              "text": "[.[]|sqrt]",
+              "stories": [
+                "math-unary"
+              ]
+            },
+            {
+              "name": "tonumber-arithmetic",
+              "text": "1 + tonumber + (\"10\" | tonumber)",
+              "stories": [
+                "conversion",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "json-round-trip",
+              "text": "tojson | fromjson",
+              "stories": [
+                "conversion",
+                "json-output",
+                "json-input"
+              ]
+            },
+            {
+              "name": "explode-implode",
+              "text": "explode/implode",
+              "stories": [
+                "split-codepoints"
+              ]
+            },
+            {
+              "name": "walk",
+              "text": "walk",
+              "stories": [
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "mktime",
+              "text": "mktime",
+              "stories": [
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "strptime-roundtrip",
+              "text": "[strptime(\"%Y-%m-%dT%H:%M:%SZ\")|(.,mktime)]",
+              "stories": [
+                "date-formatting",
+                "date-conversion"
+              ]
+            },
+            {
+              "name": "arithmetic-operators",
+              "text": "[16 / 4 / 2, 16 / 4 * 2, 16 - 4 - 2, 16 - 4 + 2]",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "division-by-zero",
+              "text": "try (1/0) catch .",
+              "stories": [
+                "arithmetic",
+                "error-handling"
+              ]
+            },
+            {
+              "name": "any-all",
+              "text": "[any,all]",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "in-membership",
+              "text": "range(5;10)|IN(range(10))",
+              "stories": [
+                "stream-predicates"
+              ]
+            },
+            {
+              "name": "isempty",
+              "text": "isempty(empty)",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "path-del-pick",
+              "text": "pick(.a.b.c)",
+              "stories": [
+                "path-builtins"
+              ]
+            },
+            {
+              "name": "introspection-builtins",
+              "text": "builtins|length > 10",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "loc-binding",
+              "text": "{ a, $__loc__, c }",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "transpose",
+              "text": "transpose",
+              "stories": [
+                "array-builtins"
+              ]
+            },
+            {
+              "name": "special-numbers-infinite",
+              "text": "[(infinite, -infinite) % (1, -1, infinite)]",
+              "stories": [
+                "arithmetic",
+                "special-numbers"
+              ]
+            },
+            {
+              "name": "unattached-foundation",
+              "text": "<unattached story=\"foundation\"/>",
+              "stories": [
+                "foundation"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "lexer.l": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "cfb3af17a786df30d7e30dae5861b84747d4904f8ce7ae9ab9b48bde342ee7f3",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "skip-comments",
+              "text": "\"#\" { yy_push_state(IN_COMMENT, yyscanner); }",
+              "stories": [
+                "lexer"
+              ]
+            },
+            {
+              "name": "expand-string-interpolation",
+              "text": "return enter(QQSTRING_INTERP_START, YY_START, yyscanner);",
+              "stories": [
+                "lexer",
+                "interpolation"
+              ]
+            },
+            {
+              "name": "recognize-format-strings",
+              "text": "\"@\"[a-zA-Z0-9_]+ {",
+              "stories": [
+                "lexer",
+                "format-strings"
+              ]
+            },
+            {
+              "name": "pass-escapes-to-json-parser",
+              "text": "/* pass escapes to the json parser */",
+              "stories": [
+                "lexer",
+                "json-input"
+              ]
+            },
+            {
+              "name": "reject-invalid-characters",
+              "text": ". { return INVALID_CHARACTER; }",
+              "stories": [
+                "lexer"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "parser.y": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "803aa7c0b1acba2228e52d1de392fb51e60a7bbe23e42870aea1d62c43360c60",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "module-metadata-constant",
+              "text": "Module metadata must be constant",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "module-metadata-object",
+              "text": "Module metadata must be an object",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "import-path-constant",
+              "text": "Import path must be constant",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "import-as-directive",
+              "text": "\"import\" ImportFrom \"as\" BINDING {",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "include-directive",
+              "text": "\"include\" ImportFrom {",
+              "stories": [
+                "module-syntax"
+              ]
+            },
+            {
+              "name": "invalid-object-key",
+              "text": "Cannot use %s (%s) as object key",
+              "stories": [
+                "static-checks",
+                "construction"
+              ]
+            },
+            {
+              "name": "object-key-parentheses",
+              "text": "May need parentheses around object key expression",
+              "stories": [
+                "construction",
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "break-requires-label",
+              "text": "break requires a label to break to",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "label-block",
+              "text": "\"label\" BINDING '|' Query {",
+              "stories": [
+                "early-termination"
+              ]
+            },
+            {
+              "name": "quoted-field-suggestion",
+              "text": "try .[\\\"field\\\"] instead of .field for unusually named fields",
+              "stories": [
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "unterminated-if",
+              "text": "Possibly unterminated 'if' statement",
+              "stories": [
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "unterminated-try",
+              "text": "Possibly unterminated 'try' statement",
+              "stories": [
+                "syntax-parser",
+                "error-handling"
+              ]
+            },
+            {
+              "name": "if-elif-else",
+              "text": "\"if\" Query \"then\" Query ElseBody {",
+              "stories": [
+                "conditionals",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "try-catch",
+              "text": "\"try\" Expr \"catch\" Expr {",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "optional-access",
+              "text": "Term '[' Query ']' '?' {",
+              "stories": [
+                "error-handling",
+                "indexing"
+              ]
+            },
+            {
+              "name": "library-no-main",
+              "text": "library should only have function definitions, not a main expression",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "function-with-params",
+              "text": "\"def\" IDENT '(' Params ')' ':' Query ';' {",
+              "stories": [
+                "functions",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "function-without-params",
+              "text": "\"def\" IDENT ':' Query ';' {",
+              "stories": [
+                "functions",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "call-user-function",
+              "text": "IDENT '(' Args ')' {",
+              "stories": [
+                "functions"
+              ]
+            },
+            {
+              "name": "pattern-alternation",
+              "text": "RepPatterns \"?//\" Pattern {",
+              "stories": [
+                "pattern-alternation"
+              ]
+            },
+            {
+              "name": "array-destructuring",
+              "text": "'[' ArrayPats ']' {",
+              "stories": [
+                "variables"
+              ]
+            },
+            {
+              "name": "object-destructuring",
+              "text": "'{' ObjPats '}' {",
+              "stories": [
+                "variables"
+              ]
+            },
+            {
+              "name": "destructure-as",
+              "text": "Expr \"as\" Patterns '|' Query {",
+              "stories": [
+                "variables",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "bind-variable",
+              "text": "$$ = gen_location(@$, locations, gen_op_unbound(LOADV, jv_string_value($1)));",
+              "stories": [
+                "variables"
+              ]
+            },
+            {
+              "name": "reduce",
+              "text": "\"reduce\" Expr \"as\" Patterns '(' Query ';' Query ')' {",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "foreach",
+              "text": "\"foreach\" Expr \"as\" Patterns '(' Query ';' Query ';' Query ')' {",
+              "stories": [
+                "reduction"
+              ]
+            },
+            {
+              "name": "pipe",
+              "text": "Query '|' Query {",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "comma",
+              "text": "Query ',' Query {",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "identity",
+              "text": "'.' {",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "literal-values",
+              "text": "LITERAL {",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "boolean-null-literals",
+              "text": "if (strcmp(s, \"false\") == 0)",
+              "stories": [
+                "generator-core"
+              ]
+            },
+            {
+              "name": "string-interpolation",
+              "text": "QQString QQSTRING_INTERP_START Query QQSTRING_INTERP_END {",
+              "stories": [
+                "interpolation"
+              ]
+            },
+            {
+              "name": "format-filter",
+              "text": "FORMAT {",
+              "stories": [
+                "format-strings"
+              ]
+            },
+            {
+              "name": "string-tokens",
+              "text": "%token QQSTRING_START",
+              "stories": [
+                "lexer",
+                "interpolation"
+              ]
+            },
+            {
+              "name": "logical-or",
+              "text": "Expr \"or\" Expr {",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "logical-and",
+              "text": "Expr \"and\" Expr {",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "alternative",
+              "text": "Expr \"//\" Expr {",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "equality",
+              "text": "Expr \"==\" Expr {",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "ordering",
+              "text": "Expr '<' Expr {",
+              "stories": [
+                "comparisons"
+              ]
+            },
+            {
+              "name": "constant-folding",
+              "text": "static block constant_fold(block a, block b, int op) {",
+              "stories": [
+                "arithmetic",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "addition",
+              "text": "Expr '+' Expr {",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "multiplicative",
+              "text": "Expr '%' Expr {",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "negation",
+              "text": "'-' Term {",
+              "stories": [
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "plain-assign",
+              "text": "Expr '=' Expr {",
+              "stories": [
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "slice-assign",
+              "text": "Term '[' Query ':' Query ']' %prec NONOPT {",
+              "stories": [
+                "indexing",
+                "plain-assignment"
+              ]
+            },
+            {
+              "name": "update-assign",
+              "text": "Expr \"|=\" Expr {",
+              "stories": [
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "update-arithmetic",
+              "text": "Expr \"+=\" Expr {",
+              "stories": [
+                "update-assignment",
+                "arithmetic"
+              ]
+            },
+            {
+              "name": "definedor-assign",
+              "text": "Expr \"//=\" Expr {",
+              "stories": [
+                "update-assignment",
+                "comparisons"
+              ]
+            },
+            {
+              "name": "hidden-loadvn",
+              "text": "'$' '$' '$' BINDING {",
+              "stories": [
+                "update-assignment"
+              ]
+            },
+            {
+              "name": "index-access",
+              "text": "Term '[' Query ']' %prec NONOPT {",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "iterate",
+              "text": "Term '[' ']' %prec NONOPT {",
+              "stories": [
+                "indexing"
+              ]
+            },
+            {
+              "name": "recursive-descent",
+              "text": "REC {",
+              "stories": [
+                "indexing",
+                "iteration-builtins"
+              ]
+            },
+            {
+              "name": "location-keyword",
+              "text": "\"$__loc__\" {",
+              "stories": [
+                "introspection"
+              ]
+            },
+            {
+              "name": "array-construction",
+              "text": "'[' Query ']' {",
+              "stories": [
+                "construction"
+              ]
+            },
+            {
+              "name": "object-construction",
+              "text": "'{' DictPairs '}' {",
+              "stories": [
+                "construction"
+              ]
+            },
+            {
+              "name": "parse-entry",
+              "text": "Module Imports Query {",
+              "stories": [
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "syntax-error-report",
+              "text": "locfile_locate(locations, *loc, \"jq: error: %s\", s);",
+              "stories": [
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "invalid-literal",
+              "text": "Invalid literal",
+              "stories": [
+                "lexer",
+                "syntax-parser"
+              ]
+            },
+            {
+              "name": "operator-precedence",
+              "text": "%left '*' '/' '%'",
+              "stories": [
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "parenthesized",
+              "text": "'(' Query ')' {",
+              "stories": [
+                "expression-parser"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "run_conformance.py": {
+      "state": "current",
+      "versions": [
+        {
+          "commit": "4b35341",
+          "date": "2026-12-25",
+          "hash": "c1b5be717d542f2d2dc4f4a694dd02ae8c8f84b25f15c6224fbb6a784abe7492",
+          "release": "",
+          "state": "consumed",
+          "via": "plan",
+          "ticket": null,
+          "requirements": [
+            {
+              "name": "run-conformance-corpus",
+              "text": "Run the upstream jq conformance corpus against a candidate implementation.",
+              "stories": [
+                "release-verification",
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "drive-candidate-per-case",
+              "text": "Upstream jq grades itself, through its own ``--run-tests`` flag; a self-graded suite proves nothing here, so this runner re-implements the corpus protocol and drives the candidate as a subprocess, one process per case.",
+              "stories": [
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "require-jq-command",
+              "text": "command that runs the candidate. Required -- this harness is language-neutral and deliberately has no default implementation language.",
+              "stories": [
+                "foundation",
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "imported-sources-layout",
+              "text": "Imported sources land in ``sources/`` inside the application directory, so this is normally invoked as ``python3 sources/run_conformance.py`` from that directory.",
+              "stories": [
+                "foundation"
+              ]
+            },
+            {
+              "name": "staged-runner-verified",
+              "text": "It is staged verbatim into the build directory, hash-verified against the import, and restored before grading.",
+              "stories": [
+                "conformance-staging",
+                "release-verification"
+              ]
+            },
+            {
+              "name": "exit-status-is-verdict",
+              "text": "Its exit status is the acceptance verdict.",
+              "stories": [
+                "exit-codes",
+                "release-verification"
+              ]
+            },
+            {
+              "name": "compile-versus-runtime-failure",
+              "text": "The distinction is load-bearing: the corpus's %%FAIL cases are programs that must not compile, while an ordinary case may legitimately raise at run time part-way through its output and still be correct.",
+              "stories": [
+                "exit-codes",
+                "error-handling",
+                "static-checks",
+                "syntax-parser",
+                "expression-parser"
+              ]
+            },
+            {
+              "name": "runtime-errors-judged-on-prior-output",
+              "text": "several cases raise part-way through a generator and are judged on the outputs produced before the raise, exactly as upstream judges them.",
+              "stories": [
+                "generator-core",
+                "error-handling",
+                "exit-codes"
+              ]
+            },
+            {
+              "name": "runaway-generator-timeout",
+              "text": "jq's own suite runs the whole corpus in under a second; anything near this bound is a runaway generator.",
+              "stories": [
+                "generator-core",
+                "iteration-builtins",
+                "early-termination"
+              ]
+            },
+            {
+              "name": "diagnostic-text-not-compared",
+              "text": "The text is parsed and reported so a reader can see what upstream said, and is never compared.",
+              "stories": [
+                "error-handling"
+              ]
+            },
+            {
+              "name": "corpus-line-format",
+              "text": "cases are groups of lines separated by blank lines; blank lines and lines starting with ``#`` are ignored.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "exclusions-verbatim-lines",
+              "text": "Read the declared exclusions: one verbatim program line per entry, ``#`` for reasons.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "stale-exclusion-is-error",
+              "text": "An exclusion that matches nothing is a hard error rather than a shrug.",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "missing-corpus-error",
+              "text": "corpus not found at {CORPUS}",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "malformed-corpus-error",
+              "text": "case has a program but no input line; the corpus is malformed",
+              "stories": [
+                "conformance-staging"
+              ]
+            },
+            {
+              "name": "split-on-newlines-only",
+              "text": "Split on newlines only.",
+              "stories": [
+                "json-input",
+                "json-output",
+                "trimming"
+              ]
+            },
+            {
+              "name": "structural-value-equality",
+              "text": "Structural, not textual: ``1`` and ``1.0`` are the same jq value and the corpus relies on that.",
+              "stories": [
+                "comparisons",
+                "number-integration"
+              ]
+            },
+            {
+              "name": "booleans-matched-by-type",
+              "text": "Python's ``==`` almost does this, but it also equates ``True`` with ``1`` and ``False`` with ``0``, which jq does not; booleans are therefore matched by identity of type before anything else.",
+              "stories": [
+                "comparisons",
+                "type-builtins"
+              ]
+            },
+            {
+              "name": "json-report-mode",
+              "text": "machine-readable report",
+              "stories": [
+                "json-output"
+              ]
+            },
+            {
+              "name": "list-cases-run-nothing",
+              "text": "print the cases and run nothing",
+              "stories": [
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "select-cases-by-regex",
+              "text": "run only cases whose program matches REGEX (development aid; the acceptance gate always runs the whole corpus)",
+              "stories": [
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "verbose-lists-passing",
+              "text": "list passing cases too",
+              "stories": [
+                "cli-entry"
+              ]
+            },
+            {
+              "name": "per-case-timeout-option",
+              "text": "seconds per case",
+              "stories": [
+                "cli-entry"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

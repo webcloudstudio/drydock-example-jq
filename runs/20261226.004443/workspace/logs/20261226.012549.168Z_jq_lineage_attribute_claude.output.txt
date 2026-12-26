@@ -1,0 +1,128 @@
+<requirement name="generator-model" stories="generator-core,reduction,early-termination">
+Almost every filter is a **generator**: it takes one input and produces a stream of zero, one, or many outputs, and downstream filters run once per upstream output.
+</requirement>
+<requirement name="backtracking-constructs" stories="reduction,early-termination,pattern-alternation">
+`reduce`, `foreach`, `limit`, `first`, `label`/`break`, and the `?//` destructuring alternative are all defined in terms of it.
+</requirement>
+<requirement name="generator-core-forms" stories="generator-core,indexing,arithmetic,comparisons">
+Evaluate a filter as something that yields a stream of values:
+`.`, literals, `|`, `,`, field access, iteration, arithmetic, comparison, and `empty`.
+</requirement>
+<requirement name="construction-cartesian" stories="construction,indexing,generator-core">
+Get `[.[] | f]`, cartesian products over multi-output arguments, and short-circuiting right.
+</requirement>
+<requirement name="cli-invocation" stories="cli-entry,foundation">
+`-c` is the only option exercised.
+</requirement>
+<requirement name="stdin-json" stories="json-input,cli-entry">
+with JSON on **stdin**.
+</requirement>
+<requirement name="stdout-per-line" stories="json-output,cli-entry,exit-codes">
+It writes each value the program produces to **stdout** as one
+compact JSON value per line, and exits `0`.
+</requirement>
+<requirement name="launcher-delegates" stories="foundation,cli-entry">
+`main` should parse arguments and delegate.
+</requirement>
+<requirement name="reject-invalid-exit-3" stories="lexer,expression-parser,syntax-parser,static-checks,module-syntax,exit-codes">
+Reject invalid programs with exit `3`.
+</requirement>
+<requirement name="valid-programs-never-exit-3" stories="exit-codes,static-checks">
+Exit `3` on a valid
+program is always a failure.
+</requirement>
+<requirement name="partial-output-then-raise" stories="exit-codes,error-handling,error-path-integration">
+A case may legitimately emit several values and then raise; the harness compares the values
+produced before the raise, so exit `5` is not by itself a failure.
+</requirement>
+<requirement name="parser-source-authority" stories="lexer,expression-parser,syntax-parser">
+Follow `sources/lexer.l` and `sources/parser.y` directly.
+</requirement>
+<requirement name="precedence-and-forms" stories="expression-parser,syntax-parser,interpolation">
+Precedence, `?` suffixes, string interpolation, and the `def` forms are all
+settled there.
+</requirement>
+<requirement name="lexer-tokens" stories="lexer,interpolation">
+The authority on tokens, string interpolation, and escape handling.
+</requirement>
+<requirement name="operator-precedence-authority" stories="expression-parser,syntax-parser">
+The authority on operator precedence, associativity, and the shape of every syntactic form.
+</requirement>
+<requirement name="control-flow-forms" stories="conditionals,error-handling,comparisons,reduction,early-termination,iteration-builtins,language-integration">
+`if`/`then`/`elif`/`else`/`end`, `try`/`catch` and `?`, `//`, `reduce`, `foreach`, `label`/`break`, `limit`, `first`, `last`, `until`, `while`, `recurse`.
+</requirement>
+<requirement name="paths-and-assignment" stories="path-expressions,path-builtins,plain-assignment,update-assignment">
+Assignment is defined over path expressions, so this cannot precede step 2.
+</requirement>
+<requirement name="functions-variables-destructuring" stories="functions,variables,pattern-alternation">
+`def` with arity and closures, `as` bindings, object and array patterns, and the `?//` alternative operator.
+</requirement>
+<requirement name="numbers-edge-cases" stories="special-numbers,number-integration,introspection,arithmetic">
+`nan`, `infinite`, integer/float equality, large literals,
+and the `have_decnum` builtin — return `false` from it and the corpus takes its
+non-decNumber branch, which native floats satisfy.
+</requirement>
+<requirement name="structural-comparison" stories="json-output,number-integration">
+Values are compared structurally, not textually.
+</requirement>
+<requirement name="number-and-order" stories="generator-core,json-output">
+Formatting of output is
+therefore not under test, but the **number and order** of values is.
+</requirement>
+<requirement name="corpus-format" stories="conformance-staging">
+Cases are separated by blank
+lines; blank lines and `#` lines are ignored.
+</requirement>
+<requirement name="fail-case-rejected" stories="static-checks,conformance-staging">
+A case preceded by `%%FAIL` is a program
+that must be **rejected at compile time**: the following lines are upstream jq's
+diagnostic, which this harness records but never compares.
+</requirement>
+<requirement name="declared-exclusions" stories="conformance-staging,foundation">
+They are reported as
+`skipped` and are not part of the score.
+</requirement>
+<requirement name="module-grammar-cases" stories="module-syntax">
+The module *grammar* cases are **not** excluded and must pass.
+</requirement>
+<requirement name="scoring-entry-point" stories="release-verification,conformance-staging">
+`sources/full_test.sh` is the single scoring entry point.
+</requirement>
+<requirement name="read-only-assets" stories="conformance-staging">
+Do not write to them.
+</requirement>
+<requirement name="every-story-slices" stories="foundation">
+**Every other story runs its own slice, and the slice executes cases.**
+</requirement>
+<requirement name="select-option" stories="foundation">
+`--select` takes a regular expression matched against the case's program text.
+</requirement>
+<requirement name="whole-corpus-once" stories="release-verification">
+**Exactly one acceptance check runs the whole corpus.**
+</requirement>
+<requirement name="readme" stories="release-verification">
+Deliver a concise project `README.md` documenting the stdin/stdout interface, the exit
+codes, and the `sh sources/full_test.sh` command.
+</requirement>
+<requirement name="no-third-party-runtime" stories="foundation">
+The project declares no third-party runtime dependency.
+</requirement>
+<requirement name="written-from-specification" stories="foundation">
+The interpreter is written from the specification.
+</requirement>
+<requirement name="no-network" stories="foundation">
+No network access at any point, including at test time.
+</requirement>
+<requirement name="staging-table" stories="conformance-staging">
+Record this table in the Analysis so every asset is staged onto disk in the build
+directory.
+</requirement>
+<requirement name="builtin-families" stories="type-builtins,trimming,conversion,split-codepoints,format-strings,object-builtins,array-builtins,ordering-builtins,date-formatting,date-conversion,streaming,input-builtins,diagnostics-halt,introspection,builtin-integration">
+Work outward from `sources/builtin.jq` and the manual: strings, arrays,
+objects, `sort_by`/`group_by`/`unique_by`, `@base64`/`@uri`/`@csv`/`@tsv`/`@sh`
+formats, the date functions, `tostream`, `input`/`inputs`, `$__loc__`, `debug`.
+</requirement>
+<requirement name="manual-normative-builtins" stories="regex-match,regex-split,regex-substitution,containment-search,stream-predicates,math-unary,math-nary,comparisons,iteration-builtins,early-termination,path-builtins,special-numbers">
+The primary specification, and the normative description of every builtin.
+</requirement>
+<unattached story="depth-limit-integration"/>

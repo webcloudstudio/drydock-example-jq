@@ -1,0 +1,201 @@
+[
+  {
+    "id": "Q-001",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-ConformanceStaging.md",
+    "story": "conformance-staging",
+    "status": "recommended",
+    "archived": false,
+    "title": "No selector probe declarations",
+    "description": "The Blueprint contract asks for a probe declaration on scoped runner criteria, but COMPASS.md forbids every harness mode that runs no cases. COMPASS.md takes precedence.",
+    "options": [
+      {
+        "value": "no-probe",
+        "label": "Omit probes; each criterion asserts a non-zero case count from the JSON tally"
+      },
+      {
+        "value": "probe",
+        "label": "Declare probes using a mode that runs no cases"
+      }
+    ],
+    "system_choice": "no-probe"
+  },
+  {
+    "id": "Q-002",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "ARCHITECTURE.md",
+    "story": "foundation",
+    "status": "recommended",
+    "archived": false,
+    "title": "Interpreter used by the jq launcher",
+    "description": "The technology stack asks launchers to select .venv, while COMPASS.md requires running with no installation step and the product has no runtime dependency.",
+    "options": [
+      {
+        "value": "venv-then-system",
+        "label": "Use .venv/bin/python when present, otherwise python3"
+      },
+      {
+        "value": "venv-only",
+        "label": "Require .venv and stop with a diagnostic when it is missing"
+      }
+    ],
+    "system_choice": "venv-then-system"
+  },
+  {
+    "id": "Q-003",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-GeneratorCore.md",
+    "story": "generator-core",
+    "status": "recommended",
+    "archived": false,
+    "title": "Evaluation model",
+    "description": "Filters must backtrack, stop early, and handle deep recursion.",
+    "options": [
+      {
+        "value": "closures",
+        "label": "AST compiled to closures returning Python generators, with an enlarged thread stack and loops for long iterations"
+      },
+      {
+        "value": "vm",
+        "label": "Bytecode machine with an explicit backtracking stack"
+      }
+    ],
+    "system_choice": "closures"
+  },
+  {
+    "id": "Q-004",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-JsonOutput.md",
+    "story": "json-output",
+    "status": "recommended",
+    "archived": false,
+    "title": "Number representation",
+    "description": "The corpus takes its non-decNumber branch with native doubles but expects some unchanged large literals to survive on stdout.",
+    "options": [
+      {
+        "value": "double-with-literal",
+        "label": "Doubles for all operations; keep the source literal for stdout until a value changes"
+      },
+      {
+        "value": "decimal",
+        "label": "Arbitrary precision decimals"
+      }
+    ],
+    "system_choice": "double-with-literal"
+  },
+  {
+    "id": "Q-005",
+    "type": "choice",
+    "severity": "material",
+    "origin": "plan",
+    "blueprint": "FEATURE-Functions.md",
+    "story": "functions",
+    "status": "recommended",
+    "archived": false,
+    "title": "How jq-defined builtins are delivered",
+    "description": "Builtins may be written natively or as jq source held in the package. Nothing may be read from sources/ at run time.",
+    "options": [
+      {
+        "value": "mixed",
+        "label": "Bundled jq prelude compiled lazily, with native code where depth or speed requires it"
+      },
+      {
+        "value": "native",
+        "label": "All builtins native"
+      }
+    ],
+    "system_choice": "mixed"
+  },
+  {
+    "id": "Q-006",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-CliEntry.md",
+    "story": "cli-entry",
+    "status": "recommended",
+    "archived": false,
+    "title": "Missing program argument",
+    "description": "The sources state no contract for invocation without a program.",
+    "options": [],
+    "system_choice": "Write a usage line to stderr and exit 2."
+  },
+  {
+    "id": "Q-007",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-ExitCodes.md",
+    "story": "exit-codes",
+    "status": "recommended",
+    "archived": false,
+    "title": "Invalid input and internal resource failures",
+    "description": "The sources state no exit status for invalid stdin JSON or interpreter resource exhaustion.",
+    "options": [],
+    "system_choice": "Write a diagnostic to stderr and exit 5, never a traceback."
+  },
+  {
+    "id": "Q-008",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-ModuleSyntax.md",
+    "story": "module-syntax",
+    "status": "recommended",
+    "archived": false,
+    "title": "Module loading behavior",
+    "description": "Module loader cases are declared exclusions.",
+    "options": [],
+    "system_choice": "A syntactically valid import or include exits 3 without reading files, a valid module directive is accepted, and modulemeta raises a run-time error."
+  },
+  {
+    "id": "Q-009",
+    "type": "text",
+    "severity": "low",
+    "origin": "plan",
+    "blueprint": "FEATURE-RegexMatch.md",
+    "story": "regex-match",
+    "status": "recommended",
+    "archived": false,
+    "title": "Regular expression engine",
+    "description": "jq uses Oniguruma, and only the Python standard library is available.",
+    "options": [],
+    "system_choice": "Translate to the standard re module; emulate the longest-match flag by testing longer end positions; report unsupported syntax as a catchable run-time error."
+  },
+  {
+    "id": "build-architecture.md-dev-only-pytest-dependency",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "ARCHITECTURE.md",
+    "story": null,
+    "status": "recommended",
+    "archived": false,
+    "title": "Dev-only pytest dependency",
+    "description": "The spec requires 'no runtime dependencies' and 'pytest -q' but does not name a test package. I declared pytest>=8 in a dev dependency group, so runtime dependencies stay empty. Is that acceptable?",
+    "options": [],
+    "system_choice": "The spec requires 'no runtime dependencies' and 'pytest -q' but does not name a test package. I declared pytest>=8 in a dev dependency group, so runtime dependencies stay empty. Is that acceptable?"
+  },
+  {
+    "id": "build-skip-feature-conformancestaging.md-989aa4de-640d-5348-a063-c4783e9b18f2",
+    "type": "text",
+    "severity": "low",
+    "origin": "build",
+    "blueprint": "FEATURE-ConformanceStaging.md",
+    "story": "conformance-staging",
+    "status": "recommended",
+    "archived": false,
+    "title": "Acceptance skipped: 989aa4de-640d-5348-a063-c4783e9b18f2",
+    "description": "excluded check: PREBUILD_PASSES empty-tree",
+    "options": [],
+    "system_choice": "Leave 989aa4de-640d-5348-a063-c4783e9b18f2 untested until its acceptance setup is repaired; do not treat it as passed."
+  }
+]

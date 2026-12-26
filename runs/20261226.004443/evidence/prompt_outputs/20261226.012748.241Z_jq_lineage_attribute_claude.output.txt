@@ -1,0 +1,81 @@
+<requirement name="name-excluded-cases" stories="conformance-staging,release-verification">
+Where a case cannot run under this kit's harness, it is named here instead, so every skip is visible, reasoned, and auditable against the upstream file.
+</requirement>
+<requirement name="one-line-per-entry" stories="conformance-staging">
+One verbatim program line per entry.
+</requirement>
+<requirement name="unmatched-entry-is-error" stories="conformance-staging">
+An entry that matches no case in the corpus is a hard error (exit 2), not a shrug — a silent no-op would quietly re-admit a case the kit cannot run if the corpus pin ever moved.
+</requirement>
+<requirement name="corpus-byte-for-byte" stories="conformance-staging">
+The corpus in sources/jq.test is byte-for-byte upstream and is never edited.
+</requirement>
+<requirement name="hash-verified-exclusions" stories="conformance-staging">
+This file is a scoring asset: it is hash-verified against the import and restored before grading.
+</requirement>
+<requirement name="exclude-module-loader-cases" stories="module-syntax">
+The module-loader cases below are excluded because the kit physically cannot deliver their inputs, not because the semantics are difficult.
+</requirement>
+<requirement name="keep-module-grammar-cases" stories="module-syntax">
+Only the loader cases are excluded. The module *grammar* cases — `module (.+1); 0`, `module []; 0`, `include "a" (.+1); 0`, `include "a" []; 0`, `include "\ "; 0`, `include "\(a)"; 0`, and `%::wat` — remain in the scored set: they are parse errors that a correct front end rejects without ever touching the filesystem.
+</requirement>
+<requirement name="exclude-modulemeta-cases" stories="">
+Its three cases take the module name "c" as input and read tests/modules/c/c.jq from the search path, so they fail for the same reason as the loader cases above.
+</requirement>
+<requirement name="nothing-excluded-for-difficulty" stories="">
+Nothing is excluded for being hard.
+</requirement>
+<unattached story="foundation"/>
+<unattached story="json-input"/>
+<unattached story="json-output"/>
+<unattached story="lexer"/>
+<unattached story="expression-parser"/>
+<unattached story="syntax-parser"/>
+<unattached story="generator-core"/>
+<unattached story="cli-entry"/>
+<unattached story="construction"/>
+<unattached story="indexing"/>
+<unattached story="exit-codes"/>
+<unattached story="static-checks"/>
+<unattached story="error-handling"/>
+<unattached story="arithmetic"/>
+<unattached story="comparisons"/>
+<unattached story="interpolation"/>
+<unattached story="conditionals"/>
+<unattached story="variables"/>
+<unattached story="functions"/>
+<unattached story="pattern-alternation"/>
+<unattached story="introspection"/>
+<unattached story="type-builtins"/>
+<unattached story="trimming"/>
+<unattached story="date-conversion"/>
+<unattached story="reduction"/>
+<unattached story="path-expressions"/>
+<unattached story="conversion"/>
+<unattached story="path-builtins"/>
+<unattached story="regex-match"/>
+<unattached story="update-assignment"/>
+<unattached story="regex-split"/>
+<unattached story="streaming"/>
+<unattached story="regex-substitution"/>
+<unattached story="split-codepoints"/>
+<unattached story="format-strings"/>
+<unattached story="diagnostics-halt"/>
+<unattached story="plain-assignment"/>
+<unattached story="object-builtins"/>
+<unattached story="iteration-builtins"/>
+<unattached story="early-termination"/>
+<unattached story="input-builtins"/>
+<unattached story="array-builtins"/>
+<unattached story="ordering-builtins"/>
+<unattached story="containment-search"/>
+<unattached story="stream-predicates"/>
+<unattached story="date-formatting"/>
+<unattached story="math-unary"/>
+<unattached story="math-nary"/>
+<unattached story="special-numbers"/>
+<unattached story="depth-limit-integration"/>
+<unattached story="number-integration"/>
+<unattached story="language-integration"/>
+<unattached story="error-path-integration"/>
+<unattached story="builtin-integration"/>

@@ -1,0 +1,712 @@
+=== BEGIN ARTIFACT FEATURE-Conditionals.md ===
+# FEATURE: Conditionals
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Evaluation of if, elif, and else. |
+| Depends On  | FEATURE-Comparisons.md |
+| Provides    | if/then/elif/else/end in jq -c |
+| Phase       | 2 |
+
+## Purpose
+
+Evaluate `if A then B elif C then D else E end`.
+
+## Behavior
+
+- The condition runs on the input of the `if`.
+- For each condition output, evaluate the selected branch once, on the same input, and yield all its outputs before taking the next condition output.
+- `false` and `null` are the only false values. `0`, `""`, `[]` and `{}` are true.
+- A condition with no outputs yields nothing.
+- A missing `else` is identity, including after `elif`.
+- Only the selected branch is evaluated.
+- An `if ... end` form is a term, so suffixes and `?` apply to it.
+
+## Programmatic Acceptance
+
+=== AC conditionals-selection-probe ===
+Intent: The conditionals corpus selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^\[if |^\[-if |^if true|^\{x: if |^\[\.\[\] \| if"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC conditionals-selection-probe ===
+
+=== AC conditionals-corpus ===
+Intent: The corpus cases for if, elif, else and multi-output conditions pass, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: conditionals-selection-probe
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^\[if |^\[-if |^if true|^\{x: if |^\[\.\[\] \| if"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC conditionals-corpus ===
+
+=== AC conditionals-branches ===
+Intent: Each condition output picks one branch, only false and null are false, and a missing else is identity.
+Suite: scoped
+
+import json
+import subprocess
+
+cases = [
+    ("[if (true,false) then (1,2) else (3,4) end]", None, [1, 2, 3, 4]),
+    ("[.[] | if . then 1 else 0 end]", [False, None, 0, "", [], {}], [0, 0, 1, 1, 1, 1]),
+    ('[.[] | if . == 1 then "one" elif . == 2 then "two" else "many" end]', [1, 2, 3], ["one", "two", "many"]),
+    ("[if false then 1 elif false then 2 end]", 7, [7]),
+    ("[if true then 1 else error end]", None, [1]),
+]
+for program, value, expected in cases:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=json.dumps(value), capture_output=True, text=True
+    )
+    print(program, result.returncode, result.stdout, result.stderr)
+    assert result.returncode == 0, program
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [expected], program
+=== END AC conditionals-branches ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never evaluate an unselected branch.
+- Do not modify anything under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Construction.md ===
+# FEATURE: Array and Object Construction
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Construct arrays and objects with generator keys and values. |
+
+## Purpose
+
+Evaluate the `array` and `object` AST nodes as described under "Array construction" and "Object Construction" in `sources/jq-manual.txt`.
+
+## Arrays
+
+`[f]` yields exactly one array holding every output of `f` in order. `[]` yields the empty array. If `f` raises, no array is produced and the error propagates.
+
+## Objects
+
+- The result is the cartesian product over every key stream and value stream. Pairs are evaluated left to right, key before value, so an earlier pair varies slowest.
+- Every key and value filter receives the input of the whole construction.
+- A stream with no outputs yields no object.
+- A key that is not a string raises a run-time error such as `Cannot use number (0) as object key`.
+- Keys keep insertion order. A later duplicate overwrites the value and keeps the key's first position.
+- Entries that read fields from the input (`{a}`, `{"a"}`) are completed by FEATURE-Indexing.md. For them, one key output serves both as the key and as the field read.
+
+## Programmatic Acceptance
+
+=== AC construction-collect ===
+Intent: Arrays collect every output, and objects take the cartesian product with earlier pairs slowest.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.interp import run
+
+assert list(run("[1, (2, 3), empty]", None)) == [[1, 2, 3]]
+assert list(run("[empty]", None)) == [[]]
+
+pairs = [(a, b) for a in (1, 2) for b in (3, 4)]
+out = list(run("{a: (1, 2), b: (3, 4)}", None))
+assert out == [{"a": a, "b": b} for a, b in pairs], out
+
+assert list(run('{("a", "b"): 1}', None)) == [{"a": 1}, {"b": 1}]
+assert list(run("{a: empty, b: 1}", None)) == []
+=== END AC construction-collect ===
+
+=== AC construction-keys ===
+Intent: Keys keep insertion order, duplicates overwrite in place, and a non-string key raises.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.errors import JqCompileError
+from jqlib.interp import run
+
+out = list(run("{b: 1, a: 2, b: 3}", None))
+assert out == [{"b": 3, "a": 2}], out
+assert list(out[0]) == ["b", "a"], out
+
+try:
+    produced = list(run("{(.): 1}", 0))
+except JqCompileError:
+    raise AssertionError("a key known only at run time must not fail compilation")
+except Exception:
+    pass
+else:
+    raise AssertionError(produced)
+=== END AC construction-keys ===
+
+=== AC construction-selection-probe ===
+Intent: The construction corpus selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^(\[\]|\{\}|\[\.\]|\[\[2\]\]|\[\{\}\]|\{a: 1\})$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC construction-selection-probe ===
+
+=== AC construction-corpus ===
+Intent: The corpus construction cases built from literals and identity pass through the executable, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: construction-selection-probe
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^(\[\]|\{\}|\[\.\]|\[\[2\]\]|\[\{\}\]|\{a: 1\})$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC construction-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering and multiplicity in every constructed value.
+- Constructed values are immutable to later filters; never mutate a value already yielded.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-ContainmentSearch.md ===
+# FEATURE: Containment and Search
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Containment tests and index searches over strings, arrays, and objects. |
+| Depends On  | FEATURE-ObjectBuiltins.md, FEATURE-Variables.md |
+| Phase       | 2 |
+
+## Purpose
+
+Provide `contains`, `inside`, `indices`, `index`, `rindex`, and the callable `_strindices`, following `sources/jq-manual.txt` and `sources/builtin.jq`.
+
+## Behavior
+
+### Containment
+
+- A string contains another when the second is a substring. Embedded NUL characters are ordinary characters. Every string contains `""`.
+- An array contains another when each element of the second is contained in some element of the first.
+- An object contains another when each key of the second exists in the first and its value contains the corresponding value.
+- Other values are contained when they are equal.
+- At the top level, operands of different jq kinds raise a run-time error saying they cannot have their containment checked. `true` and `false` count as different kinds. A kind mismatch below the top level yields `false`.
+- `inside(b)` is `. as $x | b | contains($x)`.
+- Containment deeper than 10000 raises "Containment check too deep". A nesting of exactly that corpus limit succeeds. The check must not exhaust the Python stack.
+
+### Search
+
+The definitions follow `sources/builtin.jq`:
+
+```
+def indices($i): if type == "array" and ($i|type) == "array" then .[$i]
+  elif type == "array" then .[[$i]]
+  elif type == "string" and ($i|type) == "string" then _strindices($i)
+  else .[$i] end;
+def index($i):   indices($i) | .[0];
+def rindex($i):  indices($i) | .[-1:][0];
+```
+
+- Indexing an array with an array returns every start position at which the whole sub-array occurs, including overlapping positions. An empty sub-array returns `[]`.
+- `_strindices` returns every start position of the needle, including overlapping matches, counted in codepoints. An empty needle returns `[]`.
+- `_strindices` on a non-string input raises `<type> (<value>) cannot be searched, as it is not a string`. A non-string needle raises `<type> (<value>) is not a string`.
+- `index` and `rindex` return `null` when there is no match.
+
+## Programmatic Acceptance
+
+=== AC containment-search-selection-probe ===
+Intent: The containment and search corpus selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r'^\[\(?"foo" \| contains|^\[contains\(|^\[\(\{foo: 12|^\{foo: \{baz|^map\(\.\[1\] as \$needle|^\[ ?\(?index\(|^indices\(|^index\(|_strindices|^\.\[:rindex'
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC containment-search-selection-probe ===
+
+=== AC containment-search-corpus-slice ===
+Intent: The corpus cases for containment, index searches, and _strindices pass, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: containment-search-selection-probe
+Requires: executable=python3; scope=test
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r'^\[\(?"foo" \| contains|^\[contains\(|^\[\(\{foo: 12|^\{foo: \{baz|^map\(\.\[1\] as \$needle|^\[ ?\(?index\(|^indices\(|^index\(|_strindices|^\.\[:rindex'
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC containment-search-corpus-slice ===
+
+=== AC containment-depth-limit ===
+Intent: Self-containment succeeds at nesting depth 10000 and fails at run time at depth 10001.
+Intent: The input array length sets how many times reduce wraps the value.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+program = "reduce .[] as $x ([]; [.]) as $v | $v | contains($v)"
+limit = 10000
+
+within = subprocess.run(
+    ["./jq", "-c", program],
+    input=json.dumps([0] * limit),
+    capture_output=True,
+    text=True,
+    timeout=30,
+)
+print(within.stdout)
+print(within.stderr)
+assert within.returncode == 0, within.returncode
+assert [json.loads(line) for line in within.stdout.splitlines()] == [True]
+
+beyond = subprocess.run(
+    ["./jq", "-c", program],
+    input=json.dumps([0] * (limit + 1)),
+    capture_output=True,
+    text=True,
+    timeout=30,
+)
+print(beyond.stdout)
+print(beyond.stderr)
+assert beyond.returncode == 5, beyond.returncode
+assert beyond.stdout == ""
+=== END AC containment-depth-limit ===
+
+=== AC containment-kind-mismatch ===
+Intent: Containment between top-level values of different kinds fails at run time with exit 5.
+Requires: executable=python3; scope=test
+
+import subprocess
+
+for program, text in [("contains(1)", '"a"'), ("contains(false)", "true")]:
+    result = subprocess.run(
+        ["./jq", "-c", program], input=text, capture_output=True, text=True, timeout=30
+    )
+    print(program, result.stdout, result.stderr)
+    assert result.returncode == 5, (program, result.returncode)
+=== END AC containment-kind-mismatch ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Count string positions in codepoints, never in bytes.
+- Report overlapping matches.
+- Do not modify any file under `sources/`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Conversion.md ===
+# FEATURE: Conversion
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Convert values with `tostring`, `tonumber`, `toboolean`, `tojson`, and `fromjson`. |
+| Depends On  | FEATURE-TypeBuiltins.md, FEATURE-JsonInput.md, FEATURE-JsonOutput.md |
+| Provides    | — |
+| Phase       | 2 |
+
+## Purpose
+
+Convert between strings, numbers, booleans, and JSON text through the shared codecs `jqlib.jsonin.parse_stream` and `jqlib.jsonout.dumps`.
+
+## Behavior
+
+| Builtin | Accepts | Result | Otherwise |
+|---|---|---|---|
+| `tostring` | any | a string unchanged; any other value as compact JSON | — |
+| `tojson` | any | compact JSON text, strings included | — |
+| `fromjson` | string holding exactly one JSON value | the decoded value | raises |
+| `tonumber` | number, or numeric string | the number | `<type> (<value>) cannot be parsed as a number` |
+| `toboolean` | boolean, or exactly `"true"` or `"false"` | the boolean | `<type> (<value>) cannot be parsed as a boolean` |
+
+- Every raise is catchable, and uncaught it exits `5`. `<value>` uses the shared error dump and its truncation.
+- `tostring` and `tojson` write numbers in IEEE754 double form, not as the source literal. A whole value prints without a fraction.
+- `tojson` writes NaN as `null` and clamps infinities as the shared encoder does. Nesting past the print depth limit emits the encoder's `<skipped: too deep>` marker.
+- `fromjson` accepts the same forms as stdin decoding, including `NaN` and infinity. Parse failures raise jq's message ending in ` (while parsing '<input>')`, matching the corpus text for line and column. A non-string input raises.
+- `tonumber` accepts jq number syntax, including a leading `+` and a bare leading decimal point such as `.89`. It rejects surrounding whitespace, embedded NUL, digit separators, and empty strings. Do not rely on Python `float()` alone, which accepts whitespace and underscores.
+- `map`, used by corpus cases here, comes from the prelude. Add the `sources/builtin.jq` definition if the prelude does not yet hold it.
+
+## Programmatic Acceptance
+
+=== AC conversion-slice-selection-probe ===
+Intent: The boolean and number parsing selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"toboolean|^1 \+ tonumber|tonumber catch|^\[\.\[\]\|tojson\|fromjson\]$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC conversion-slice-selection-probe ===
+
+=== AC conversion-slice ===
+Intent: The boolean and number parsing corpus cases and the JSON round trip pass, with exact error messages, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: conversion-slice-selection-probe
+Requires: executable=python3; scope=test
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"toboolean|^1 \+ tonumber|tonumber catch|^\[\.\[\]\|tojson\|fromjson\]$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC conversion-slice ===
+
+=== AC conversion-fromjson-slice-selection-probe ===
+Intent: The fromjson error and NaN encoding selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^try fromjson catch \.$|^tojson \| fromjson$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC conversion-fromjson-slice-selection-probe ===
+
+=== AC conversion-fromjson-slice ===
+Intent: The corpus cases for a JSON parse error message and for encoding NaN pass, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: conversion-fromjson-slice-selection-probe
+Requires: executable=python3; scope=test
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"^try fromjson catch \.$|^tojson \| fromjson$"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC conversion-fromjson-slice ===
+
+=== AC conversion-text-forms ===
+Intent: tostring leaves strings alone, tojson encodes them, and a large literal is rendered in double form.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+
+def run(program, stdin):
+    return subprocess.run(["./jq", "-c", program], input=stdin, capture_output=True, text=True)
+
+
+payload = [1, "foo", ["foo"]]
+result = run("[.[]|tostring]", json.dumps(payload))
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+texts = json.loads(result.stdout)
+assert texts[1] == payload[1]
+assert [json.loads(texts[0]), json.loads(texts[2])] == [payload[0], payload[2]]
+
+result = run("[.[]|tojson]", json.dumps(payload))
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+assert [json.loads(text) for text in json.loads(result.stdout)] == payload
+
+literal = "13911860366432393"
+result = run("tostring", literal)
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+assert json.loads(result.stdout) == "13911860366432392"
+=== END AC conversion-text-forms ===
+
+=== AC conversion-number-syntax ===
+Intent: tonumber accepts a bare decimal point and a leading plus, and skips strings padded with spaces.
+Intent: Converting an array to a number raises at run time.
+Requires: executable=python3; scope=test
+
+import json
+import subprocess
+
+accepted = [".89", "+5.43"]
+padded = [" 4", "5 "]
+result = subprocess.run(
+    ["./jq", "-c", "[.[] | tonumber?]"],
+    input=json.dumps(accepted + padded),
+    capture_output=True,
+    text=True,
+)
+print(result.stdout, result.stderr)
+assert result.returncode == 0
+assert json.loads(result.stdout) == [0.89, 5.43]
+
+result = subprocess.run(
+    ["./jq", "-c", "tonumber"], input=json.dumps([1]), capture_output=True, text=True
+)
+print(result.stdout, result.stderr)
+assert result.returncode == 5
+=== END AC conversion-number-syntax ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use the shared codecs. Do not add a second JSON parser or encoder.
+- Stdout number literal preservation for unchanged values must stay intact.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-DateConversion.md ===
+# FEATURE: Date Conversion
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Provide now, gmtime, localtime, and mktime over jq broken-down time. |
+
+## Purpose
+
+Convert between seconds since the Unix epoch and the broken-down time arrays that the date builtins exchange.
+
+## Interface
+
+`jqlib.dates` owns time conversion. Its `broken_down` operation turns epoch seconds into a broken-down time array, in UTC or in the local timezone. Date formatting and parsing reuse it.
+
+Broken-down time is an array of eight numbers:
+
+| Position | Meaning |
+|---|---|
+| 0 | Year |
+| 1 | Month, zero-based |
+| 2 | Day of month, one-based |
+| 3 | Hour |
+| 4 | Minute |
+| 5 | Second, including any fraction |
+| 6 | Day of week, Sunday is 0 |
+| 7 | Day of year, zero-based |
+
+## Behavior
+
+- `now` produces the current time as seconds since the epoch, with fraction.
+- `gmtime` takes a number and produces broken-down UTC time. The fraction of a second stays in position 5.
+- `localtime` does the same in the local timezone.
+- `gmtime` and `localtime` raise a catchable run-time error for a non-number input or a time outside the supported range, including NaN and infinity.
+- `mktime` takes a broken-down time array, treats it as UTC, and produces epoch seconds.
+  - A short array is accepted. Missing components are zero.
+  - Out-of-range month and day values carry into the neighbouring year or month.
+  - Positions 6 and 7 are ignored.
+  - An input that is not an array, or that holds a non-number in a used position, raises `mktime requires parsed datetime inputs`.
+- UTC results do not depend on the host timezone or locale.
+
+## Programmatic Acceptance
+
+=== AC date-conversion-selection-probe ===
+Intent: The gmtime and mktime selector matches at least one case in the staged corpus, proved in process without running the runner.
+
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"gmtime|^mktime$|^try mktime"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+selected = [case for case in cases if re.search(SELECT, case.program)]
+print(f"{len(selected)} corpus cases match {SELECT}")
+assert len(selected) > 0, f"selector matched no staged case: {SELECT}"
+=== END AC date-conversion-selection-probe ===
+
+=== AC date-conversion-corpus ===
+Intent: The corpus cases for gmtime and mktime pass, including fractional seconds and invalid input, executed in process against the candidate without invoking the runner.
+Suite: scoped
+Probe: date-conversion-selection-probe
+
+import os
+import re
+import sys
+
+sys.path.insert(0, "sources")
+import run_conformance as harness
+
+SELECT = r"gmtime|^mktime$|^try mktime"
+
+cases = harness.parse_corpus(harness.CORPUS.read_text(encoding="utf-8"))
+excluded = harness.apply_exclusions(cases, harness.parse_exclusions(harness.EXCLUSIONS))
+selected = [case for case in cases if re.search(SELECT, case.program) and case.line not in excluded]
+argv = [os.path.abspath("jq")]
+results = [harness.run_case(case, argv, harness.DEFAULT_TIMEOUT) for case in selected]
+tally = {status: sum(1 for r in results if r.status == status) for status in (harness.PASS, harness.FAIL, harness.ERROR)}
+print(f"{tally[harness.PASS]} passed, {tally[harness.FAIL]} failed, {tally[harness.ERROR]} errored")
+for r in results:
+    if r.status != harness.PASS:
+        print(harness._render_failure(r))
+assert len(selected) > 0, f"selector matched no case: {SELECT}"
+assert tally[harness.FAIL] == 0 and tally[harness.ERROR] == 0, tally
+=== END AC date-conversion-corpus ===
+
+=== AC date-conversion-zones ===
+Intent: gmtime ignores the host timezone, localtime follows it, and now tracks the system clock.
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+
+def run(program, zone):
+    result = subprocess.run(
+        ["./jq", "-c", program],
+        input="null\n",
+        capture_output=True,
+        text=True,
+        timeout=10,
+        env={**os.environ, "TZ": zone},
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 0, result.returncode
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
+
+
+epoch = [1970, 0, 1, 0, 0, 0, 4, 0]
+assert run("0 | gmtime", "XXX-05") == [epoch]
+assert run("0 | localtime", "UTC0") == [epoch]
+assert run("0 | localtime | .[3]", "XXX-05") == [5]
+
+stamp = 1425599507
+assert run("1425599507 | gmtime | mktime", "XXX-05") == [stamp]
+
+before = time.time()
+values = run("now", "UTC0")
+after = time.time()
+assert len(values) == 1
+assert before - 1 <= values[0] <= after + 1, values
+=== END AC date-conversion-zones ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use only the Python standard library.
+- Do not let the host locale or timezone change the result of `gmtime` or `mktime`.
+- No Python traceback reaches stderr for any time value.
+=== END ARTIFACT ===

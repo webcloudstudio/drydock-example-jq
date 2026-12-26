@@ -1,0 +1,214 @@
+<requirement name="module-metadata-constant" stories="module-syntax">
+Module metadata must be constant
+</requirement>
+<requirement name="module-metadata-object" stories="module-syntax">
+Module metadata must be an object
+</requirement>
+<requirement name="import-path-constant" stories="module-syntax">
+Import path must be constant
+</requirement>
+<requirement name="import-as-directive" stories="module-syntax">
+"import" ImportFrom "as" BINDING {
+</requirement>
+<requirement name="include-directive" stories="module-syntax">
+"include" ImportFrom {
+</requirement>
+<requirement name="invalid-object-key" stories="static-checks,construction">
+Cannot use %s (%s) as object key
+</requirement>
+<requirement name="object-key-parentheses" stories="construction,expression-parser">
+May need parentheses around object key expression
+</requirement>
+<requirement name="break-requires-label" stories="early-termination">
+break requires a label to break to
+</requirement>
+<requirement name="label-block" stories="early-termination">
+"label" BINDING '|' Query {
+</requirement>
+<requirement name="quoted-field-suggestion" stories="expression-parser">
+try .[\"field\"] instead of .field for unusually named fields
+</requirement>
+<requirement name="unterminated-if" stories="syntax-parser">
+Possibly unterminated 'if' statement
+</requirement>
+<requirement name="unterminated-try" stories="syntax-parser,error-handling">
+Possibly unterminated 'try' statement
+</requirement>
+<requirement name="if-elif-else" stories="conditionals,syntax-parser">
+"if" Query "then" Query ElseBody {
+</requirement>
+<requirement name="try-catch" stories="error-handling">
+"try" Expr "catch" Expr {
+</requirement>
+<requirement name="optional-access" stories="error-handling,indexing">
+Term '[' Query ']' '?' {
+</requirement>
+<requirement name="library-no-main" stories="functions">
+library should only have function definitions, not a main expression
+</requirement>
+<requirement name="function-with-params" stories="functions,syntax-parser">
+"def" IDENT '(' Params ')' ':' Query ';' {
+</requirement>
+<requirement name="function-without-params" stories="functions,syntax-parser">
+"def" IDENT ':' Query ';' {
+</requirement>
+<requirement name="call-user-function" stories="functions">
+IDENT '(' Args ')' {
+</requirement>
+<requirement name="pattern-alternation" stories="pattern-alternation">
+RepPatterns "?//" Pattern {
+</requirement>
+<requirement name="array-destructuring" stories="variables">
+'[' ArrayPats ']' {
+</requirement>
+<requirement name="object-destructuring" stories="variables">
+'{' ObjPats '}' {
+</requirement>
+<requirement name="destructure-as" stories="variables,syntax-parser">
+Expr "as" Patterns '|' Query {
+</requirement>
+<requirement name="bind-variable" stories="variables">
+$$ = gen_location(@$, locations, gen_op_unbound(LOADV, jv_string_value($1)));
+</requirement>
+<requirement name="reduce" stories="reduction">
+"reduce" Expr "as" Patterns '(' Query ';' Query ')' {
+</requirement>
+<requirement name="foreach" stories="reduction">
+"foreach" Expr "as" Patterns '(' Query ';' Query ';' Query ')' {
+</requirement>
+<requirement name="pipe" stories="generator-core">
+Query '|' Query {
+</requirement>
+<requirement name="comma" stories="generator-core">
+Query ',' Query {
+</requirement>
+<requirement name="identity" stories="generator-core">
+'.' {
+</requirement>
+<requirement name="literal-values" stories="generator-core">
+LITERAL {
+</requirement>
+<requirement name="boolean-null-literals" stories="generator-core">
+if (strcmp(s, "false") == 0)
+</requirement>
+<requirement name="string-interpolation" stories="interpolation">
+QQString QQSTRING_INTERP_START Query QQSTRING_INTERP_END {
+</requirement>
+<requirement name="format-filter" stories="format-strings">
+FORMAT {
+</requirement>
+<requirement name="string-tokens" stories="lexer,interpolation">
+%token QQSTRING_START
+</requirement>
+<requirement name="logical-or" stories="comparisons">
+Expr "or" Expr {
+</requirement>
+<requirement name="logical-and" stories="comparisons">
+Expr "and" Expr {
+</requirement>
+<requirement name="alternative" stories="comparisons">
+Expr "//" Expr {
+</requirement>
+<requirement name="equality" stories="comparisons">
+Expr "==" Expr {
+</requirement>
+<requirement name="ordering" stories="comparisons">
+Expr '<' Expr {
+</requirement>
+<requirement name="constant-folding" stories="arithmetic,comparisons">
+static block constant_fold(block a, block b, int op) {
+</requirement>
+<requirement name="addition" stories="arithmetic">
+Expr '+' Expr {
+</requirement>
+<requirement name="multiplicative" stories="arithmetic">
+Expr '%' Expr {
+</requirement>
+<requirement name="negation" stories="arithmetic">
+'-' Term {
+</requirement>
+<requirement name="plain-assign" stories="plain-assignment">
+Expr '=' Expr {
+</requirement>
+<requirement name="slice-assign" stories="indexing,plain-assignment">
+Term '[' Query ':' Query ']' %prec NONOPT {
+</requirement>
+<requirement name="update-assign" stories="update-assignment">
+Expr "|=" Expr {
+</requirement>
+<requirement name="update-arithmetic" stories="update-assignment,arithmetic">
+Expr "+=" Expr {
+</requirement>
+<requirement name="definedor-assign" stories="update-assignment,comparisons">
+Expr "//=" Expr {
+</requirement>
+<requirement name="hidden-loadvn" stories="update-assignment">
+'$' '$' '$' BINDING {
+</requirement>
+<requirement name="index-access" stories="indexing">
+Term '[' Query ']' %prec NONOPT {
+</requirement>
+<requirement name="iterate" stories="indexing">
+Term '[' ']' %prec NONOPT {
+</requirement>
+<requirement name="recursive-descent" stories="indexing,iteration-builtins">
+REC {
+</requirement>
+<requirement name="location-keyword" stories="introspection">
+"$__loc__" {
+</requirement>
+<requirement name="array-construction" stories="construction">
+'[' Query ']' {
+</requirement>
+<requirement name="object-construction" stories="construction">
+'{' DictPairs '}' {
+</requirement>
+<requirement name="parse-entry" stories="syntax-parser">
+Module Imports Query {
+</requirement>
+<requirement name="syntax-error-report" stories="syntax-parser">
+locfile_locate(locations, *loc, "jq: error: %s", s);
+</requirement>
+<requirement name="invalid-literal" stories="lexer,syntax-parser">
+Invalid literal
+</requirement>
+<requirement name="operator-precedence" stories="expression-parser">
+%left '*' '/' '%'
+</requirement>
+<requirement name="parenthesized" stories="expression-parser">
+'(' Query ')' {
+</requirement>
+<unattached story="foundation"/>
+<unattached story="conformance-staging"/>
+<unattached story="json-input"/>
+<unattached story="json-output"/>
+<unattached story="cli-entry"/>
+<unattached story="exit-codes"/>
+<unattached story="type-builtins"/>
+<unattached story="trimming"/>
+<unattached story="date-conversion"/>
+<unattached story="conversion"/>
+<unattached story="path-expressions"/>
+<unattached story="path-builtins"/>
+<unattached story="regex-match"/>
+<unattached story="regex-split"/>
+<unattached story="regex-substitution"/>
+<unattached story="streaming"/>
+<unattached story="split-codepoints"/>
+<unattached story="diagnostics-halt"/>
+<unattached story="object-builtins"/>
+<unattached story="input-builtins"/>
+<unattached story="array-builtins"/>
+<unattached story="ordering-builtins"/>
+<unattached story="containment-search"/>
+<unattached story="stream-predicates"/>
+<unattached story="date-formatting"/>
+<unattached story="math-unary"/>
+<unattached story="math-nary"/>
+<unattached story="special-numbers"/>
+<unattached story="depth-limit-integration"/>
+<unattached story="number-integration"/>
+<unattached story="language-integration"/>
+<unattached story="error-path-integration"/>
+<unattached story="builtin-integration"/>
+<unattached story="release-verification"/>

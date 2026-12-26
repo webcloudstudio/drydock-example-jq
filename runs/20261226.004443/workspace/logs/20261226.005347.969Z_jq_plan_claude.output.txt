@@ -1,0 +1,816 @@
+=== BEGIN ARTIFACT FEATURE-ExpressionParser.md ===
+# FEATURE: Expression Parser
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Parse jq operators, terms, suffixes, and construction syntax into an AST. |
+
+## Purpose
+
+`jqlib.parser.parse(program_text)` turns a jq program into an abstract syntax tree (AST). It reads tokens from `jqlib.lexer.tokenize` and follows the grammar in `sources/parser.y`. Any syntax error raises `jqlib.errors.JqCompileError`, including errors the lexer reports.
+
+## AST form
+
+A node is a Python tuple whose first element is its kind. Child sequences are tuples.
+
+| Source form | Node |
+|---|---|
+| `.` | `("identity",)` |
+| number literal | `("num", source_text)` |
+| string without interpolation, with or without an `@name` prefix | `("str", decoded_text)` |
+| string with interpolation | `("interp", format_name, parts)` |
+| `true`, `false`, `null` | `("const", True)`, `("const", False)`, `("const", None)` |
+| `a \| b` | `("pipe", a, b)` |
+| `a, b` | `("comma", a, b)` |
+| `a // b` | `("alt", a, b)` |
+| `=` `\|=` `+=` `-=` `*=` `/=` `%=` `//=` | `("assign", op, lhs, rhs)` |
+| `a or b`, `a and b` | `("or", a, b)`, `("and", a, b)` |
+| `+ - * / % == != < > <= >=` | `("binop", op, a, b)` |
+| `-term` | `("neg", term)` |
+| field, string, or bracket index | `("index", target, key, optional)` |
+| `target[start:end]` | `("slice", target, start, end, optional)` |
+| `target[]` | `("iterate", target, optional)` |
+| `term?` on any other term | `("try", term, None)` |
+| `[]`, `[q]` | `("array", None)`, `("array", q)` |
+| `{...}` | `("object", entries)` |
+| `name`, `name(a; b)` | `("call", name, args)` |
+| `..` | `("call", "recurse", ())` |
+| `@name` alone | `("format", name)` |
+| `$name` | `("var", name)` |
+| `$__loc__` | `("loc", line)` with a 1-based line number |
+
+- `parts` holds `("text", decoded_text)` and `("expr", query)` items in source order. `format_name` is the `@` name without `@`, or `text` when there is no prefix.
+- A missing slice bound is `("const", None)`.
+- `optional` is `True` when `?` directly follows the index, slice, or iterator. It covers only that access, not errors raised by the target or the key.
+- Object `entries` is a tuple of `(key_node, value_node_or_None)`. `None` means "read this same key from the input".
+
+## Precedence
+
+From lowest to highest:
+
+1. `|`, right associative
+2. `,`, left associative
+3. `//`, right associative
+4. assignment operators, non-associative
+5. `or`, left associative
+6. `and`, left associative
+7. comparisons, non-associative
+8. `+` and `-`, left associative
+9. `*`, `/`, and `%`, left associative
+
+Unary `-` applies to one term including all of its suffixes.
+
+## Terms and suffixes
+
+- `.name`, `."str"`, `."str"?`, `.[q]`, `.[a:b]`, `.[a:]`, `.[:b]`, and `.[]`, each with an optional `?` where `parser.y` allows it.
+- Suffixes chain: `.a.b`, `.a[0]`, `.a.[]`, `.["x"].y`. A dotted slice such as `.a.[1:2]` is not in the grammar and is rejected.
+- Index keys, slice bounds, call arguments, array bodies, and parenthesized terms are full queries. Call arguments are separated by `;`.
+- Object entries, one for each `DictPair` form:
+
+| Entry | Key node | Value node |
+|---|---|---|
+| `name: v`, `keyword: v` | `("str", name)` | `v` |
+| `"s": v` | string node | `v` |
+| `name`, `keyword` | `("str", name)` | `None` |
+| `"s"` | string node | `None` |
+| `$x: v` | `("var", "x")` | `v` |
+| `$x` | `("str", "x")` | `("var", "x")` |
+| `$__loc__` | `("str", "__loc__")` | `("loc", line)` |
+| `(q): v` | `q` | `v` |
+
+- An object value is terms joined by operators and `|`. It does not contain a top-level `,`.
+- The builtin-only `$$$name` form parses as `("var", name)`.
+- Constant non-string object keys are not rejected here. FEATURE-StaticChecks.md owns that check.
+
+## Questions
+
+- A program holding only definitions, or nothing, is treated as a syntax error. This is the narrowest behavior for a filter that needs a main query.
+
+## Programmatic Acceptance
+
+=== AC expression-parser-precedence ===
+Intent: Operators nest according to parser.y precedence and associativity.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+
+
+def n(text):
+    return ("num", text)
+
+
+def field(name):
+    return ("index", I, ("str", name), False)
+
+
+assert parse("1 + 2 * 3") == ("binop", "+", n("1"), ("binop", "*", n("2"), n("3")))
+assert parse("16 - 4 - 2") == ("binop", "-", ("binop", "-", n("16"), n("4")), n("2"))
+assert parse("1 | 2 | 3") == ("pipe", n("1"), ("pipe", n("2"), n("3")))
+assert parse("1 // 2 // 3") == ("alt", n("1"), ("alt", n("2"), n("3")))
+assert parse(". | . , . // .") == ("pipe", I, ("comma", I, ("alt", I, I)))
+expected = (
+    "assign",
+    "=",
+    field("a"),
+    ("or", field("b"), ("and", field("c"), ("binop", "==", field("d"), n("1")))),
+)
+assert parse(".a = .b or .c and .d == 1") == expected
+assert parse("true, false, null") == (
+    "comma",
+    ("comma", ("const", True), ("const", False)),
+    ("const", None),
+)
+=== END AC expression-parser-precedence ===
+
+=== AC expression-parser-terms ===
+Intent: Field, slice, iterator, recursion, negation, call, and variable terms produce their nodes.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+a = ("index", I, ("str", "a"), False)
+
+assert parse(".a.b?") == ("index", a, ("str", "b"), True)
+assert parse(".[1:]") == ("slice", I, ("num", "1"), ("const", None), False)
+assert parse(".[]?") == ("iterate", I, True)
+assert parse("..") == ("call", "recurse", ())
+assert parse("-.a") == ("neg", a)
+assert parse("f(1; 2, 3)") == (
+    "call",
+    "f",
+    (("num", "1"), ("comma", ("num", "2"), ("num", "3"))),
+)
+assert parse("$x") == ("var", "x")
+assert parse("$__loc__") == ("loc", 1)
+assert parse("[]") == ("array", None)
+assert parse("[1]") == ("array", ("num", "1"))
+=== END AC expression-parser-terms ===
+
+=== AC expression-parser-construction ===
+Intent: Object entry forms, format prefixes, and interpolated strings produce their nodes.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+
+node = parse('{a, "b", $c, d: 1 | 2, (.e): 3, if: 4}')
+expected = (
+    "object",
+    (
+        (("str", "a"), None),
+        (("str", "b"), None),
+        (("str", "c"), ("var", "c")),
+        (("str", "d"), ("pipe", ("num", "1"), ("num", "2"))),
+        (("index", I, ("str", "e"), False), ("num", "3")),
+        (("str", "if"), ("num", "4")),
+    ),
+)
+assert node == expected, node
+assert parse("@base64") == ("format", "base64")
+assert parse('"plain"') == ("str", "plain")
+node = parse(r'@html "<\(.)>"')
+assert node == ("interp", "html", (("text", "<"), ("expr", I), ("text", ">"))), node
+=== END AC expression-parser-construction ===
+
+=== AC expression-parser-rejects ===
+Intent: Malformed programs and chained non-associative operators raise the compile error.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.errors import JqCompileError
+from jqlib.parser import parse
+
+programs = ["", "1 +", "(1", "1 2", "{", "}", "{1+2:3}", "..a", ".a.[1:2]", "1 == 2 == 3", ".a = .b = .c"]
+for program in programs:
+    try:
+        node = parse(program)
+    except JqCompileError:
+        continue
+    raise AssertionError((program, node))
+=== END AC expression-parser-rejects ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Follow `sources/parser.y` and `sources/lexer.l`; do not modify anything under `sources/`.
+- A syntax error never surfaces as any exception other than `JqCompileError`.
+- The parser never touches the filesystem.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-SyntaxParser.md ===
+# FEATURE: Syntax Parser
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Parse definitions, bindings, patterns, and control forms. |
+
+## Purpose
+
+Extend `jqlib.parser.parse` with the binding and control forms of `sources/parser.y`, using the AST tuple form defined in FEATURE-ExpressionParser.md.
+
+## AST additions
+
+| Source form | Node |
+|---|---|
+| `def name(p; $q): body; rest` | `("def", name, ("p", "$q"), body, rest)`; no parameters gives `()` |
+| `expr as patterns \| body` | `("as", expr, patterns, body)` |
+| `label $name \| body` | `("label", name, body)` |
+| `break $name` | `("break", name)` |
+| `reduce expr as patterns (init; update)` | `("reduce", expr, patterns, init, update)` |
+| `foreach expr as patterns (init; update; extract)` | `("foreach", expr, patterns, init, update, extract)`; two parts give `extract` of `None` |
+| `if c then a else b end` | `("if", c, a, b)`; `elif` nests another `if` as `b`; no `else` gives `("identity",)` |
+| `try body catch handler` | `("try", body, handler)`; no `catch` gives `None` |
+
+`patterns` is a tuple of alternatives in `?//` order. A plain binding has one.
+
+| Pattern | Node |
+|---|---|
+| `$x` | `("pvar", "x")` |
+| `[p, q]` | `("parray", (p, q))` |
+| `{...}` | `("pobject", entries)` |
+
+Each object pattern entry is `(key_node, bind_name_or_None, pattern_or_None)`:
+
+| Entry | Triple |
+|---|---|
+| `$x` | `(("str", "x"), "x", None)` |
+| `$x: p` | `(("str", "x"), "x", p)` |
+| `name: p`, `keyword: p` | `(("str", name), None, p)` |
+| `"s": p` | `(string_node, None, p)` |
+| `(q): p` | `(q, None, p)` |
+
+## Binding extent
+
+- `def`, `as`, and `label` are query-level forms. The body or rest extends as far right as possible, across `|` and `,`.
+- The source of `as` is the operator expression immediately before it. In `a | b as $x | c` only `b` is bound. In `1 + 2 as $x | c` the source is `1 + 2`.
+- The sources of `reduce` and `foreach` are operator expressions, so they hold no top-level `|` or `,`.
+- The operands of `try` and `catch` are single terms with their suffixes. `1 + try 2 catch 3 + 4` is `(1 + (try 2 catch 3)) + 4`.
+- `if` conditions and branches are full queries. `if`, `reduce`, `foreach`, and `try` are terms and take suffixes and unary minus.
+- `break` to an unseen label parses here. FEATURE-StaticChecks.md rejects it.
+
+## Questions
+
+- None.
+
+## Programmatic Acceptance
+
+=== AC syntax-parser-bindings ===
+Intent: Definitions, array and object patterns, and pattern alternatives produce their nodes.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+
+node = parse("def f(g; $x): g; f(1; 2)")
+assert node == (
+    "def",
+    "f",
+    ("g", "$x"),
+    ("call", "g", ()),
+    ("call", "f", (("num", "1"), ("num", "2"))),
+), node
+
+node = parse(". as [$a, {b: $c}] | $a")
+array = ("parray", (("pvar", "a"), ("pobject", ((("str", "b"), None, ("pvar", "c")),))))
+assert node == ("as", I, (array,), ("var", "a")), node
+
+node = parse(". as {$a, $b: [$c]} ?// [$a] ?// $d | .")
+first = (
+    "pobject",
+    (
+        (("str", "a"), "a", None),
+        (("str", "b"), "b", ("parray", (("pvar", "c"),))),
+    ),
+)
+second = ("parray", (("pvar", "a"),))
+assert node == ("as", I, (first, second, ("pvar", "d")), I), node
+=== END AC syntax-parser-bindings ===
+
+=== AC syntax-parser-extent ===
+Intent: Bindings and labels extend rightwards, and try takes only single terms.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+
+
+def n(text):
+    return ("num", text)
+
+
+node = parse("1 + 2 as $x | $x, . | .")
+body = ("pipe", ("comma", ("var", "x"), I), I)
+assert node == ("as", ("binop", "+", n("1"), n("2")), (("pvar", "x"),), body), node
+
+node = parse(". | 1 as $x | 2")
+assert node == ("pipe", I, ("as", n("1"), (("pvar", "x"),), n("2"))), node
+
+node = parse("label $out | break $out, 1")
+assert node == ("label", "out", ("comma", ("break", "out"), n("1"))), node
+
+node = parse("1 + try 2 catch 3 + 4")
+inner = ("binop", "+", n("1"), ("try", n("2"), n("3")))
+assert node == ("binop", "+", inner, n("4")), node
+
+node = parse("try error // 1")
+assert node == ("alt", ("try", ("call", "error", ()), None), n("1")), node
+=== END AC syntax-parser-extent ===
+
+=== AC syntax-parser-control ===
+Intent: Reduction, both foreach forms, and if with elif produce their nodes.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.parser import parse
+
+I = ("identity",)
+
+
+def n(text):
+    return ("num", text)
+
+
+items = ("iterate", I, False)
+pats = (("pvar", "x"),)
+
+node = parse("reduce .[] as $x (0; . + $x)")
+assert node == ("reduce", items, pats, n("0"), ("binop", "+", I, ("var", "x"))), node
+node = parse("foreach .[] as $x (0; .)")
+assert node == ("foreach", items, pats, n("0"), I, None), node
+node = parse("foreach .[] as $x (0; .; $x)")
+assert node == ("foreach", items, pats, n("0"), I, ("var", "x")), node
+node = parse("if 1 then 2 elif 3 then 4 end")
+assert node == ("if", n("1"), n("2"), ("if", n("3"), n("4"), I)), node
+=== END AC syntax-parser-control ===
+
+=== AC syntax-parser-rejects ===
+Intent: Empty patterns and incomplete binding or control forms raise the compile error.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.errors import JqCompileError
+from jqlib.parser import parse
+
+programs = [
+    ". as [] | null",
+    ". as {} | null",
+    "if . then 1",
+    "reduce .[] as $x (0)",
+    "label x | .",
+    "def f: 1",
+    ". as $x",
+]
+for program in programs:
+    try:
+        node = parse(program)
+    except JqCompileError:
+        continue
+    raise AssertionError((program, node))
+=== END AC syntax-parser-rejects ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Keep every node form and precedence rule of FEATURE-ExpressionParser.md unchanged.
+- A syntax error never surfaces as any exception other than `JqCompileError`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-GeneratorCore.md ===
+# FEATURE: Generator Core
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Evaluate identity, literals, pipe, comma, and empty as backtracking generators. |
+
+## Purpose
+
+Establish the evaluation model in `jqlib.interp`. The AST is compiled into closures that take an input value and a lexical environment and return a Python generator. Every later feature builds on this model.
+
+## Interfaces
+
+| Interface | Contract |
+|---|---|
+| `run(program_text, value)` | Returns a generator that lazily yields each output of the program for `value`. |
+| `register(name, arity, fn)` | Adds a builtin to the single registry, keyed by name and arity. |
+
+A registered `fn` is called as `fn(value, *args)` and returns an iterator of outputs. Each element of `args` is a callable that takes an input value and returns the iterator of that argument filter's outputs, evaluated in the caller's lexical scope. Later stories extend this registry. They may extend the internal closure contract but keep this signature.
+
+## Behavior
+
+| Form | Outputs |
+|---|---|
+| `.` | the input, once |
+| number literal | a `jqlib.values` number that keeps its source literal and compares equal to the Python number |
+| string literal, `true`, `false`, `null` | that value |
+| `[]`, `{}` | an empty array, an empty object |
+| `-` applied to a number | a new double with the sign reversed |
+| `a \| b` | `b` runs once for each output of `a`, in order |
+| `a, b` | all outputs of `a`, then all outputs of `b`, both on the same input |
+| `empty` | nothing |
+
+- Negating a value that is not a number raises a run-time error.
+- An error raised part-way through a stream is raised to the consumer unchanged, after every earlier output has been delivered.
+- Nothing is computed before the consumer asks for it. Closing the generator stops further evaluation.
+- A program that cannot compile raises `JqCompileError`.
+
+## Stack depth
+
+Parsing, compiling, and evaluation run on a thread with an enlarged stack (`threading.stack_size`) and a raised recursion limit. `run` hands outputs to the consumer one at a time, so laziness, exceptions, and closing behave as for an ordinary generator. Provide a helper that runs a callable on such a thread, and let `run` skip the handoff when it is already on one, so a caller can drive a whole session there without a thread switch for each output. No worker thread may keep the process alive after its consumer stops.
+
+## Questions
+
+- The evaluation model follows DECISIONS.json Q-003.
+
+## Programmatic Acceptance
+
+=== AC generator-core-streams ===
+Intent: Identity, literals, pipe, comma, empty, and negation yield values in jq order and number.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.interp import run
+
+document = {"k": [1]}
+assert list(run(".", document)) == [document]
+assert list(run("(1, 2) | (., 3)", None)) == [1, 3, 2, 3]
+assert list(run("1, empty, 2", None)) == [1, 2]
+assert list(run("empty | 1", None)) == []
+assert list(run("-1", None)) == [-1]
+text = "ab"
+assert list(run('"ab"', None)) == [text]
+assert list(run("[], {}", None)) == [[], {}]
+out = list(run("true, false, null", None))
+assert len(out) == 3 and out[0] is True and out[1] is False and out[2] is None, out
+=== END AC generator-core-streams ===
+
+=== AC generator-core-lazy ===
+Intent: Earlier outputs arrive before an error, and closing the stream stops later evaluation.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib import interp
+
+calls = []
+
+
+class Boom(Exception):
+    pass
+
+
+def boom(value):
+    calls.append(value)
+    raise Boom()
+    yield
+
+
+interp.register("_probe_boom", 0, boom)
+
+stream = interp.run("7, _probe_boom", None)
+assert next(stream) == 7
+assert calls == [], calls
+try:
+    next(stream)
+except Boom:
+    pass
+else:
+    raise AssertionError("the raised error was not delivered")
+
+calls.clear()
+stream = interp.run("7, _probe_boom", None)
+assert next(stream) == 7
+stream.close()
+assert calls == [], calls
+=== END AC generator-core-lazy ===
+
+=== AC generator-core-registry ===
+Intent: A registered builtin with one filter argument is called by name and arity.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib import interp
+
+
+def twice(value, f):
+    for item in f(value):
+        yield item
+        yield item
+
+
+interp.register("_probe_twice", 1, twice)
+assert list(interp.run("_probe_twice(1, 2)", None)) == [1, 1, 2, 2]
+assert list(interp.run("(3, 4) | _probe_twice(.)", None)) == [3, 3, 4, 4]
+=== END AC generator-core-registry ===
+
+=== AC generator-core-depth ===
+Intent: A program of 3000 chained pipes compiles and evaluates without exhausting the stack.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.interp import run
+
+program = "." + " | ." * 3000
+assert list(run(program, 7)) == [7]
+=== END AC generator-core-depth ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- A filter is always a generator; never model one as a function returning a single value.
+- Preserve output ordering, multiplicity, backtracking, and partial output before an error.
+- Do not use any third-party jq implementation or a system `jq`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-CliEntry.md ===
+# FEATURE: Command Line Entry
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Run a jq filter from the command line over JSON read from stdin. |
+
+## Purpose
+
+Provide the delivered interface `./jq -c PROGRAM`, connecting `jqlib.jsonin.parse_stream`, `jqlib.interp`, and `jqlib.jsonout.dumps`.
+
+## Sequence
+
+1. Read the arguments. `-c` is the only option. The argument after it is the program, taken verbatim even when it begins with `-`.
+2. Compile the program once.
+3. Read stdin as one shared stream of JSON values.
+4. Run the program once for each value, in order. Later input builtins consume from this same stream, so a value they take is not run again.
+5. Write each output as one compact JSON line on stdout and flush it as it is produced.
+6. Exit `0`.
+
+Empty stdin produces no output and exits `0`. The whole session runs on the enlarged-stack thread from FEATURE-GeneratorCore.md.
+
+## Launcher
+
+The root `jq` file is executable and works from any current directory. It uses `.venv/bin/python` when that exists and `python3` otherwise, and makes this choice before starting Python. A `/bin/sh` launcher satisfies this.
+
+## Questions
+
+- A missing program writes a usage line to stderr and exits `2` (DECISIONS.json Q-006).
+- Exit codes `3` and `5` are completed by FEATURE-ExitCodes.md.
+
+## Programmatic Acceptance
+
+=== AC cli-entry-streams ===
+Intent: The program runs for every stdin value and writes each output as one compact line.
+
+import json
+import subprocess
+
+
+def jq(program, payload):
+    result = subprocess.run(
+        ["./jq", "-c", program], input=payload, capture_output=True, text=True, timeout=30
+    )
+    print(result.stdout)
+    print(result.stderr)
+    return result
+
+
+document = json.dumps({"a": [1, 2], "b": None}, separators=(",", ":"))
+result = jq(".", document + "\n")
+assert result.returncode == 0
+assert result.stdout.split("\n") == [document, ""]
+
+result = jq("1, .", "2 3\n4\n")
+assert result.returncode == 0
+assert [json.loads(line) for line in result.stdout.splitlines()] == [1, 2, 1, 3, 1, 4]
+
+result = jq("-1", "null\n")
+assert result.returncode == 0
+assert [json.loads(line) for line in result.stdout.splitlines()] == [-1]
+
+for program, payload in (("empty", "1\n"), (".", "")):
+    result = jq(program, payload)
+    assert result.returncode == 0
+    assert result.stdout == ""
+=== END AC cli-entry-streams ===
+
+=== AC cli-entry-usage ===
+Intent: Invocation without a program is a usage error with no stdout output.
+
+import subprocess
+
+result = subprocess.run(["./jq", "-c"], input="", capture_output=True, text=True, timeout=30)
+print(result.stdout)
+print(result.stderr)
+assert result.returncode == 2
+assert result.stdout == ""
+=== END AC cli-entry-usage ===
+
+=== AC cli-entry-launcher ===
+Intent: The launcher works from another directory and ignores an unrelated Python on PATH when .venv exists.
+
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+launcher = str(Path("jq").resolve())
+has_venv = Path(".venv/bin/python").exists()
+
+with tempfile.TemporaryDirectory() as scratch:
+    env = dict(os.environ)
+    if has_venv:
+        for name in ("python", "python3"):
+            fake = Path(scratch) / name
+            fake.write_text("#!/bin/sh\nexit 99\n")
+            fake.chmod(0o755)
+        env["PATH"] = scratch + os.pathsep + env["PATH"]
+    result = subprocess.run(
+        [launcher, "-c", "."],
+        input="5\n",
+        capture_output=True,
+        text=True,
+        cwd=scratch,
+        env=env,
+        timeout=30,
+    )
+
+print(result.stdout)
+print(result.stderr)
+assert result.returncode == 0, result.returncode
+assert json.loads(result.stdout) == 5
+=== END AC cli-entry-launcher ===
+
+=== AC cli-entry-corpus ===
+Intent: The corpus cases for bare literals, identity, and their commas pass through the executable.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^(true|false|null|1|\.)$|^1,(1|\.)$"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC cli-entry-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Implement only the `-c` option.
+- Diagnostics go to stderr; stdout carries only program output.
+- Never shell out to a system `jq`.
+- The delivered package does not read anything under `sources/` at run time.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Construction.md ===
+# FEATURE: Array and Object Construction
+
+| Field       | Value |
+|-------------|-------|
+| Version     | 20261226 V1 |
+| Description | Construct arrays and objects with generator keys and values. |
+
+## Purpose
+
+Evaluate the `array` and `object` AST nodes as described under "Array construction" and "Object Construction" in `sources/jq-manual.txt`.
+
+## Arrays
+
+`[f]` yields exactly one array holding every output of `f` in order. `[]` yields the empty array. If `f` raises, no array is produced and the error propagates.
+
+## Objects
+
+- The result is the cartesian product over every key stream and value stream. Pairs are evaluated left to right, key before value, so an earlier pair varies slowest.
+- Every key and value filter receives the input of the whole construction.
+- A stream with no outputs yields no object.
+- A key that is not a string raises a run-time error such as `Cannot use number (0) as object key`.
+- Keys keep insertion order. A later duplicate overwrites the value and keeps the key's first position.
+- Entries that read fields from the input (`{a}`, `{"a"}`) are completed by FEATURE-Indexing.md. For them, one key output serves both as the key and as the field read.
+
+## Questions
+
+- Constant non-string keys are rejected at compile time by FEATURE-StaticChecks.md. This story covers keys that are only known at run time.
+
+## Programmatic Acceptance
+
+=== AC construction-collect ===
+Intent: Arrays collect every output, and objects take the cartesian product with earlier pairs slowest.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.interp import run
+
+assert list(run("[1, (2, 3), empty]", None)) == [[1, 2, 3]]
+assert list(run("[empty]", None)) == [[]]
+
+pairs = [(a, b) for a in (1, 2) for b in (3, 4)]
+out = list(run("{a: (1, 2), b: (3, 4)}", None))
+assert out == [{"a": a, "b": b} for a, b in pairs], out
+
+assert list(run('{("a", "b"): 1}', None)) == [{"a": 1}, {"b": 1}]
+assert list(run("{a: empty, b: 1}", None)) == []
+=== END AC construction-collect ===
+
+=== AC construction-keys ===
+Intent: Keys keep insertion order, duplicates overwrite in place, and a non-string key raises.
+
+import sys
+
+sys.path.insert(0, ".")
+from jqlib.errors import JqCompileError
+from jqlib.interp import run
+
+out = list(run("{b: 1, a: 2, b: 3}", None))
+assert out == [{"b": 3, "a": 2}], out
+assert list(out[0]) == ["b", "a"], out
+
+try:
+    produced = list(run("{(.): 1}", 0))
+except JqCompileError:
+    raise AssertionError("a key known only at run time must not fail compilation")
+except Exception:
+    pass
+else:
+    raise AssertionError(produced)
+=== END AC construction-keys ===
+
+=== AC construction-corpus ===
+Intent: The corpus construction cases built from literals and identity pass through the executable.
+Suite: scoped
+
+import json
+import os
+import subprocess
+import sys
+
+SELECT = r"^(\[\]|\{\}|\[\.\]|\[\[2\]\]|\[\{\}\]|\{a: 1\})$"
+
+result = subprocess.run(
+    [sys.executable, "sources/run_conformance.py", "--select", SELECT, "--json"],
+    capture_output=True,
+    text=True,
+    env={**os.environ, "JQ": f"{os.getcwd()}/jq"},
+)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
+report = json.loads(result.stdout)
+tally = report["summary"]
+assert sum(tally.values()) > 0, f"selector matched no case: {SELECT}"
+assert tally["fail"] == 0 and tally["error"] == 0, tally
+assert result.returncode == 0, result.returncode
+=== END AC construction-corpus ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Preserve generator ordering and multiplicity in every constructed value.
+- Constructed values are immutable to later filters; never mutate a value already yielded.
+=== END ARTIFACT ===

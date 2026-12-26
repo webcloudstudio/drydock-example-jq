@@ -1,0 +1,331 @@
+<requirement name="tests-are-triples" stories="conformance-staging,cli-entry,release-verification">
+Tests are groups of three lines: program, input, expected output
+</requirement>
+<requirement name="parse-simple-values" stories="lexer,expression-parser,generator-core,json-input,json-output">
+Simple value tests to check parser. Input is irrelevant
+</requirement>
+<requirement name="accept-byte-order-mark" stories="json-input">
+But apparently people do, so jq shouldn't break on it.
+</requirement>
+<requirement name="string-escapes" stories="lexer,json-output">
+We test escapes by matching them against Unicode codepoints
+</requirement>
+<requirement name="string-interpolation" stories="interpolation,lexer">
+"inter\("pol" + "ation")"
+</requirement>
+<requirement name="format-strings" stories="format-strings">
+@text,@json,([1,.]|@csv,@tsv),@html,(@uri|.,@urid),@sh,(@base64|.,@base64d)
+</requirement>
+<requirement name="format-with-interpolation" stories="format-strings,interpolation">
+@html "<b>\(.)</b>"
+</requirement>
+<requirement name="dictionary-construction" stories="construction,expression-parser">
+Dictionary construction syntax
+</requirement>
+<requirement name="field-access-and-piping" stories="indexing,generator-core">
+Field access, piping
+</requirement>
+<requirement name="negative-array-indices" stories="indexing,plain-assignment,path-builtins">
+Negative array indices
+</requirement>
+<requirement name="multiple-outputs" stories="generator-core,indexing">
+Multiple outputs, iteration
+</requirement>
+<requirement name="slices" stories="indexing,plain-assignment">
+Slices
+</requirement>
+<requirement name="slices-large-offsets" stories="indexing,plain-assignment,reduction">
+Slices at large offsets (issue #1108)
+</requirement>
+<requirement name="variables" stories="variables,language-integration">
+Variables
+</requirement>
+<requirement name="destructuring" stories="variables,pattern-alternation">
+Destructuring
+</requirement>
+<requirement name="destructuring-alternation" stories="pattern-alternation">
+Destructuring with alternation
+</requirement>
+<requirement name="user-defined-functions" stories="functions,language-integration">
+User-defined functions
+</requirement>
+<requirement name="function-arity-redefinition" stories="functions">
+test multiple function arities and redefinition
+</requirement>
+<requirement name="closures" stories="functions">
+test closures and lexical scoping
+</requirement>
+<requirement name="function-argument-binding" stories="functions,syntax-parser">
+test def f($a) syntax
+</requirement>
+<requirement name="def-precedence" stories="syntax-parser">
+Test precedence of 'def' vs '|'
+</requirement>
+<requirement name="backtracking-calls" stories="functions,generator-core">
+test backtracking through function calls and returns
+</requirement>
+<requirement name="recursion" stories="functions">
+test recursion
+</requirement>
+<requirement name="paths" stories="path-expressions,path-builtins">
+Paths
+</requirement>
+<requirement name="getpath-in-paths" stories="path-builtins,path-expressions">
+#1358, getpath/1 should work in path expressions
+</requirement>
+<requirement name="assignment" stories="plain-assignment,update-assignment">
+Assignment
+</requirement>
+<requirement name="deletion-by-empty-assignment" stories="update-assignment,plain-assignment">
+#2051, deletion using assigning empty against arrays
+</requirement>
+<requirement name="conditionals" stories="conditionals">
+Conditionals
+</requirement>
+<requirement name="try-catch-optional" stories="error-handling,error-path-integration">
+Try/catch and general `?` operator
+</requirement>
+<requirement name="try-catch-scope" stories="error-handling">
+try/catch catches more than it should #1859
+</requirement>
+<requirement name="try-catch-scope-regression" stories="error-handling,error-path-integration">
+Also #1859, but from #2140
+</requirement>
+<requirement name="object-leak-on-error" stories="error-handling,generator-core">
+oss-fuzz #66070: objects[] leaks if a non-last element throws an error
+</requirement>
+<requirement name="string-operations" stories="trimming,split-codepoints,containment-search">
+string operations
+</requirement>
+<requirement name="trim-whitespace" stories="trimming">
+trim
+</requirement>
+<requirement name="prefix-trim-nonstring" stories="trimming">
+ltrimstr/1 and rtrimstr/1 return an error for non-strings. #2969
+</requirement>
+<requirement name="trim-no-leak" stories="trimming,error-handling">
+ltrimstr/1 rtrimstr/1 don't leak on invalid input #2977
+</requirement>
+<requirement name="module-system" stories="module-syntax">
+module system
+</requirement>
+<requirement name="number-literals" stories="number-integration,json-input,arithmetic">
+Tests to cover the new toliteral number functionality
+</requirement>
+<requirement name="literal-preserved" stories="number-integration,json-output">
+When no arithmetic is involved jq should preserve the literal value
+</requirement>
+<requirement name="arithmetic-truncates" stories="arithmetic,number-integration">
+Applying arithmetic to the value will truncate the result to double
+</requirement>
+<requirement name="nan-from-json" stories="json-input,special-numbers">
+nan is parsed as a valid NaN value from JSON
+</requirement>
+<requirement name="nan-payload-rejected" stories="json-input">
+NaN with payload is not parsed
+</requirement>
+<requirement name="keyword-names" stories="lexer,variables,early-termination">
+Using a keyword as variable/label name
+</requirement>
+<requirement name="object-construction" stories="construction">
+Object construction
+</requirement>
+<requirement name="depth-parsing-printing" stories="depth-limit-integration,json-input,json-output">
+regression tests for #3413
+</requirement>
+<requirement name="depth-paths" stories="depth-limit-integration,path-builtins">
+regression test for CVE-2026-33947
+</requirement>
+<requirement name="depth-containment" stories="depth-limit-integration,containment-search">
+regression test for CVE-2026-40612
+</requirement>
+<requirement name="depth-merge" stories="depth-limit-integration,arithmetic">
+regression test for CVE-2026-43896
+</requirement>
+<requirement name="depth-equality" stories="depth-limit-integration,comparisons">
+regression test for deep structural equality recursion
+</requirement>
+<requirement name="depth-ordering" stories="depth-limit-integration,ordering-builtins,comparisons">
+regression tests for deep ordering comparisons
+</requirement>
+<requirement name="numeric-comparisons" stories="comparisons">
+Check numeric comparison binops
+</requirement>
+<requirement name="equality-tests" stories="comparisons">
+And some in/equality tests
+</requirement>
+<requirement name="containment-operator" stories="containment-search">
+containment operator
+</requirement>
+<requirement name="containment-nul" stories="containment-search">
+containment operator (embedded NULs!)
+</requirement>
+<requirement name="short-circuiting" stories="stream-predicates,comparisons">
+Check short-circuiting
+</requirement>
+<requirement name="index-large-number" stories="indexing,number-integration">
+#2815
+</requirement>
+<requirement name="first-single" stories="early-termination">
+Check that first(g) does not extract more than one value from g
+</requirement>
+<requirement name="cartesian-builtins" stories="builtin-integration,early-termination,iteration-builtins,containment-search">
+Check that various builtins evaluate all arguments where appropriate,
+doing cartesian products where appropriate.
+</requirement>
+<requirement name="limit-per-value" stories="early-termination,builtin-integration">
+Check that limit does work for each value produced by n!
+</requirement>
+<requirement name="nth-per-value" stories="early-termination">
+Same check for nth
+</requirement>
+<requirement name="range-per-value" stories="iteration-builtins">
+Same check for range/3
+</requirement>
+<requirement name="range-one-arg" stories="iteration-builtins">
+Same check for range/1
+</requirement>
+<requirement name="index-per-value" stories="containment-search">
+Same check for index/1, rindex/1, indices/1
+</requirement>
+<requirement name="join-per-value" stories="split-codepoints">
+Same check for join/1
+</requirement>
+<requirement name="flatten-per-value" stories="array-builtins">
+Same check for flatten/1
+</requirement>
+<requirement name="add-empty" stories="array-builtins">
+Real-world use case for add(empty)
+</requirement>
+<requirement name="lm-functions" stories="math-unary,math-nary">
+Should write a test that calls the -lm function from C (or bc(1)) to
+check that they match the corresponding jq functions.  However,
+</requirement>
+<requirement name="basic-numbers" stories="math-unary,math-nary,number-integration">
+Basic numbers tests: integers, powers of two
+</requirement>
+<requirement name="dead-code-builtins" stories="introspection">
+check that dead code removal occurs after builtin it generation
+</requirement>
+<requirement name="regression-1347" stories="plain-assignment">
+Regression test for #1347
+</requirement>
+<requirement name="regression-1368" stories="update-assignment,path-builtins">
+Regression test for #1368
+</requirement>
+<requirement name="setpath-no-leak" stories="path-builtins,error-handling">
+setpath/2 does not leak the input after an invalid get #2970
+</requirement>
+<requirement name="setpath-array-leak" stories="path-builtins">
+oss-fuzz #66061: setpath/2 leaks when indexing array with array
+</requirement>
+<requirement name="strflocaltime-fmt" stories="format-strings,date-formatting">
+regression test for CVE-2025-49014 (use of fmt after free)
+</requirement>
+<requirement name="day-of-week" stories="date-formatting,date-conversion">
+Check day-of-week and day of year computations
+</requirement>
+<requirement name="strftime-type-error" stories="date-formatting">
+oss-fuzz #67403: non-string argument with number input fails assert
+</requirement>
+<requirement name="foreach-regression" stories="reduction">
+regression test for #3227
+</requirement>
+<requirement name="reduce-compiles" stories="reduction">
+This, while useless, should still compile.
+</requirement>
+<requirement name="label-break" stories="early-termination">
+[(label $here | .[] | if .>1 then break $here else . end), "hi!"]
+</requirement>
+<requirement name="unknown-name-error" stories="static-checks,exit-codes">
+jq: error: $bar is not defined at <top-level>, line 1, column 20:
+</requirement>
+<requirement name="runtime-error-expectations" stories="exit-codes,pattern-alternation">
+Runtime error: "jq: Cannot index array with string (\"c\")"
+</requirement>
+<requirement name="debug-input-no-crash" stories="diagnostics-halt,input-builtins">
+calling input/0, or debug/0 in a test doesn't crash jq
+</requirement>
+<requirement name="object-builtins" stories="object-builtins">
+with_entries(.key |= "KEY_" + .)
+</requirement>
+<requirement name="object-keys-has" stories="object-builtins">
+map(has(2))
+</requirement>
+<requirement name="type-selectors" stories="type-builtins">
+[.[]|scalars]
+</requirement>
+<requirement name="utf8-byte-length" stories="type-builtins">
+utf8bytelength
+</requirement>
+<requirement name="ordering-min-max" stories="ordering-builtins">
+[min, max, min_by(.[1]), max_by(.[1]), min_by(.[2]), max_by(.[2])]
+</requirement>
+<requirement name="bsearch" stories="ordering-builtins">
+bsearch(0,1,2,3,4)
+</requirement>
+<requirement name="special-numbers-modulo" stories="special-numbers,arithmetic">
+[nan % 1, 1 % nan | isnan]
+</requirement>
+<requirement name="abs-builtin" stories="special-numbers">
+map(abs)
+</requirement>
+<requirement name="math-sqrt" stories="math-unary">
+[.[]|sqrt]
+</requirement>
+<requirement name="tonumber-arithmetic" stories="conversion,arithmetic">
+1 + tonumber + ("10" | tonumber)
+</requirement>
+<requirement name="json-round-trip" stories="conversion,json-output,json-input">
+tojson | fromjson
+</requirement>
+<requirement name="explode-implode" stories="split-codepoints">
+explode/implode
+</requirement>
+<requirement name="walk" stories="iteration-builtins">
+walk
+</requirement>
+<requirement name="mktime" stories="date-conversion">
+mktime
+</requirement>
+<requirement name="strptime-roundtrip" stories="date-formatting,date-conversion">
+[strptime("%Y-%m-%dT%H:%M:%SZ")|(.,mktime)]
+</requirement>
+<requirement name="arithmetic-operators" stories="arithmetic">
+[16 / 4 / 2, 16 / 4 * 2, 16 - 4 - 2, 16 - 4 + 2]
+</requirement>
+<requirement name="division-by-zero" stories="arithmetic,error-handling">
+try (1/0) catch .
+</requirement>
+<requirement name="any-all" stories="stream-predicates">
+[any,all]
+</requirement>
+<requirement name="in-membership" stories="stream-predicates">
+range(5;10)|IN(range(10))
+</requirement>
+<requirement name="isempty" stories="early-termination">
+isempty(empty)
+</requirement>
+<requirement name="path-del-pick" stories="path-builtins">
+pick(.a.b.c)
+</requirement>
+<requirement name="introspection-builtins" stories="introspection">
+builtins|length > 10
+</requirement>
+<requirement name="loc-binding" stories="introspection">
+{ a, $__loc__, c }
+</requirement>
+<requirement name="transpose" stories="array-builtins">
+transpose
+</requirement>
+<requirement name="special-numbers-infinite" stories="arithmetic,special-numbers">
+[(infinite, -infinite) % (1, -1, infinite)]
+</requirement>
+<requirement name="unattached-foundation" stories="foundation">
+<unattached story="foundation"/>
+</requirement>
+<unattached story="foundation"/>
+<unattached story="regex-match"/>
+<unattached story="regex-split"/>
+<unattached story="regex-substitution"/>
+<unattached story="streaming"/>

@@ -1,0 +1,93 @@
+Drydock 1.0.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Build: jq
+scope: entire project
+frontier: foundation
+git: baseline application 0bc68ca78c15
+git: baseline jq dfd97ae96ed7
+
+BLOCK block-1  name="Block 1 · Foundational"  calls_max=7
+  story=foundation  "Stand up the project tree, the root jq launcher, shared value and error types, and the project test runner."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=7f4dc69e94e5 target=52c19fb06165
+    result=ok  rc=0  execution=20261226.013456.226Z-257a0203
+    status  2/2 checks passed
+      story=foundation  2/2 checks passed
+        check=a2174900-6e11-5541-931e-96ea4f93d9dc  PASS
+        check=aec2b90a-aca9-5e21-b6b3-f7689e21498f  PASS
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=unchanged target=9df8326f5b3e
+
+  DONE  story=foundation  state=closed/implemented  execution=20261226.013456.226Z-257a0203  elapsed=53.3s
+git: block-1 | python.md, ARCHITECTURE.md | step_completed | app=unchanged target=276ae7d06b32
+
+BLOCK block-2  name="Block 2 · Foundational"  calls_max=7
+  story=conformance-staging  "Prove the staged conformance assets are present, parseable, and mutually consistent."
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-2 | FEATURE-ConformanceStaging.md | call=1 | app=unchanged target=4423633d4a42
+    result=ok  rc=0  execution=20261226.013548.868Z-05a029e9
+    status  0/1 checks passed
+      story=conformance-staging  0/1 checks passed
+        check=989aa4de-640d-5348-a063-c4783e9b18f2  UNVERIFIED
+git: block-2 | FEATURE-ConformanceStaging.md | call=1 | app=unchanged target=d976f854f428
+
+  FAILED  block=block-2  state=closed/failed  execution=20261226.013548.868Z-05a029e9  elapsed=8.3s
+git: block-2 | FEATURE-ConformanceStaging.md | step_completed | app=unchanged target=45e24db26bea
+cleanup: removed 1 temporary build working copy
+
+result: 1 built, 1 failed, 0 unchanged
+elapsed: 1 minute 5 seconds
+time: agent 58s (2 calls) · checks 2s (5 runs, 8 checks) · other 6s
+
+========================================================================
+BUILD FAILED: jq  (1 step)
+========================================================================
+
+  Failure
+    Provenance
+      Target: jq
+      Block: Block 2 · Foundational [block-2]
+      Story: Prove the staged conformance assets are present, parseable, and mutually consistent. [conformance-staging]
+    Cause: Refit governing set incomplete: every required criterion and governed gate must pass
+    acceptance: 0/1 passing · baseline 1/1 · unchanged
+    Acceptance checks:
+      Acceptance: 989aa4de-640d-5348-a063-c4783e9b18f2
+      Intent: The harness imports, the corpus parses into the expected cases, and every exclusion still matches a case.
+      Source: FEATURE-ConformanceStaging.md
+    Result
+      Process exit code: (stopped by the harness)
+      Error: excluded check: PREBUILD_PASSES empty-tree
+    Recovery
+      Resolve the named verification, execution or gate failures through Drydock. Missing verification requires an actual baseline observation by Build; preserve evidence and correct the framework/tooling before retrying. Do not edit evidence or substitute dependencies to manufacture a pass. Then run: drydock build jq --step block-2
+    agent blockers:
+      - None
+    execution: 20261226.013548.868Z-05a029e9
+    evidence: /home/barlo/projects/drydock/uat/jq/runs/20261226.004443/workspace/targets/jq/evidence/block-2.md
+
+  Next
+    Resolve the named verification, execution or gate failures through Drydock. Missing verification requires an actual baseline observation by Build; preserve evidence and correct the framework/tooling before retrying. Do not edit evidence or substitute dependencies to manufacture a pass. Then run: drydock build jq --step block-2
+========================================================================
+
+========================================================================
+POST-LLM FAILURE  ·  build  ·  Refit governing set incomplete: every required criterion and governed gate must pass
+========================================================================
+
+  No usable publication proof: every criterion passed without proving
+  behavior and no independent governed gate passed. Excluded criteria:
+  conformance-assets (989aa4de-640d-5348-a063-c4783e9b18f2):
+  PREBUILD_PASSES
+
+  Recovery
+    Resolve the named verification, execution or gate failures
+    through Drydock. Missing verification requires an actual
+    baseline observation by Build; preserve evidence and correct the
+    framework/tooling before retrying. Do not edit evidence or
+    substitute dependencies to manufacture a pass. Then run: drydock
+    build jq --step block-2
+
+========================================================================
+Run Failed - Next Steps
+  Target   jq
+  Failed   conformance-staging — closed/failed: Refit governing set incomplete: every required criterion and governed gate must pass
+  Next     DRYDOCK_WORKSPACE=/home/barlo/projects/drydock/uat/jq/runs/20261226.004443/workspace drydock diagnose jq --no-apply
+Target - committed project workspace git store
