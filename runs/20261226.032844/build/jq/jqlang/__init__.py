@@ -1,1 +1,0 @@
-"""Standalone jq interpreter package."""
